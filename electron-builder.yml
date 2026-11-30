@@ -1,0 +1,140 @@
+appId: com.downbound.app
+productName: Downbound
+copyright: Copyright © 2026 Downbound contributors
+directories:
+  output: dist
+  buildResources: assets
+toolsets:
+  nsis: 1.2.1
+files:
+  - src/main/**/*
+  - src/extension/social-links.js
+  - src/extension/site-downloads.js
+  - "!src/main/**/*.test.js"
+  - src/shared/**/*
+  - package.json
+  - dist-renderer/**/*
+  - assets/icon.png
+  - assets/tray-icon.png
+  # Keep build-machine paths and optional native accelerators out of releases.
+  - "!node_modules/better-sqlite3/build/**/*"
+  - "!node_modules/better-sqlite3/deps/**/*"
+  - "!node_modules/better-sqlite3/prebuilds/**/*"
+  - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+  - "!node_modules/web-streams-polyfill/**/*"
+  - "node_modules/web-streams-polyfill/package.json"
+  - "node_modules/web-streams-polyfill/LICENSE"
+  - "node_modules/web-streams-polyfill/dist/ponyfill.es2018.js"
+  - "!node_modules/**/*.map"
+  # The desktop loads Node entrypoints, not bundled browser distributions.
+  - "!node_modules/webtorrent/dist/**/*"
+  - "!node_modules/megajs/dist/main.browser-es.mjs"
+  - "!node_modules/megajs/dist/main.browser-umd.js"
+  - "!node_modules/xml2js/lib/xml2js.bc.js"
+  - "!node_modules/bufferutil/**/*"
+  - "!node_modules/utf-8-validate/**/*"
+  - "!bin/yt-dlp*"
+  - LICENSE
+  - NOTICE
+extraResources:
+  - from: src/main/remote/headless-launcher.js
+    to: headless-launcher.js
+  # Native CLI entrypoint must be a real file, not an ASAR virtual path.
+  - from: src/main/browser-integration/native-host.js
+    to: native-host/native-host.js
+  - from: src/main/browser-integration/DesktopExitMarker.js
+    to: native-host/DesktopExitMarker.js
+  - from: node_modules/ws/
+    to: native-host/node_modules/ws/
+    filter: ["package.json", "index.js", "lib/**/*.js"]
+  - from: bin/
+    to: bin/
+    filter:
+      [
+        "ffmpeg*",
+        "ffprobe*",
+        "Downbound.NativeHost.exe",
+        "Downbound.SparseFile.exe",
+        "Downbound.NetworkGuard.exe",
+        "FFmpeg-*.txt",
+      ]
+  - from: dist-extension/
+    to: extension/
+    filter: ["**/*"]
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: assets/icon.ico
+  executableName: Downbound
+  requestedExecutionLevel: asInvoker
+  extraFiles:
+    - from: installer/publish/Downbound.Setup.exe
+      to: Downbound Uninstall.exe
+publish:
+  - provider: github
+    owner: 777world
+    repo: Downbound
+    releaseType: release
+nsis:
+  guid: 9c56a884-c04a-5e02-985c-6a9bebaedc0e
+  # scripts/windows/installer.nsh creates resources/downbound-github-updates for
+  # installed NSIS builds only, which enables the GitHub updater feed.
+  artifactName: "Downbound Setup.${ext}"
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+  installerIcon: assets/icon.ico
+  uninstallerIcon: assets/icon.ico
+  installerHeader: assets/installerHeader.bmp
+  installerSidebar: assets/installerSidebar.bmp
+  uninstallerSidebar: assets/installerSidebar.bmp
+  include: scripts/windows/installer.nsh
+portable:
+  artifactName: "Downbound Portable.${ext}"
+msi:
+  artifactName: "Downbound Setup.${ext}"
+  oneClick: false
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  runAfterFinish: false
+  warningsAsErrors: true
+appx:
+  artifactName: "Downbound Store.${ext}"
+  applicationId: Downbound
+  identityName: AcevAppsCo.DownboundMediaDownloader
+  publisher: "CN=44221EAF-7759-44DD-9DA8-F00E45DF7108"
+  publisherDisplayName: "Acev Dev Co."
+  displayName: Downbound
+  backgroundColor: "#101216"
+  languages: [en-GB]
+  capabilities: [runFullTrust]
+  addAutoLaunchExtension: false
+msiProjectCreated: scripts/windows/customize-msi.js
+beforePack: scripts/verify-package.js
+afterPack: scripts/verify-installed-resources.js
+linux:
+  target: [{ target: AppImage, arch: [x64] }]
+  icon: assets/icon.png
+  category: Network
+mac:
+  target: [{ target: dmg, arch: [x64, arm64] }]
+  icon: assets/icon.icns
+  category: public.app-category.utilities
+compression: maximum
+asar: true
+# Keep Chromium locale data aligned with the seven languages shipped by the UI.
+# Short language codes retain Electron's matching regional packs (for example,
+# en-US/en-GB, es/es-419, and pt-BR/pt-PT).
+electronLanguages: [en, ar, fr, es, de, pt, ja]
+npmRebuild: false
+asarUnpack:
+  - "src/main/previews/ExtractInstallerIcon.ps1"
+  - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+  - "node_modules/node-datachannel/build/Release/node_datachannel.node"
+  - "node_modules/utp-native/**"

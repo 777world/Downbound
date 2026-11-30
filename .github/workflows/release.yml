@@ -1,0 +1,202 @@
+name: Windows verification
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
+concurrency:
+  group: windows-verification-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  secret-scan:
+    name: Scan committed files for secrets
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+  windows:
+    needs: secret-scan
+    name: Build, install, exercise and uninstall NSIS Setup EXE
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate Windows PowerShell harness syntax
+        shell: pwsh
+        run: |
+          Get-ChildItem scripts/windows -Filter '*.ps1' | ForEach-Object {
+            $tokens=$null; $errors=$null
+            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count) { throw ($errors | Out-String) }
+          }
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Restore locked N-API native payloads
+        id: node-natives
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            node_modules/better-sqlite3/prebuilds/win32-x64.node
+            node_modules/node-datachannel/build/Release/*
+          key: napi-windows-x64-native-${{ hashFiles('package-lock.json') }}
+      - name: Prepare native dependency when not cached
+        if: steps.node-natives.outputs.cache-hit != 'true'
+        run: |
+          npm rebuild node-datachannel
+      - name: Cache verified N-API payloads
+        if: steps.node-natives.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            node_modules/better-sqlite3/prebuilds/win32-x64.node
+            node_modules/node-datachannel/build/Release/*
+          key: napi-windows-x64-native-${{ hashFiles('package-lock.json') }}
+      - name: Fetch pinned, checksum-verified tools and compile Windows native host
+        run: npm run prepare:tools
+      - name: Compile network guard
+        run: npm run build:network-guard
+      - name: Verify official brand DPI assets and installer artwork
+        run: npm run verify:branding
+      - name: Bundle extension resources required by the installer (no browser testing)
+        run: npm run build-extension
+      - name: Audit seven-language completeness and interpolation parity
+        run: npm run audit:locales -- --strict
+      - name: Test desktop app core (browser extension tests excluded)
+        shell: pwsh
+        run: |
+          New-Item test-results/windows -ItemType Directory -Force | Out-Null
+          $core = @(Get-ChildItem tests -Filter '*.test.js' -File |
+            Where-Object { $_.BaseName -notmatch '(?i)(browser|extension|interceptor|social-links|windows-harness|ai-blob-handoff|evidence|packaging|release-publication)' } |
+            ForEach-Object FullName)
+          $main = @(Get-ChildItem src/main -Recurse -Filter '*.test.js' -File |
+            Where-Object { $_.FullName -notmatch '[\\/]browser-integration[\\/]' } |
+            ForEach-Object FullName)
+          $targets = @($core) + @($main)
+          if ($targets.Count -lt 10) { throw 'Desktop test selection is unexpectedly small.' }
+          & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/backend-junit.xml @targets 2>&1 | Tee-Object test-results/windows/backend-tests.log
+          exit $LASTEXITCODE
+      - name: Test browser handoff and authenticated local bridge
+        shell: pwsh
+        run: |
+          $targets = @(Get-ChildItem tests -Filter '*.test.js' -File | Where-Object { $_.BaseName -match '(?i)(browser|extension|interceptor|social-links|ai-blob-handoff)' } | ForEach-Object FullName)
+          $targets += @(Get-ChildItem src/main/browser-integration -Filter '*.test.js' -File | ForEach-Object FullName)
+          & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/browser-junit.xml @targets 2>&1 | Tee-Object test-results/windows/browser-tests.log
+          exit $LASTEXITCODE
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Build renderer
+        run: npm run build:renderer
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Build the branded setup and uninstaller shell
+        run: npm run build:setup-ui
+      - name: Run the complete npm test suite
+        shell: pwsh
+        run: |
+          npm test 2>&1 | Tee-Object test-results/windows/full-npm-test.log
+          exit $LASTEXITCODE
+      - name: Build NSIS Setup EXE
+        shell: pwsh
+        run: |
+          npx electron-builder --win nsis --x64 --publish never 2>&1 | Tee-Object test-results/windows/build.log
+          exit $LASTEXITCODE
+      # Never publish the raw white NSIS wizard: the dark WPF shell is the user-facing installer.
+      - name: Wrap NSIS engine with the original dark Downbound setup shell
+        run: node scripts/windows/wrap-installer-release.js
+      # Signing is optional; the wrapper build and verification also run without CSC_LINK.
+      - name: Verify branded setup and matching uninstaller shell
+        run: node scripts/windows/verify-installer-wrapper.js
+      - name: Capture installer and uninstaller UI at four DPI scales
+        shell: pwsh
+        run: |
+          $capture = Join-Path $PWD 'test-results/windows/setup-ui'
+          New-Item -ItemType Directory -Path $capture -Force | Out-Null
+          $setupExe = (Resolve-Path 'dist/Downbound Setup.exe').Path
+          $arguments = '--capture "' + $capture + '"'
+          $captureProcess = Start-Process -FilePath $setupExe -ArgumentList $arguments -Wait -PassThru
+          if ($captureProcess.ExitCode -ne 0) { throw "Branded setup UI capture failed with exit code $($captureProcess.ExitCode)." }
+          $images = @(Get-ChildItem $capture -Filter '*.png' -File)
+          if ($images.Count -ne 28) { throw "Expected 28 installer/uninstaller screenshots at four DPI scales; found $($images.Count)." }
+          $before = (Get-FileHash -LiteralPath (Join-Path $capture 'animation/before.png')).Hash
+          $during = (Get-FileHash -LiteralPath (Join-Path $capture 'animation/during.png')).Hash
+          if ($before -eq $during) { throw 'The installer welcome animation did not advance.' }
+          foreach ($name in @('install-welcome-100.png','install-options-100.png','install-progress-100.png','install-complete-100.png','uninstall-confirm-100.png','uninstall-progress-100.png','uninstall-complete-100.png')) {
+            if (-not (Test-Path (Join-Path $capture $name))) { throw "Missing branded UI capture: $name" }
+          }
+          if ((Get-Item 'test-results/windows/installer-wrapper.json').Length -lt 100) { throw 'Installer wrapper verification report is missing.' }
+      - name: Preserve branded installer UI evidence
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downbound-branded-installer-ui
+          path: |
+            test-results/windows/setup-ui/*.png
+            test-results/windows/installer-wrapper.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Install, exercise, reinstall and uninstall NSIS Setup EXE
+        shell: pwsh
+        run: |
+          ./scripts/windows/test-installers.ps1 *>&1 | Tee-Object test-results/windows/installed-tests.log
+      - name: Report actual failures through check annotations
+        if: failure()
+        shell: pwsh
+        run: |
+          # Check annotations stay readable through GitHub's API even when a
+          # development sandbox cannot reach the external Actions log host.
+          function Annotate([string] $title, [string] $text, [string] $level='error') {
+            $text = [regex]::Replace($text,'[ \t]+',' ')
+            if ($text.Length -gt 3800) { $text = $text.Substring($text.Length - 3800) }
+            $text = $text.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Output "::$level title=$title::$text"
+          }
+          if (Test-Path test-results/windows/backend-junit.xml) {
+            [xml]$junit = Get-Content test-results/windows/backend-junit.xml -Raw
+            $junit.SelectNodes('//failure') | ForEach-Object { Annotate 'Backend test failure' $_.InnerText }
+          }
+          Get-ChildItem test-results/windows -Recurse -File -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object {
+            $report = Get-Content $_.FullName -Raw | ConvertFrom-Json
+            if ($report.checks) { $report.checks | Where-Object passed -eq $false | ForEach-Object { Annotate $_.name $_.error } }
+            elseif ($report.passed -eq $false) { Annotate $_.Name ($report | ConvertTo-Json -Depth 12) }
+          }
+          Get-ChildItem test-results/windows -File -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'backend-tests.log' -and ($_.Name -ne 'native-launcher.log' -or (Select-String -Path $_.FullName -Pattern 'not ok|ERR!|Error:' -Quiet)) } | ForEach-Object { Annotate "Diagnostic log $($_.Name)" ((Get-Content $_.FullName -Tail 35) -join "`n") 'notice' }
+      - name: Summarize measured evidence without publishing user secrets
+        if: always()
+        run: node scripts/report-windows-evidence.js
+      - name: Retain executable test reports and installation logs even on failure
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-test-evidence
+          path: test-results/windows/
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Assemble release assets and checksums
+        shell: pwsh
+        run: |
+          ./scripts/windows/assemble-release.ps1
+      - name: Retain tested distributables
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: Downbound-tested-windows-release
+          path: release-assets/
+          retention-days: 30

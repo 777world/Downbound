@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Downbound · Browser Assistant</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img class="app-icon" src="icons/icon48.png" alt="" />
+      <div class="brand-text">
+        <img class="wordmark" src="icons/wordmark.png" alt="Downbound" />
+        <span>Browser Assistant</span>
+      </div>
+    </div>
+    <button id="reconnect" class="icon" type="button" aria-label="Reconnect to desktop" title="Reconnect to desktop">↻</button>
+  </header>
+  <main>
+    <div id="status" class="connection" role="status" aria-live="polite">Checking desktop connection…</div>
+    <nav class="view-tabs" role="tablist" aria-label="Extension sections">
+      <button type="button" data-view="capture" role="tab" aria-selected="true" aria-controls="view-capture">Capture</button>
+      <button type="button" data-view="media" role="tab" aria-selected="false" aria-controls="view-media">Media</button>
+      <button type="button" data-view="images" role="tab" aria-selected="false" aria-controls="view-images">Images</button>
+      <button type="button" data-view="settings" role="tab" aria-selected="false" aria-controls="view-settings">Settings</button>
+    </nav>
+    <section id="view-capture" class="view-panel" role="tabpanel" hidden>
+      <div class="section-heading"><div><h1>Send a download</h1><p>Capture a file or inspect available video qualities</p></div><button id="tab" type="button" class="text-button">Use this page</button></div>
+      <form id="download-form">
+        <label for="url">FILE OR MEDIA URL</label>
+        <input id="url" type="url" required placeholder="https://" autocomplete="off" />
+        <label for="kind">ACTION</label>
+        <select id="kind"><option value="file">Download file</option><option value="media">Analyze video or audio</option></select>
+        <button id="send" class="primary" type="submit">Send to Downbound <span aria-hidden="true">↗</span></button>
+      </form>
+      <section id="vimeo-downloads" class="detected-section" hidden>
+        <div class="section-heading"><h2>Vimeo download options</h2><button id="refresh-vimeo" class="text-button" type="button">Refresh</button></div>
+        <p class="settings-note" id="vimeo-hint">Open the video's Download menu on Vimeo, then open Downbound to choose an available file.</p>
+        <div id="vimeo-options"></div>
+      </section>
+    </section>
+    <section id="view-media" class="view-panel" role="tabpanel" hidden>
+      <div class="section-heading"><div><h1>Page media</h1><p>Video, audio and detected resources from this tab.</p></div><button id="refresh-media" class="text-button" type="button">Refresh</button></div>
+      <div class="media-filters" id="media-filters" hidden>
+        <input id="media-search" type="search" placeholder="Search media" aria-label="Search detected media" />
+        <select id="media-kind" aria-label="Filter media"><option value="all">All resources</option><option value="video">Video</option><option value="audio">Audio</option><option value="stream">Streams</option><option value="file">Files</option></select>
+      </div>
+      <p id="media-empty" class="empty-state">No media detected yet. Play the video or audio, then refresh.</p>
+      <button id="download-social" type="button" class="secondary" hidden>Download all media posts</button>
+      <section id="detected-section" class="detected-section" hidden>
+        <h2>Media detected on this page</h2>
+          <div id="detected"></div>
+        </section>
+        <section id="website-resources" class="detected-section" hidden>
+          <div class="section-heading"><h2>Website resources</h2><button id="website-resource-refresh" class="text-button" type="button">Refresh</button><button id="queue-website-resources" class="text-button" type="button" disabled>Send selected</button></div>
+          <p id="website-resource-hint" class="settings-note">Scan the current page.</p>
+          <label class="website-live-label" for="website-live-duration">Live recording limit</label>
+          <select id="website-live-duration" aria-label="Live recording duration">
+            <option value="60">1 minute</option>
+            <option value="300" selected>5 minutes</option>
+            <option value="900">15 minutes</option>
+            <option value="1800">30 minutes</option>
+            <option value="3600">60 minutes</option>
+          </select>
+          <p class="settings-note">Only used for live HLS players. You can stop a recording earlier from Downbound.</p>
+          <div id="website-resource-list"></div>
+        </section>
+    </section>
+    <section id="view-images" class="view-panel" role="tabpanel" hidden>
+      <div class="section-heading"><div><h1>Image collection</h1><p>Find and save images from the current page.</p></div><button id="scan-images" class="text-button" type="button">Scan page</button></div>
+      <div class="image-filters">
+        <input id="image-search" type="search" aria-label="Search images" placeholder="Search images" />
+        <select id="image-min" aria-label="Minimum dimensions"><option value="0">Any size</option><option value="256">256 px+</option><option value="512">512 px+</option><option value="1024">1024 px+</option></select>
+        <select id="image-format" aria-label="Image format"><option value="all">All formats</option><option value="jpg">JPG</option><option value="png">PNG</option><option value="webp">WebP</option><option value="gif">GIF</option><option value="svg">SVG</option><option value="avif">AVIF</option></select>
+      </div>
+      <div class="image-filters image-extra">
+        <select id="image-orientation" aria-label="Image orientation"><option value="all">Any orientation</option><option value="landscape">Landscape</option><option value="portrait">Portrait</option><option value="square">Square</option><option value="unknown">Unknown size</option></select>
+        <select id="image-sort" aria-label="Image order"><option value="page">Page order</option><option value="largest">Largest first</option><option value="smallest">Smallest first</option></select>
+      </div>
+      <div class="image-toolbar"><span id="image-count" aria-live="polite">0 images</span><button id="select-images" class="text-button" type="button" disabled>Select visible</button><button id="clear-images" class="text-button" type="button" disabled>Clear</button></div>
+      <p id="image-note" class="empty-state" role="status">Scan this page to see its loaded images and backgrounds.</p>
+      <div id="image-grid" class="image-grid" aria-label="Detected images"></div>
+      <button id="save-images" type="button" class="primary" disabled>Download selected (0)</button>
+        <button id="gallery-pages" type="button" class="text-button" disabled>Download matching images across pages</button>
+      <p class="settings-note">Up to 50 per batch. Unknown background dimensions are shown as unknown. Only download images you have permission to save.</p>
+    </section>
+    <section id="view-settings" class="view-panel" role="tabpanel" hidden>
+      <div class="section-heading"><div><h1>Connection &amp; recovery</h1><p>Secure local pairing with the desktop application</p></div></div>
+    <section class="control-deck" aria-label="Extension controls">
+      <div class="control-heading">
+        <span class="eyebrow">CONTROL CENTER</span>
+        <span class="control-hint">Changes save automatically</span>
+      </div>
+      <label class="switch-row primary-switch" for="extension-enabled">
+        <span class="switch-info"><strong>Browser integration</strong><small>Turn off to leave your browser downloads untouched</small></span>
+        <span class="switch"><input id="extension-enabled" type="checkbox" role="switch" checked /><span class="switch-track" aria-hidden="true"></span></span>
+      </label>
+      <label class="switch-row" for="automatic-capture">
+        <span class="switch-info"><strong>Automatic capture</strong><small>Intercept download links and eligible browser transfers</small></span>
+        <span class="switch"><input id="automatic-capture" type="checkbox" role="switch" /><span class="switch-track" aria-hidden="true"></span></span>
+      </label>
+      <label id="capture-site-row" class="switch-row" for="keep-site" hidden>
+        <span class="switch-info"><strong>Keep in browser</strong><small id="capture-site"></small></span>
+        <span class="switch"><input id="keep-site" type="checkbox" role="switch" /><span class="switch-track" aria-hidden="true"></span></span>
+      </label>
+      <div class="cookie-optin">
+        <label class="switch-row" for="include-site-cookies">
+          <span class="switch-info"><strong>Site cookies</strong><small>On by default for the selected download site</small><small id="cookie-site"></small></span>
+          <span class="switch"><input id="include-site-cookies" type="checkbox" role="switch" aria-describedby="cookie-privacy" disabled /><span class="switch-track" aria-hidden="true"></span></span>
+        </label>
+        <p id="cookie-privacy" class="privacy-note">Matching cookies are handed to your local Downbound app only when a download needs them. Turn off per site at any time.</p>
+      </div>
+      <div id="overlay-settings" hidden>
+        <label class="switch-row" for="hide-overlay">
+          <span class="switch-info"><strong>Hide page overlay</strong><small>Disable floating controls for this website</small></span>
+          <span class="switch"><input id="hide-overlay" type="checkbox" role="switch" /><span class="switch-track" aria-hidden="true"></span></span>
+        </label>
+      </div>
+    </section>
+      <p class="settings-note">Prepared browser packages connect automatically. Recovery keys are used only when automatic pairing is unavailable. Never share your recovery key.</p>
+      <label for="browser">THIS BROWSER</label>
+      <select id="browser">
+        <option value="helium">Helium</option>
+        <option value="comet">Comet</option>
+        <option value="chrome">Google Chrome</option>
+        <option value="chromium">Chromium</option>
+        <option value="brave">Brave</option>
+        <option value="firefox">Firefox</option>
+        <option value="vivaldi">Vivaldi</option>
+        <option value="opera">Opera</option>
+        <option value="edge">Microsoft Edge</option>
+      </select>
+      <label for="pairing">RECOVERY KEY</label>
+      <input id="pairing" type="password" autocomplete="off" placeholder="Usually configured automatically" />
+      <button id="pair" type="button" class="secondary">Save &amp; reconnect</button>
+      <p class="settings-note">Preferences are stored in your browser. Downbound does not expose credentials in this popup or download history.</p>
+    </section>
+    <p id="message" role="status" aria-live="polite"></p>
+  </main>
+  <footer><span>Downbound</span><span>Local first. Your control.</span></footer>
+  <script src="config.js"></script>
+  <script src="download-preferences.js"></script>
+  <script src="overlay-preferences.js"></script>
+  <script src="social-links.js"></script>
+  <script src="site-downloads.js"></script>
+  <script src="image-collection.js"></script>
+  <script src="popup.js"></script>
+  <script src="image-gallery.js"></script>
+  <script src="popup-enhancements.js"></script>
+</body>
+</html>

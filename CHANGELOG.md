@@ -1,0 +1,85 @@
+# Changelog
+
+## 2.7.3 — 2026-11-25
+
+- Reduce the Windows runtime package by shipping only required application resources and removing a redundant development dependency.
+- Reduce background work while an after-queue action is armed, and refine adaptive HTTP range scaling and transfer checkpoint accounting.
+- Publish the measured transfer, package-size, memory, and recovery results with their test scope and limitations in the accompanying performance report.
+- Build and verify the branded Windows installer through the release workflow before publishing.
+- Fix TikTok Fetch from browser selecting stale or unrelated videos by rejecting conflicting post-to-stream identity evidence and retaining the last verified capture.
+
+## 2.7.2 — 2026-11-23
+
+- Keep ordinary ChatGPT and website controls clickable by running download detection after page handlers and limiting takeover to real download links or explicit download targets.
+- Preserve direct file and torrent link handoff, including generated AI-platform Blob downloads.
+- Capture explicit ChatGPT video file and download links even when its page stops click propagation, while keeping ordinary navigation untouched.
+- Run yt-dlp with a writable per-user temporary directory so media downloads do not fall back to Windows system folders.
+- Give TikTok extraction a longer connection window and bounded retries for transient timeouts.
+- Use short, readable video thumbnail filenames instead of saving long post captions and engagement counts.
+- Decode media and download preview images asynchronously to keep the interface responsive while thumbnails load.
+
+## 2.7.1 — 2026-11-23
+
+- Made large HTTP transfers more resilient with durable range checkpoints, adaptive splitting of slow ranges, and stricter representation validation before combining partial data.
+- Improved transfer recovery and connection budgeting, including safer FTP partial-file handling and torrent peer-budget updates.
+- Hardened yt-dlp retries and media-tool state while preserving the existing opt-in behavior and YouTube format selection.
+- Added regression coverage for interrupted transfers, changed server representations, packaging resources, and media-tool recovery.
+- Kept the redesigned browser extension, current Downbound interface, and branded dark setup and uninstaller from 2.7.0.
+
+## 2.7.0 — 2026-11-22
+
+- Added optional, SHA-256-verified yt-dlp installation and update/repair status in Media settings. The black Downbound setup offers the option, and uninstall removes the managed media tools.
+- Added opt-in social media auto-download for supported TikTok, Instagram and Facebook post links. When enabled, Downbound selects the highest playable quality and queues it in the background; YouTube keeps its normal format picker.
+- Improved YouTube DASH/HLS download throughput by fetching up to four fragments concurrently.
+- Improved media format fallback, TikTok metadata reuse, torrent handoff and save-location routing, and AI-platform file capture.
+- Updated the browser extension popup and recent-download experience, and refined the app's sidebar controls, theme-aware icons, animation and active-download tray details.
+- Preserved the current main-branch app, browser integration, download engine, and dark branded installer and uninstaller.
+
+## 2.6.6 — 2026-11-21
+
+- Intercept explicit HTTP(S) download links before the browser starts the transfer, with a controlled browser fallback when Downbound definitively refuses the request.
+- Transfer same-origin generated blob downloads from any HTTP(S) page instead of restricting them to a short AI-provider allowlist.
+- Expand AI platform recognition and classify ordinary attachment responses from any website.
+- Preserve ambiguous handoffs without launching duplicate browser downloads.
+
+## 2.6.5 — 2026-11-19
+
+- Gave the trim editor its own view with one set of download and close controls.
+- Anchored the sidebar toggle and kept selected media formats visible when opening the format list.
+- Synchronized transfer speeds, showed the source format while the output is undecided, and simplified Browser integration.
+- Made the branded uninstaller recognize the current and legacy removal engine filenames.
+
+## 2.6.4 — Local review build
+
+- Added a collapsible sidebar with library and tools icons.
+- Added space between Media Studio controls and Browser integration panels.
+- Showed browser setup and live connection status while Windows finishes checking installed browsers.
+
+## 2.6.3 — Local review build
+
+- Kept download search, categories, sorting and relevant bulk actions together at desktop widths.
+- Made codec and audio details easier to scan in Media Studio and kept the download button in the output panel when its settings scroll.
+- Simplified browser setup, Settings and first-run setup.
+
+## 2.6.2 — Local review build
+
+- Added right-click video actions for YouTube, TikTok and Dribbble cards.
+- Improved ChatGPT and Claude file handoffs and browser recovery for restricted downloads.
+- Moved paused items into Paused and kept one browser connection indicator in the status bar.
+
+## 2.6.1 — Local review build
+
+- Added batch review for file, media and torrent links, with duplicate detection, type and priority controls, folder overrides, and per-link results.
+- Added no-overwrite torrent finalization and save-only recovery. Optional sharing starts after files are available. The file picker can sort by size or select the main media file.
+- Matched audio and subtitle preferences by language, added media format presets, and made subtitle rate limits recoverable. Trim exports can optionally continue without captions.
+- Unified browser setup and added per-site browser capture and cookie controls.
+- Fixed live transfer totals, format metadata, file-type destination routing, and dialog scrolling. HTTP transfers share adaptive connection budgets.
+- Prepared release tooling to attach update metadata and checksums for the exact verified installer.
+
+## 2.6.0 — 2026-11-14
+
+- Added a safe fallback for generating the one-time welcome animation when the embedded legacy motion clip is invalid.
+- Added a release workflow that gates publication on secret scanning, source checks, and Windows installer verification.
+- Preserved owner-tested browser connection, media, torrent, settings, and download-folder behavior.
+
+Historical release details remain available in the Git commit history. Current setup, architecture and browser integration guidance is maintained in the README and the three focused guides under `docs/`.

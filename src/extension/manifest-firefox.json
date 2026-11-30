@@ -1,0 +1,132 @@
+{
+  "name": "Downbound · Browser Assistant",
+  "version": "2.7.3",
+  "description": "Send files and supported media pages to your Downbound desktop app. Authenticated local desktop connection with automatic reconnection and explicit user control.",
+  "permissions": [
+    "storage",
+    "tabs",
+    "nativeMessaging",
+    "contextMenus",
+    "downloads",
+    "cookies",
+    "webRequest",
+    "http://*/*",
+    "https://*/*"
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "generated-blob-main.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "media-mse-main.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "media-attribution.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_about_blank": true
+    },
+    {
+      "matches": [
+        "https://facebook.com/*",
+        "https://*.facebook.com/*",
+        "https://instagram.com/*",
+        "https://*.instagram.com/*"
+      ],
+      "js": [
+        "social-links.js",
+        "social-hydration-main.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "download-preferences.js",
+        "overlay-preferences.js",
+        "social-links.js",
+        "site-downloads.js",
+        "image-collection.js",
+        "browser-transfer.js",
+        "content.js",
+        "injector.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": true,
+      "match_about_blank": true
+    }
+  ],
+  "manifest_version": 2,
+  "web_accessible_resources": [
+    "icons/icon48.png",
+    "icons/wordmark.png"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "downbound@downbound.app",
+      "strict_min_version": "128.0",
+      "data_collection_permissions": {
+        "required": [
+          "none"
+        ]
+      }
+    }
+  },
+  "background": {
+    "scripts": [
+      "config.js",
+      "download-preferences.js",
+      "download-interceptor.js",
+      "stream-detection.js",
+      "social-links.js",
+      "site-downloads.js",
+      "browser-transfer.js",
+      "image-collection.js",
+      "media-attribution.js",
+      "background.js"
+    ]
+  },
+  "browser_action": {
+    "default_title": "Downbound",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  }
+}
