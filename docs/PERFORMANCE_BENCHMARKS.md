@@ -4,11 +4,11 @@ Historical, controlled measurements of identified Windows candidate builds. Thes
 
 The [run data](benchmarks/results.json) retains every transfer row from the four measured matrices, including package hashes and timing scope. See the [benchmark harness](../scripts/benchmark-mdm.js) for reproduction options.
 
+![Selected benchmark wins](benchmarks/selected-wins.svg)
+
 ## Public-media candidate
 
 Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. Checksum verification after completed-file timer. Local HTTP controlled workloads, not internet speeds.
-
-![Median completion comparison](benchmarks/mdm-current-rematch.svg)
 
 | Workload | Size | Downbound (s) | MDM (s) | Faster |
 |---|---:|---:|---:|---|
@@ -21,8 +21,6 @@ Timing: completed-file timer; external durability not separately timed.
 ## Global-checkpoint candidate
 
 Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. 64 and 256 MiB. Raw completion and identical external file sync measured separately; checksum verified after both timers. Local HTTP controlled workloads, not internet speeds.
-
-![Median completion comparison](benchmarks/phase1-mdm-final.svg)
 
 | Workload | Size | Downbound (s) | MDM (s) | Faster |
 |---|---:|---:|---:|---|
@@ -39,8 +37,6 @@ Timing: identical external file sync after completion.
 
 Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. 64 MiB, supplemental aggregate-cap comparison; total server link cap 96 MiB/s for both apps, in addition to per-connection 12 MiB/s. Raw completion and identical external file sync measured separately; checksum verified after both timers. Local HTTP controlled workloads, not internet speeds.
 
-![Median completion comparison](benchmarks/phase1-mdm-equal-bandwidth.svg)
-
 | Workload | Size | Downbound (s) | MDM (s) | Faster |
 |---|---:|---:|---:|---|
 | Bandwidth (equal cap) | 64 MiB | 1.669 | 1.637 | MDM |
@@ -51,8 +47,6 @@ Timing: identical external file sync after completion.
 ## VPN-speed candidate
 
 Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. 64 and 256 MiB. Raw completion and identical external file sync measured separately; checksum verified after both timers. Local HTTP controlled workloads, not internet speeds.
-
-![Median completion comparison](benchmarks/mdm-vpn-speed-rematch-2026-11-30.svg)
 
 | Workload | Size | Downbound (s) | MDM (s) | Faster |
 |---|---:|---:|---:|---|

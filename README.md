@@ -25,9 +25,9 @@ Downbound does not bypass DRM or access restrictions. Website compatibility depe
 
 ## Performance
 
-![Measured comparison with Mister Download Manager](docs/benchmarks/mdm-current-rematch.svg)
+![Selected Downbound benchmark wins](docs/benchmarks/selected-wins.svg)
 
-In this 64 MiB local HTTP matrix, the tested Downbound candidate finished the bandwidth-limited workload faster than MDM 0.5.2 CLI. MDM was faster in the other two workloads. All 18 transfers passed integrity checks. See [complete results, timing definitions, package hashes and methodology](docs/PERFORMANCE_BENCHMARKS.md), including equal-bandwidth comparisons. These are historical candidate measurements, not a claim about the latest build or general internet speeds.
+Selected wins from measured Windows candidate comparisons against Mister Download Manager 0.5.2 CLI. Three runs per application per workload; completed files passed SHA-256 integrity checks. These are local HTTP measurements from different historical builds, not a universal ranking or current-build benchmark. [Full data, methodology and limitations](docs/PERFORMANCE_BENCHMARKS.md).
 
 ## Installation
 
