@@ -1,41 +1,54 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-horizontal-white.png">
-    <img src="assets/brand/lockup-horizontal-black.png" width="380" alt="Downbound">
-  </picture>
-</p>
+# Downbound
 
-<p align="center"><strong>File, media and torrent downloads. One Windows workspace.</strong></p>
-<p align="center"><a href="https://github.com/777world/Downbound/releases">Releases</a> &middot; <a href="docs/INSTALL_WINDOWS.md">Installation</a> &middot; <a href="docs/ARCHITECTURE.md">Architecture</a> &middot; <a href="docs/PERFORMANCE_BENCHMARKS.md">Benchmarks</a></p>
+![Downbound — Everything you download. One place.](docs/visuals/overview.png)
 
-Downbound is a Windows-first desktop download manager with resumable transfers, media discovery and an authenticated browser bridge. It keeps transfer history and preferences on the local machine.
+A Windows download manager for files, media and torrents. Resume interrupted transfers, organize downloads into queues, inspect media before saving it, and send downloads directly from your browser.
 
-## Features
+**Windows x64 · Open source · Apache-2.0**
 
-| | |
-|---|---|
-| **Files** | Resumable HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans and batch intake. |
-| **Media** | Supported media discovery, available format selection, subtitles, metadata, clips and bounded clear HLS recording. |
-| **Torrents** | Magnet and torrent files, selective transfers, checkpoints and RSS feeds. |
-| **Browser integration** | Local authenticated handoff, supported generated files, image galleries and explicit consent. |
-| **Workspace** | Named queues, tags, speed and concurrency limits, scheduling, themes and seven interface languages. |
-| **Integrity** | Range validation, durable checkpoints, checksum verification and non-overwriting file publication. |
+[Releases](https://github.com/777world/Downbound/releases) · [Installation](docs/INSTALL_WINDOWS.md) · [Benchmarks](docs/PERFORMANCE_BENCHMARKS.md) · [Documentation](#documentation)
 
-Downbound does not bypass DRM or access restrictions. Website compatibility depends on the source and authorized access.
+## Getting started
+
+See [Releases](https://github.com/777world/Downbound/releases) for published installers, when available. To build Downbound yourself, follow the [Windows build guide](docs/INSTALL_WINDOWS.md). Verify the published SHA-256 checksum before running a release installer.
+
+## Media Studio
+
+![Real Downbound Media Studio showing YouTube quality selection, thumbnail variants and subtitles](docs/visuals/media-studio.png)
+
+Inspect available video and audio formats, preview thumbnails, read descriptions and select subtitle tracks. Tags appear when supplied by the source. Choose a quality, audio track and destination before downloading.
+
+The artwork combines real views of a public YouTube video analyzed by Downbound 2.7.3. It demonstrates metadata discovery, not a completed video transfer. No creator affiliation or endorsement is implied.
+
+## Torrents
+
+![Real Downbound torrent picker showing individual files, selection and priorities](docs/visuals/torrents.png)
+
+Open a magnet link or torrent file, choose the files you want, and set priorities and sharing preferences. Checkpoints and RSS feeds are supported.
+
+The screenshot shows file selection for an original sample bundle before downloading.
+
+## Download workspace
+
+- **Transfers:** HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans and batch intake.
+- **Browser integration:** authenticated local handoff, supported generated files and image galleries, with explicit consent.
+- **Media:** supported media discovery, clips and bounded recording of clear HLS streams.
+- **Organization:** named queues, tags, scheduling, speed and concurrency limits, themes and seven interface languages.
+- **Integrity:** range validation, durable checkpoints, checksum verification and non-overwriting file publication.
+
+Downbound does not bypass DRM or access restrictions. Download only content you are authorized to save. Availability varies by source.
 
 ## Performance
 
-![Selected Downbound benchmark wins](docs/benchmarks/selected-wins.svg)
+![Three selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
 
-Selected wins from measured Windows candidate comparisons against Mister Download Manager 0.5.2 CLI. Three runs per application per workload; completed files passed SHA-256 integrity checks. These are local HTTP measurements from different historical builds, not a universal ranking or current-build benchmark. [Full data, methodology and limitations](docs/PERFORMANCE_BENCHMARKS.md).
+Three selected wins from controlled local HTTP comparisons against Mister Download Manager 0.5.2 CLI. Each workload used three runs per application with matching file integrity checks. The measurements come from different historical candidate builds, not the current commit or public internet speed tests.
 
-## Installation
-
-This repository starts with source code. No official installer has been published here yet. Consult [Windows installation](docs/INSTALL_WINDOWS.md) for candidate builds and checksum verification. An unsigned installer may trigger SmartScreen; source tests alone do not certify installation or security.
+[Full results, raw measurements, package hashes and methodology](docs/PERFORMANCE_BENCHMARKS.md)
 
 ## Development
 
-Requirements: Windows 10/11 x64, Node.js 22.22+, npm, Visual Studio C++ Build Tools and Windows SDK, Python where native builds require it, and .NET 10 SDK.
+Windows 10/11 x64, Node.js 22.22+, npm, Visual Studio C++ Build Tools, Windows SDK and .NET 10 SDK are required. Python may be required for native dependencies.
 
 ```powershell
 npm ci
@@ -47,12 +60,20 @@ npm run audit:locales -- --strict
 npm run build:win:candidate
 ```
 
-The source tree separates the Electron main process, React renderer, browser extension, shared modules, Windows setup shell and tests. See [architecture](docs/ARCHITECTURE.md), [browser integration](docs/NATIVE_MESSAGING.md) and [headless mode](docs/HEADLESS.md). The local candidate command does not publish releases.
+The candidate build stays local. Windows verification runs on pull requests and manual dispatch; it does not automatically publish releases. See the [build guide](docs/INSTALL_WINDOWS.md) for details.
 
-## Security and privacy
+## Documentation
 
-Read [SECURITY.md](SECURITY.md) for private vulnerability reporting and [PRIVACY.md](PRIVACY.md) for data handling. No absolute security or universal compatibility claim is made.
+| Guide | Contents |
+| --- | --- |
+| [Installation](docs/INSTALL_WINDOWS.md) | Setup, upgrades, uninstall and local builds |
+| [Architecture](docs/ARCHITECTURE.md) | Processes, transfer engines and lifecycle contracts |
+| [Browser integration](docs/NATIVE_MESSAGING.md) | Extension setup, consent and local connection |
+| [Headless operation](docs/HEADLESS.md) | Opt-in local automation |
+| [Performance](docs/PERFORMANCE_BENCHMARKS.md) | Reproducible measurements and limitations |
+| [Contributing](CONTRIBUTING.md) | Development and test expectations |
+| [Security](SECURITY.md) · [Privacy](PRIVACY.md) | Vulnerability reporting and browser assistant data handling |
 
 ## License
 
-Apache-2.0 for project code. Third-party attribution and tool provenance are retained in [NOTICE](NOTICE).
+Project code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for third-party attribution, tool provenance and brand terms.

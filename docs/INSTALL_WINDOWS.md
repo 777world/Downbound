@@ -78,6 +78,6 @@ This produces a local candidate under `installer/artifacts/`. It is for developm
 
 ## Release process
 
-The release workflow only publishes after its required checks pass and an explicit owner approval. It verifies the exact installer bytes, update metadata and SHA-256 checksums before making a release public. See the [latest Windows workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) for current results.
+The Windows verification workflow builds and tests candidate installers, assembles checksums and retains test artifacts. It does not publish GitHub Releases. Public release publication is a separate maintainer decision after review of the exact installer, update metadata and test evidence. See the [latest Windows workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) for current results.
 
 The current official workflow builds the NSIS Setup EXE. Do not infer that MSI or portable installers are available or tested.
