@@ -12,6 +12,12 @@ A Windows download manager for files, media and torrents. Resume interrupted tra
 
 See [Releases](https://github.com/777world/Downbound/releases) for published installers, when available. To build Downbound yourself, follow the [Windows build guide](docs/INSTALL_WINDOWS.md). Verify the published SHA-256 checksum before running a release installer.
 
+## Download workspace
+
+![Actual Downbound completed downloads, queue and tag controls](docs/visuals/downloads.png)
+
+Manage files in one workspace with named queues, tags, search, filters, scheduling and speed limits. HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans and batch intake are supported.
+
 ## Media Studio
 
 ![Real Downbound Media Studio showing YouTube quality selection, thumbnail variants and subtitles](docs/visuals/media-studio.png)
@@ -19,6 +25,14 @@ See [Releases](https://github.com/777world/Downbound/releases) for published ins
 Inspect available video and audio formats, preview thumbnails, read descriptions and select subtitle tracks. Tags appear when supplied by the source. Choose a quality, audio track and destination before downloading.
 
 The artwork combines real views of a public YouTube video analyzed by Downbound 2.7.3. It demonstrates metadata discovery, not a completed video transfer. No creator affiliation or endorsement is implied.
+
+## Browser integration
+
+![Actual browser catalog and connection setup in Downbound](docs/visuals/browser-integration.png)
+
+Prepare the browser extension and verify its authenticated local connection. Browser handoff uses explicit consent. The artwork shows the setup interface, not an active browser connection.
+
+[Browser setup and permissions](docs/NATIVE_MESSAGING.md)
 
 ## Torrents
 
@@ -28,15 +42,19 @@ Open a magnet link or torrent file, choose the files you want, and set prioritie
 
 The screenshot shows file selection for an original sample bundle before downloading.
 
-## Download workspace
+## Personalization
 
-- **Transfers:** HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans and batch intake.
-- **Browser integration:** authenticated local handoff, supported generated files and image galleries, with explicit consent.
-- **Media:** supported media discovery, clips and bounded recording of clear HLS streams.
-- **Organization:** named queues, tags, scheduling, speed and concurrency limits, themes and seven interface languages.
-- **Integrity:** range validation, durable checkpoints, checksum verification and non-overwriting file publication.
+![Actual Downbound themes page with twelve built-in themes](docs/visuals/personalization.png)
 
-Downbound does not bypass DRM or access restrictions. Download only content you are authorized to save. Availability varies by source.
+Choose from twelve built-in themes or follow Windows appearance automatically. Seven interface languages are supported.
+
+## Product demonstration
+
+[Watch Downbound in action (18 seconds, MP4)](docs/visuals/demo.mp4?raw=true)
+
+Actual recording of the packaged desktop application navigating completed sample downloads and switching themes. No simulated UI or transfer statistics.
+
+Downbound supports range validation, durable checkpoints, checksum verification and non-overwriting file publication. It does not bypass DRM or access restrictions. Download only content you are authorized to save.
 
 ## Performance
 
