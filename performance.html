@@ -47,14 +47,14 @@
    <div class="control-field"><label for="benchmark-profile">Workload</label><select id="benchmark-profile"><option value="all">All workloads</option></select></div>
   </div>
   <div class="benchmark-summary" id="benchmark-summary" aria-live="polite"><div class="benchmark-stat"><strong>—</strong><span>workloads</span></div><div class="benchmark-stat"><strong>—</strong><span>recorded runs</span></div><div class="benchmark-stat"><strong>—</strong><span>integrity checks</span></div></div>
-  <p class="benchmark-scope" id="benchmark-scope">Loading benchmark scope…</p>
-  <p class="small-note" id="benchmark-host"></p>
   <div class="benchmark-results" id="benchmark-results" aria-live="polite"><p class="small-note">Loading results…</p></div>
   <p class="small-note" id="benchmark-status" role="status">Full raw measurements are available as JSON.</p>
  </section>
  <details class="method-details">
-  <summary>How to interpret these results</summary>
+  <summary>Test conditions &amp; methodology</summary>
   <div class="details-body">
+   <p id="benchmark-scope">Loading benchmark scope…</p>
+   <p class="small-note" id="benchmark-host"></p>
    <p>These are historical candidate-build measurements using controlled local HTTP workloads. They are not public-internet speed tests or a ranking of current releases.</p>
    <p>Downbound used warm desktop submissions; MDM v0.5.2 was tested through its standalone CLI, not its graphical application. This is not a GUI-to-GUI comparison.</p>
    <p>The recorded dataset includes byte counts, SHA-256 fingerprints and integrity results. All recorded runs are shown above, including cases where MDM had the lower median.</p>
