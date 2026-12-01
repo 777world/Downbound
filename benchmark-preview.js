@@ -85,9 +85,8 @@
     const timing = dataset.metric === "durableCompletionMs"
       ? "durable completion, including the separately measured file sync"
       : "completed-file time, with checksum verification after the timer";
-    const scope = dataset.scope;
-    const scopeText = dataset.label + " · " + total + " recorded transfers · " + checks + "/" + total +
-      " integrity checks passed · " + timing + ". " + scope;
+    const scopeText = dataset.label + " · " + dataset.summary[0].runsPerApp +
+      " runs per app · " + timing + ". Historical candidate builds; controlled local HTTP, not internet speeds.";
     document.querySelector("#home-benchmark-scope").textContent = scopeText;
 
     requestAnimationFrame(() => {
