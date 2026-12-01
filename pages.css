@@ -164,3 +164,7 @@
 @media(prefers-reduced-motion:reduce){
  .header-download,.home-explore-card{transition:none}
 }
+
+.primary-nav a[aria-current="page"]{color:#fff}
+.primary-nav a[aria-current="page"]:after{content:"";display:block;width:100%;height:1px;margin-top:5px;background:#aeb9c0}
+code{color:#d8e0e5;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:.94em}
