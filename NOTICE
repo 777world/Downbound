@@ -1,8 +1,9 @@
 Downbound
-Publisher: Acev Apps Co
+Copyright © 2026 Acevisuals Dev Co.
 
-The project code is licensed under the Apache License, Version 2.0. See LICENSE for its terms.
-The Apache License does not grant rights to use the Downbound name or logo as a mark or to imply endorsement.
+Original Downbound project code is licensed under GNU GPL version 3 only (SPDX: GPL-3.0-only). See LICENSE. Third-party components retain their own licenses and attribution. The GPL does not grant trademark rights; see TRADEMARKS.md.
+
+This licensing transition applies to the current and subsequent versions, not to rights previously granted for earlier Apache-2.0 versions.
 
 THIRD-PARTY COMPONENTS AND TOOL PROVENANCE
 
@@ -17,7 +18,7 @@ FFmpeg / ffprobe
 - Upstream source: https://github.com/FFmpeg/FFmpeg/tree/n6.1.1
 - Pinned platform binaries and hashes are recorded in scripts/tools-manifest.json.
 - The corresponding upstream license and source/build references are included beside the prepared executables.
-- FFmpeg builds can be GPL depending on enabled components. Redistribution retains the upstream license and corresponding source/build references; no claim is made that FFmpeg is Apache-licensed or authored by Downbound. Distributors must honor the exact build's GPL/LGPL obligations, including making corresponding source available where required.
+- FFmpeg builds can be GPL depending on enabled components. Redistribution retains the upstream license and corresponding source/build references; no claim is made that FFmpeg is authored by Downbound or relicensed by this project. Distributors must honor the exact build's GPL/LGPL obligations, including making corresponding source available where required.
 
 Inter font
 - Bundled for non-Arabic interface text. Source: https://github.com/google/fonts/tree/main/ofl/inter

@@ -14,8 +14,8 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Company>Downbound Team</Company>
     <Product>Downbound</Product>
-    <Copyright>Copyright © 2026 Downbound contributors</Copyright>
-    <Authors>Downbound contributors</Authors>
+    <Copyright>Copyright © 2026 Acevisuals Dev Co.</Copyright>
+    <Authors>Acevisuals Dev Co.</Authors>
     <NeutralLanguage>en</NeutralLanguage>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

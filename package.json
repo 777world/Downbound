@@ -4,7 +4,7 @@
   "description": "Downbound for Windows: manage file, media, torrent and browser downloads.",
   "main": "src/main/main.js",
   "author": "Downbound Team",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-only",
   "scripts": {
     "dev": "npm run welcome:prepare && concurrently -k \"vite --host 0.0.0.0\" \"wait-on http://127.0.0.1:5173 && electron .\"",
     "dev:web": "node scripts/dev-web.js",
