@@ -1,6 +1,6 @@
 appId: com.downbound.app
 productName: Downbound
-copyright: Copyright © 2026 Downbound contributors
+copyright: Copyright © 2026 Acevisuals Dev Co.
 directories:
   output: dist
   buildResources: assets
@@ -36,6 +36,7 @@ files:
   - "!bin/yt-dlp*"
   - LICENSE
   - NOTICE
+  - TRADEMARKS.md
 extraResources:
   - from: src/main/remote/headless-launcher.js
     to: headless-launcher.js

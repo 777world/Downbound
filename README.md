@@ -4,7 +4,7 @@
 
 A Windows download manager for files, media and torrents. Resume transfers, organize queues and send downloads directly from your browser.
 
-**Windows x64 · Open source · Apache-2.0**
+**Windows x64 · Open source · GPL-3.0-only**
 
 [Installation & source builds](docs/INSTALL_WINDOWS.md) · [Releases](https://github.com/777world/Downbound/releases) · [Performance](#performance) · [Documentation](#documentation)
 
@@ -135,4 +135,8 @@ The candidate build stays local. Lightweight source checks run on main and pull 
 
 ## License
 
-Project code is licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for third-party attribution, tool provenance and brand terms.
+Distributed under the [GNU General Public License v3.0](LICENSE).
+
+Copyright © 2026 Acevisuals Dev Co.
+
+See [NOTICE](NOTICE) for third-party attribution and [Trademark policy](TRADEMARKS.md) for the Downbound brand.

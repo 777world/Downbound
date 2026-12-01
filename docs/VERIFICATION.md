@@ -26,3 +26,7 @@ See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 The [Source checks workflow](https://github.com/777world/Downbound/actions/workflows/ci.yml) runs focused source tests, network guard compilation and the locale audit on main and pull requests, without dependency caches or uploaded artifacts. The [Windows verification workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) is manual only, with optional one-day artifact retention. It checks dependencies, packaging and installer lifecycle. Neither publishes releases automatically. Consult actual run results for status.
 
 Final installer acceptance, signing, checksum approval and the first official release are separate.
+
+## Release licensing gate
+
+For GPLv3-covered binaries, provide the exact corresponding source and build/install scripts under the applicable terms when distributing the release. Retain third-party license texts and meet the separate source obligations of bundled tools, including the exact FFmpeg build. Complete a distribution-license review before publishing an official installer. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
