@@ -6,7 +6,9 @@ A Windows download manager for files, media and torrents. Resume transfers, orga
 
 **Windows x64 · Open source · GPL-3.0-only**
 
-[Official website](https://777world.github.io/Downbound/) · [Installation & source builds](docs/INSTALL_WINDOWS.md) · [Releases](https://github.com/777world/Downbound/releases) · [Performance](#performance) · [Documentation](#documentation)
+[![Explore Downbound — Official website](https://img.shields.io/badge/Explore%20Downbound-Official%20Website-111111?style=for-the-badge&labelColor=111111)](https://777world.github.io/Downbound/)
+
+[Installation & source builds](docs/INSTALL_WINDOWS.md) · [Releases](https://github.com/777world/Downbound/releases) · [Performance](#performance) · [Documentation](#documentation)
 
 Source available now. The first official Windows installer is pending final acceptance.
 
