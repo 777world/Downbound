@@ -61,8 +61,8 @@
       const card = make("article", "benchmark-preview-card");
       const head = make("div", "benchmark-preview-card-head");
       const title = make("h4");
-      title.append(document.createTextNode(labels[item.profile] || item.profile));
-      title.append(make("span", "", item.MiB + " MiB"));
+      title.append(document.createTextNode(item.display || labels[item.profile] || item.profile));
+      title.append(make("span", "", Number(item.MiB.toFixed(2)) + " MiB"));
       const downboundWins = item.downboundMs < item.mdmMs;
       const mdmWins = item.mdmMs < item.downboundMs;
       const outcome = downboundWins ? "Downbound lower median" : mdmWins ? "MDM lower median" : "Equal median";
@@ -70,7 +70,7 @@
       const bars = make("div", "benchmark-preview-bars");
       card.append(head, bars);
       addBar(card, "Downbound", item.downboundMs, max, true);
-      addBar(card, "MDM " + dataset.mdmVersion, item.mdmMs, max, false);
+      addBar(card, "MDM " + dataset.mdmVersion.replace(/ CLI$/, "") + " CLI", item.mdmMs, max, false);
       results.append(card);
       observer?.observe(card);
     });
@@ -79,7 +79,7 @@
       ? "durable completion, including the separately measured file sync"
       : "completed-file time, with checksum verification after the timer";
     const scopeText = dataset.label + " · " + dataset.summary[0].runsPerApp +
-      " runs per app · " + timing + ". Shared scale: 0–" + formatTime(max) + ". Historical candidate builds; local HTTP, not internet speeds.";
+      " runs per app · " + timing + ". Shared scale: 0–" + formatTime(max) + ". " + dataset.scope;
     document.querySelector("#home-benchmark-scope").textContent = scopeText;
 
     const detailLink = document.querySelector("#home-benchmark-detail");
@@ -102,7 +102,7 @@
         option.value = dataset.id;
         select.append(option);
       });
-      const preferred = datasets.find(dataset => dataset.id === "phase1-mdm-final");
+      const preferred = datasets.find(dataset => dataset.id === "dec01-fresh-http");
       select.value = preferred ? preferred.id : datasets[0].id;
       select.addEventListener("change", render);
       render();

@@ -73,7 +73,7 @@
     profileSelect.replaceChildren(make("option", "", "All workloads"));
     profileSelect.options[0].value = "all";
     profiles.forEach(profile => {
-      const option = make("option", "", labels[profile] || profile);
+      const option = make("option", "", dataset.summary.find(row => row.profile === profile)?.display || labels[profile] || profile);
       option.value = profile;
       profileSelect.append(option);
     });
@@ -91,7 +91,7 @@
     scope.textContent = dataset.scope;
     if (host) {
       const cpu = dataset.host && dataset.host.cpu ? dataset.host.cpu : "Windows test host";
-      host.textContent = cpu + " · " + (dataset.host?.logicalCpus || "—") + " logical CPUs · approximately 8 GiB RAM · MDM " + dataset.mdmVersion + " · " + new Date(dataset.startedAt).toLocaleDateString();
+      host.textContent = [cpu, dataset.host?.logicalCpus ? dataset.host.logicalCpus + " logical CPUs" : "", dataset.host?.ram || "Approximately 8 GiB RAM (historical VM)", "MDM " + dataset.mdmVersion, dataset.startedAt.slice(0,10)].filter(Boolean).join(" · ");
     }
 
     results.replaceChildren();
@@ -100,7 +100,7 @@
       const card = make("article", "benchmark-result-card");
       const head = make("div", "benchmark-result-head");
       const titleWrap = make("div");
-      titleWrap.append(make("h3", "", (labels[item.profile] || item.profile) + " · " + item.MiB + " MiB"));
+      titleWrap.append(make("h3", "", (item.display || labels[item.profile] || item.profile) + " · " + Number(item.MiB.toFixed(2)) + " MiB"));
       titleWrap.append(make("p", "", "Median of " + item.runsPerApp + " runs per application"));
       const downboundWins = item.downboundMs < item.mdmMs;
       const mdmWins = item.mdmMs < item.downboundMs;
@@ -111,7 +111,7 @@
       const bars = make("div", "benchmark-bars");
       card.append(bars);
       addBar(card, "Downbound", item.downboundMs, max);
-      addBar(card, "MDM " + dataset.mdmVersion, item.mdmMs, max);
+      addBar(card, "MDM " + dataset.mdmVersion.replace(/ CLI$/, "") + " CLI", item.mdmMs, max);
 
       const faster = Math.min(item.downboundMs, item.mdmMs);
       const slower = Math.max(item.downboundMs, item.mdmMs);
@@ -121,7 +121,7 @@
 
       const details = make("details", "benchmark-runs");
       details.append(make("summary", "", "Inspect all recorded runs (" + item.runsPerApp * 2 + ")"));
-      renderRuns(details, dataset, item.profile, item.MiB * 1024 * 1024);
+      renderRuns(details, dataset, item.profile, item.bytes || item.MiB * 1024 * 1024);
       card.append(details);
       results.append(card);
     });
@@ -129,7 +129,7 @@
     const metric = dataset.metric === "durableCompletionMs"
       ? "Durable completion time, including the separately measured external file sync."
       : "Completed-file timer; checksum verification followed the timer.";
-    status.textContent = "Metric: " + metric + " Lower is better. Shared chart scale: 0–" + formatTime(max) + ". Historical candidate builds, not current-release certification.";
+    status.textContent = "Metric: " + metric + " Lower is better. Shared chart scale: 0–" + formatTime(max) + ". Recorded workload measurements, not current-release certification.";
   }
 
   fetch("assets/benchmarks/results.json")

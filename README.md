@@ -39,3 +39,5 @@ The expected free address is https://777world.github.io/Downbound/.
 - Application source: https://github.com/777world/Downbound
 - License: GPL-3.0-only
 - Brand policy: [TRADEMARKS.md](TRADEMARKS.md)
+
+Benchmark data includes the December 1 fresh-process source-engine HTTP, single-stream and public HTTPS matrices, alongside the historical candidate datasets. The complete methodology and earlier-source baseline runs are in the main branch.
