@@ -75,7 +75,7 @@ Availability varies by content and browser session. Download only authorized con
 
 Three selected wins from controlled local HTTP comparisons against MDM 0.5.2 CLI, with three runs per application per workload and verified file integrity. Historical candidate builds, not a universal speed ranking.
 
-[All measured results, raw data and methodology](docs/PERFORMANCE_BENCHMARKS.md) · [Browser image batch evidence](docs/SHOWCASE.md#browser-image-collection)
+[Interactive benchmark explorer](https://777world.github.io/Downbound/performance.html) · [All measured results, raw data and methodology](docs/PERFORMANCE_BENCHMARKS.md) · [Browser image batch evidence](docs/SHOWCASE.md#browser-image-collection)
 
 ## Make it yours
 
