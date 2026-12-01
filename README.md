@@ -2,67 +2,64 @@
 
 ![Downbound — Everything you download. One place.](docs/visuals/overview.png)
 
-A Windows download manager for files, media and torrents. Resume interrupted transfers, organize downloads into queues, inspect media before saving it, and send downloads directly from your browser.
+A Windows download manager for files, media and torrents. Resume transfers, organize queues, inspect media formats and send downloads directly from your browser.
 
 **Windows x64 · Open source · Apache-2.0**
 
-[Releases](https://github.com/777world/Downbound/releases) · [Installation](docs/INSTALL_WINDOWS.md) · [Benchmarks](docs/PERFORMANCE_BENCHMARKS.md) · [Documentation](#documentation)
+[Releases](https://github.com/777world/Downbound/releases) · [Installation](docs/INSTALL_WINDOWS.md) · [Performance](docs/PERFORMANCE_BENCHMARKS.md) · [Documentation](#documentation)
 
-## Getting started
+## Downbound in action
 
-See [Releases](https://github.com/777world/Downbound/releases) for published installers, when available. To build Downbound yourself, follow the [Windows build guide](docs/INSTALL_WINDOWS.md). Verify the published SHA-256 checksum before running a release installer.
+![Actual Downbound download workflow, from adding a link to completion](docs/visuals/live-demo.gif)
 
-## Download workspace
+Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is deliberately rate-limited to make progress visible; the click indicator is added for clarity.
 
-![Actual Downbound completed downloads, queue and tag controls](docs/visuals/downloads.png)
+[More desktop interactions (MP4)](docs/visuals/demo.mp4?raw=true) · [Full product gallery](docs/SHOWCASE.md)
 
-Manage files in one workspace with named queues, tags, search, filters, scheduling and speed limits. HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans and batch intake are supported.
+## Explore Downbound
 
-## Media Studio
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visuals/downloads.png"><img src="docs/visuals/downloads.png" alt="Actual download workspace" width="100%"></a>
+<strong>Download workspace</strong><br>Resume transfers, manage queues and organize files.
+</td>
+<td width="50%" valign="top">
+<a href="docs/visuals/media-studio.png"><img src="docs/visuals/media-studio.png" alt="Actual Media Studio format and metadata views" width="100%"></a>
+<strong>Media Studio</strong><br>Inspect available formats, thumbnails and subtitles.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visuals/torrents.png"><img src="docs/visuals/torrents.png" alt="Actual torrent file selection" width="100%"></a>
+<strong>Torrents</strong><br>Choose individual files and download priorities.
+</td>
+<td width="50%" valign="top">
+<a href="docs/visuals/browser-gallery.png"><img src="docs/visuals/browser-gallery.png" alt="Real connected browser image picker and historical local batch result" width="100%"></a>
+<strong>Browser Assistant</strong><br>Discover, filter and save images with explicit consent.
+</td>
+</tr>
+</table>
 
-![Real Downbound Media Studio showing YouTube quality selection, thumbnail variants and subtitles](docs/visuals/media-studio.png)
+[Browser setup](docs/NATIVE_MESSAGING.md) · [Themes and personalization](docs/visuals/personalization.png) · [Full-size captures and evidence](docs/SHOWCASE.md)
 
-Inspect available video and audio formats, preview thumbnails, read descriptions and select subtitle tracks. Tags appear when supplied by the source. Choose a quality, audio track and destination before downloading.
+![YouTube, TikTok, Instagram, Facebook, Reddit and Vimeo media source examples](docs/visuals/media-sources.svg)
 
-The artwork combines real views of a public YouTube video analyzed by Downbound 2.7.3. It demonstrates metadata discovery, not a completed video transfer. No creator affiliation or endorsement is implied.
-
-## Browser integration
-
-![Actual browser catalog and connection setup in Downbound](docs/visuals/browser-integration.png)
-
-Prepare the browser extension and verify its authenticated local connection. Browser handoff uses explicit consent. The artwork shows the setup interface, not an active browser connection.
-
-[Browser setup and permissions](docs/NATIVE_MESSAGING.md)
-
-## Torrents
-
-![Real Downbound torrent picker showing individual files, selection and priorities](docs/visuals/torrents.png)
-
-Open a magnet link or torrent file, choose the files you want, and set priorities and sharing preferences. Checkpoints and RSS feeds are supported.
-
-The screenshot shows file selection for an original sample bundle before downloading.
-
-## Personalization
-
-![Actual Downbound themes page with twelve built-in themes](docs/visuals/personalization.png)
-
-Choose from twelve built-in themes or follow Windows appearance automatically. Seven interface languages are supported.
-
-## Product demonstration
-
-[Watch Downbound in action (18 seconds, MP4)](docs/visuals/demo.mp4?raw=true)
-
-Actual recording of the packaged desktop application navigating completed sample downloads and switching themes. No simulated UI or transfer statistics.
-
-Downbound supports range validation, durable checkpoints, checksum verification and non-overwriting file publication. It does not bypass DRM or access restrictions. Download only content you are authorized to save.
+YouTube format analysis; browser-assisted playback capture for supported TikTok, Instagram and Facebook posts; dedicated Reddit handling and Vimeo offered-file discovery. Availability depends on the content, source and browser session. These are not guarantees of every platform's current compatibility or speed. Download only content you are authorized to save. No DRM bypass.
 
 ## Performance
 
-![Three selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
+![Selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
 
-Three selected wins from controlled local HTTP comparisons against Mister Download Manager 0.5.2 CLI. Each workload used three runs per application with matching file integrity checks. The measurements come from different historical candidate builds, not the current commit or public internet speed tests.
+Three selected wins from controlled local HTTP comparisons against MDM 0.5.2 CLI, with three runs per application per workload and verified file integrity. Historical candidate builds, not a universal speed ranking.
 
-[Full results, raw measurements, package hashes and methodology](docs/PERFORMANCE_BENCHMARKS.md)
+[All measured results, raw data and methodology](docs/PERFORMANCE_BENCHMARKS.md) · [Browser image batch evidence](docs/SHOWCASE.md#browser-image-collection)
+
+## Getting started
+
+See [Releases](https://github.com/777world/Downbound/releases) for published installers when available. Verify the published SHA-256 checksum before running an installer. For source builds, follow the [Windows installation and development guide](docs/INSTALL_WINDOWS.md).
+
+Downbound supports HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans, batch intake, named queues, scheduling, transfer limits, checksum verification and non-overwriting file publication. Twelve themes and seven interface languages are included.
 
 ## Development
 
@@ -78,19 +75,20 @@ npm run audit:locales -- --strict
 npm run build:win:candidate
 ```
 
-The candidate build stays local. Windows verification runs on pull requests and manual dispatch; it does not automatically publish releases. See the [build guide](docs/INSTALL_WINDOWS.md) for details.
+The candidate build stays local. Windows verification runs on pull requests and manual dispatch; it does not publish releases automatically.
 
 ## Documentation
 
 | Guide | Contents |
 | --- | --- |
+| [Product gallery](docs/SHOWCASE.md) | Full-size captures and their context |
 | [Installation](docs/INSTALL_WINDOWS.md) | Setup, upgrades, uninstall and local builds |
-| [Architecture](docs/ARCHITECTURE.md) | Processes, transfer engines and lifecycle contracts |
-| [Browser integration](docs/NATIVE_MESSAGING.md) | Extension setup, consent and local connection |
+| [Architecture](docs/ARCHITECTURE.md) | Process boundaries, engines and lifecycle |
+| [Browser integration](docs/NATIVE_MESSAGING.md) | Setup, permissions and local connection |
 | [Headless operation](docs/HEADLESS.md) | Opt-in local automation |
-| [Performance](docs/PERFORMANCE_BENCHMARKS.md) | Reproducible measurements and limitations |
+| [Performance](docs/PERFORMANCE_BENCHMARKS.md) | Measurements and limitations |
 | [Contributing](CONTRIBUTING.md) | Development and test expectations |
-| [Security](SECURITY.md) · [Privacy](PRIVACY.md) | Vulnerability reporting and browser assistant data handling |
+| [Security](SECURITY.md) · [Privacy](PRIVACY.md) | Vulnerability reporting and data handling |
 
 ## License
 

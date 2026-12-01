@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "checks": [
+    "Actual Helium extension scans three unique rendered images",
+    "Size, format, orientation and area sorting",
+    "Keyboard selection, focus preservation and stale-tab rejection",
+    "Three actual desktop downloads with matching SHA256",
+    "Repeated handoff does not create duplicate desktop jobs",
+    "52 unique images saved in capped batches of 50 and 2, all SHA256 verified"
+  ],
+  "batch50Ms": 2737
+}
