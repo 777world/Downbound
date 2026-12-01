@@ -295,3 +295,31 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 @media(prefers-reduced-motion:reduce){
  .benchmark-preview-card,.benchmark-preview-fill,.benchmark-bar-fill{opacity:1;transform:none;transition:none;animation:none}
 }
+
+/* Final benchmark legibility and progressive motion. Data is always visible. */
+.benchmark-preview-card{opacity:1;transform:none;transition:none}
+.benchmark-preview-fill{transform:none;transition:none}
+.benchmark-preview-card.animate-bars .benchmark-preview-fill{animation:benchmark-reveal .8s cubic-bezier(.2,.75,.25,1) both}
+@keyframes benchmark-reveal{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.benchmark-preview-card h4{font-size:14px;line-height:1.4}
+.benchmark-preview-card h4 span{font-size:11px;white-space:nowrap}
+.benchmark-preview-outcome{font-size:11px;line-height:1.4;text-align:right;max-width:45%}
+.benchmark-preview-bar{grid-template-columns:minmax(88px,auto) minmax(28px,1fr) 64px}
+.benchmark-preview-bar-label,.benchmark-preview-bar strong{font-size:11px}
+.benchmark-preview-track{height:8px}
+.benchmark-dashboard-stats span,.benchmark-disclaimer{font-size:11px}
+.benchmark-select-label select,.control-field select{font-size:13px}
+.benchmark-preview-bar-label,.benchmark-bar-row>span:first-child{white-space:nowrap}
+.benchmark-bar-row>span:first-child,.benchmark-bar-row strong{font-size:12px}
+.benchmark-winner,.benchmark-delta{font-size:12px}
+@media(max-width:680px){
+ .benchmark-preview-card-head{gap:8px}
+ .benchmark-preview-card h4{font-size:13px}
+ .benchmark-preview-outcome{font-size:10px}
+ .benchmark-preview-bar{grid-template-columns:89px minmax(24px,1fr) 60px;gap:7px}
+ .benchmark-preview-bar-label,.benchmark-preview-bar strong{font-size:10px}
+ .benchmark-dashboard-stats span{font-size:10px}
+ .benchmark-bar-row{grid-template-columns:95px minmax(24px,1fr) 62px}
+ .benchmark-bar-row>span:first-child,.benchmark-bar-row strong{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.benchmark-preview-card.animate-bars .benchmark-preview-fill{animation:none!important;transform:none!important}}

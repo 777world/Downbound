@@ -21,21 +21,15 @@
   };
 
   let datasets = [];
-  let panelVisible = false;
-  let observer;
-  if ("IntersectionObserver" in window) {
-    observer = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        panelVisible = true;
-        panel.classList.add("is-visible");
-        observer.disconnect();
+  const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const observer = "IntersectionObserver" in window ? new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        if (!motion.matches) entry.target.classList.add("animate-bars");
+        observer.unobserve(entry.target);
       }
-    }, { threshold: 0.12 });
-    observer.observe(panel);
-  } else {
-    panelVisible = true;
-    panel.classList.add("is-visible");
-  }
+    });
+  }, { threshold: 0.1 }) : null;
 
   function renderStats() {
     const totalRows = datasets.reduce((sum, dataset) => sum + dataset.rows.length, 0);
@@ -50,7 +44,7 @@
     row.append(make("span", "benchmark-preview-bar-label", label));
     const track = make("div", "benchmark-preview-track");
     const fill = make("span", "benchmark-preview-fill" + (isDownbound ? " downbound" : ""));
-    fill.style.setProperty("--bar-width", Math.max(1, value / max * 100).toFixed(1) + "%");
+    fill.style.setProperty("--bar-width", (value / max * 100).toFixed(3) + "%");
     track.append(fill);
     row.append(track, make("strong", "", formatTime(value)));
     card.querySelector(".benchmark-preview-bars").append(row);
@@ -59,8 +53,9 @@
   function render() {
     const dataset = datasets.find(item => item.id === select.value) || datasets[0];
     if (!dataset) return;
-    panel.classList.remove("is-visible");
+    observer?.disconnect();
     results.replaceChildren();
+    const max = Math.max(...dataset.summary.flatMap(item => [item.downboundMs, item.mdmMs]));
 
     dataset.summary.forEach(item => {
       const card = make("article", "benchmark-preview-card");
@@ -74,22 +69,21 @@
       head.append(title, make("span", "benchmark-preview-outcome", outcome));
       const bars = make("div", "benchmark-preview-bars");
       card.append(head, bars);
-      const max = Math.max(item.downboundMs, item.mdmMs);
       addBar(card, "Downbound", item.downboundMs, max, true);
       addBar(card, "MDM " + dataset.mdmVersion, item.mdmMs, max, false);
       results.append(card);
+      observer?.observe(card);
     });
 
     const timing = dataset.metric === "durableCompletionMs"
       ? "durable completion, including the separately measured file sync"
       : "completed-file time, with checksum verification after the timer";
     const scopeText = dataset.label + " · " + dataset.summary[0].runsPerApp +
-      " runs per app · " + timing + ". Historical candidate builds; controlled local HTTP, not internet speeds.";
+      " runs per app · " + timing + ". Shared scale: 0–" + formatTime(max) + ". Historical candidate builds; local HTTP, not internet speeds.";
     document.querySelector("#home-benchmark-scope").textContent = scopeText;
 
-    requestAnimationFrame(() => {
-      if (panelVisible) panel.classList.add("is-visible");
-    });
+    const detailLink = document.querySelector("#home-benchmark-detail");
+    if (detailLink) detailLink.href = "performance.html?matrix=" + encodeURIComponent(dataset.id);
     panel.setAttribute("aria-busy", "false");
   }
 
@@ -100,11 +94,7 @@
     })
     .then(data => {
       datasets = data;
-      const allRows = datasets.flatMap(dataset => dataset.rows);
-      const passed = allRows.filter(row => row.passed).length;
-      if (stat("matrices")) stat("matrices").textContent = String(datasets.length);
-      if (stat("transfers")) stat("transfers").textContent = String(allRows.length);
-      if (stat("integrity")) stat("integrity").textContent = passed + " / " + allRows.length;
+      renderStats();
 
       select.replaceChildren();
       datasets.forEach(dataset => {
