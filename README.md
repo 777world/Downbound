@@ -53,9 +53,9 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 
 [Browser setup](docs/NATIVE_MESSAGING.md) · [Image batch test evidence](docs/SHOWCASE.md#browser-image-collection) · [Full-size captures and evidence](docs/SHOWCASE.md)
 
-![YouTube, TikTok, Instagram, Facebook, Reddit and Vimeo media source examples](docs/visuals/media-sources.svg)
+![Media source examples: YouTube, TikTok, Instagram, Facebook, Reddit, Vimeo, Twitch, Kick, SoundCloud, Dailymotion, Bandcamp and more](docs/visuals/media-sources.svg)
 
-YouTube format analysis; browser-assisted playback capture for supported TikTok, Instagram and Facebook posts; dedicated Reddit handling and Vimeo offered-file discovery. Availability depends on the content, source and browser session. These are not guarantees of every platform's current compatibility or speed. Download only content you are authorized to save. No DRM bypass.
+Media discovery and browser-assisted transfers across recognized sources, including video, audio and live-stream platforms. Availability varies by content and browser session; listed platforms are not a guarantee of full compatibility. Download only content you are authorized to save. No DRM bypass or affiliation.
 
 ## Performance
 
