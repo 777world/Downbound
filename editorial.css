@@ -226,3 +226,72 @@ code{color:#d8e0e5;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;fo
 .menu-toggle[aria-expanded=true] span:first-child{transform:translateY(3px) rotate(45deg)}
 .menu-toggle[aria-expanded=true] span:last-child{transform:translateY(-3px) rotate(-45deg)}
 a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #dce4e9;outline-offset:3px}
+
+
+/* Homepage benchmark spotlight */
+.benchmark-spotlight{padding-block:clamp(58px,8vw,96px);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.benchmark-spotlight-heading{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,.7fr);align-items:end;gap:38px;margin-bottom:30px}
+.benchmark-spotlight-heading .eyebrow{margin-bottom:17px}
+.benchmark-spotlight-heading h2{margin:0;font-size:clamp(38px,5.4vw,64px);line-height:.98;letter-spacing:-.075em;font-weight:540}
+.benchmark-spotlight-heading h2 span{color:#879198}
+.benchmark-spotlight-intro{max-width:420px;padding-bottom:4px}
+.benchmark-spotlight-intro p{margin:0 0 13px;color:#b2bbc1;font-size:13px;line-height:1.75}
+.benchmark-spotlight-intro .text-link{font-size:11px}
+.benchmark-dashboard{padding:clamp(18px,3vw,28px);border:1px solid var(--line-strong);border-radius:5px;background:linear-gradient(145deg,#111416 0%,#0d0f10 72%);box-shadow:0 22px 70px rgba(0,0,0,.16)}
+.benchmark-dashboard-head{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.benchmark-kicker{display:block;margin-bottom:6px;color:#849099;font-size:9px;font-weight:600;letter-spacing:.14em}
+.benchmark-dashboard-head h3{margin:0;font-size:clamp(17px,2.4vw,22px);font-weight:560;letter-spacing:-.04em}
+.benchmark-dashboard-head h3 span{color:#7f8a91;font-weight:400}
+.benchmark-select-label{display:grid;gap:6px;min-width:min(260px,45%);color:#8d989f;font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.benchmark-select-label select{width:100%;min-height:39px;padding:0 11px;border:1px solid var(--line-strong);border-radius:3px;background:#0c0e10;color:#e5eaed;font-size:11px;letter-spacing:normal;text-transform:none}
+.benchmark-dashboard-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;padding:17px 0 19px;border-bottom:1px solid var(--line)}
+.benchmark-dashboard-stats>div{display:grid;gap:3px}
+.benchmark-dashboard-stats strong{font-size:clamp(20px,3vw,27px);line-height:1.1;font-weight:560;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.benchmark-dashboard-stats span{color:#8c979e;font-size:9px}
+.benchmark-preview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 26px}
+.benchmark-preview-card{min-width:0;padding:17px 0 16px;border-bottom:1px solid var(--line);opacity:0;transform:translateY(8px);transition:opacity .45s ease,transform .45s ease}
+.benchmark-dashboard.is-visible .benchmark-preview-card{opacity:1;transform:translateY(0)}
+.benchmark-dashboard.is-visible .benchmark-preview-card:nth-child(2){transition-delay:55ms}
+.benchmark-dashboard.is-visible .benchmark-preview-card:nth-child(3){transition-delay:100ms}
+.benchmark-dashboard.is-visible .benchmark-preview-card:nth-child(4){transition-delay:145ms}
+.benchmark-dashboard.is-visible .benchmark-preview-card:nth-child(5){transition-delay:190ms}
+.benchmark-dashboard.is-visible .benchmark-preview-card:nth-child(6){transition-delay:235ms}
+.benchmark-preview-card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+.benchmark-preview-card h4{min-width:0;margin:0;font-size:12px;font-weight:560}
+.benchmark-preview-card h4 span{margin-left:5px;color:#8d989f;font-size:9px;font-weight:450}
+.benchmark-preview-outcome{flex:0 0 auto;color:#aeb9c0;font-size:9px}
+.benchmark-preview-bars{display:grid;gap:9px}
+.benchmark-preview-bar{display:grid;grid-template-columns:84px minmax(40px,1fr) 54px;align-items:center;gap:9px}
+.benchmark-preview-bar-label{color:#9ba6ad;font-size:9px}
+.benchmark-preview-bar strong{text-align:right;color:#dce2e6;font-size:9px;font-weight:550;font-variant-numeric:tabular-nums}
+.benchmark-preview-track{height:6px;overflow:hidden;border-radius:2px;background:#242a2e}
+.benchmark-preview-fill{display:block;width:var(--bar-width);height:100%;border-radius:2px;background:#7c8991;transform:scaleX(0);transform-origin:left;transition:transform .85s cubic-bezier(.2,.75,.25,1)}
+.benchmark-preview-fill.downbound{background:#e0e6e9}
+.benchmark-dashboard.is-visible .benchmark-preview-fill{transform:scaleX(1)}
+.benchmark-disclaimer{margin:17px 0 0;color:#87939a;font-size:9px;line-height:1.7}
+.benchmark-spotlight-footer{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:20px}
+.benchmark-spotlight-footer>span{color:#89949b;font-size:10px}
+.benchmark-spotlight-footer .button{flex:0 0 auto}
+.benchmark-load-error{grid-column:1/-1;padding:18px 0;color:#aab4ba;font-size:11px}
+.benchmark-bar-fill{transform:scaleX(0);transform-origin:left;animation:benchmark-bar-grow .85s cubic-bezier(.2,.75,.25,1) both}
+@keyframes benchmark-bar-grow{to{transform:scaleX(1)}}
+@media(max-width:900px){.benchmark-spotlight-heading{grid-template-columns:1fr;gap:17px}.benchmark-spotlight-intro{max-width:560px}}
+@media(max-width:680px){
+ .benchmark-spotlight{padding-block:49px}
+ .benchmark-spotlight-heading{gap:13px;margin-bottom:22px}
+ .benchmark-spotlight-heading h2{font-size:clamp(36px,10vw,48px)}
+ .benchmark-dashboard{padding:15px}
+ .benchmark-dashboard-head{align-items:flex-start;flex-direction:column;gap:13px}
+ .benchmark-select-label{width:100%;min-width:0}
+ .benchmark-dashboard-stats{gap:9px;padding-block:14px}
+ .benchmark-dashboard-stats strong{font-size:20px}
+ .benchmark-dashboard-stats span{font-size:8px}
+ .benchmark-preview-grid{grid-template-columns:1fr}
+ .benchmark-preview-card{padding-block:14px}
+ .benchmark-preview-card-head{align-items:flex-start}
+ .benchmark-preview-bar{grid-template-columns:79px minmax(40px,1fr) 52px;gap:7px}
+ .benchmark-spotlight-footer{align-items:flex-start;flex-direction:column}
+}
+@media(prefers-reduced-motion:reduce){
+ .benchmark-preview-card,.benchmark-preview-fill,.benchmark-bar-fill{opacity:1;transform:none;transition:none;animation:none}
+}
