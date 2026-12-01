@@ -59,6 +59,10 @@ Actual desktop setup controls, cropped to exclude local paths. This view does no
 
 Twelve built-in themes. [Desktop navigation and theme switching (MP4)](visuals/demo.mp4?raw=true).
 
+![Real Obsidian and Porcelain appearance comparison](visuals/appearance.png)
+
+Actual packaged Downbound 2.7.3 candidate captured using the same isolated four-file sample workspace. Both views are cropped for presentation.
+
 ## Media sources
 
 ![Examples of sources with dedicated handling](visuals/media-sources.svg)

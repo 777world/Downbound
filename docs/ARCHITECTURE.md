@@ -1,5 +1,24 @@
 # Architecture and lifecycle contracts
 
+## System overview
+
+The main process owns the transfer services. Browser and renderer entry points use separate, validated boundaries.
+
+```mermaid
+flowchart TD
+    Browser["Browser Assistant"] -->|Authenticated loopback bridge| Main["Electron main process"]
+    UI["Sandboxed React renderer"] -->|Validated preload IPC| Main
+    Native["Native messaging launcher"] -->|Bootstrap and cold start| Main
+    Main --> Queue["Queue and persistence"]
+    Queue --> HTTP["HTTP and file transfer engines"]
+    Queue --> Media["Media tools and provider handling"]
+    Queue --> Torrent["WebTorrent engine"]
+    Queue --> DB["Local SQLite and checkpoints"]
+    HTTP --> Files["File publication"]
+    Media --> Files
+    Torrent --> Files
+```
+
 ## Processes
 
 - Electron main owns services, SQLite, filesystem/shell, native dialogs and validated IPC.

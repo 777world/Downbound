@@ -2,11 +2,13 @@
 
 ![Downbound — Everything you download. One place.](docs/visuals/overview.png)
 
-A Windows download manager for files, media and torrents. Resume transfers, organize queues, inspect media formats and send downloads directly from your browser.
+A Windows download manager for files, media and torrents. Resume transfers, organize queues and send downloads directly from your browser.
 
 **Windows x64 · Open source · Apache-2.0**
 
-[Releases](https://github.com/777world/Downbound/releases) · [Installation](docs/INSTALL_WINDOWS.md) · [Performance](docs/PERFORMANCE_BENCHMARKS.md) · [Documentation](#documentation)
+[Installation & source builds](docs/INSTALL_WINDOWS.md) · [Releases](https://github.com/777world/Downbound/releases) · [Performance](#performance) · [Documentation](#documentation)
+
+Source available now. The first official Windows installer is pending final acceptance.
 
 ## Downbound in action
 
@@ -57,6 +59,14 @@ Four completed transfers from the November 29, 2026 browser acceptance run. Timi
 
 Availability varies by content and browser session. Download only authorized content. No DRM bypass or affiliation.
 
+## Collect images. Save them together.
+
+[![Actual Browser Assistant image selection and measured local image batch](docs/visuals/browser-gallery.png)](docs/visuals/browser-gallery.png)
+
+50 small SVG fixtures saved in 2.737 seconds; all 52 unique files across two batches matched their source SHA-256 checksums. Historical local acceptance test; the capture shows the three-image selection stage, not the timed batch.
+
+[Batch test evidence](docs/SHOWCASE.md#browser-image-collection) · [Recorded results](docs/benchmarks/browser-image-gallery.json)
+
 ## Performance
 
 ![Selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
@@ -71,11 +81,25 @@ Three selected wins from controlled local HTTP comparisons against MDM 0.5.2 CLI
 
 Twelve built-in themes and seven interface languages.
 
+[![Obsidian and Porcelain on the same real Downbound workspace](docs/visuals/appearance.png)](docs/visuals/appearance.png)
+
+Actual packaged desktop captures in dark and light mode.
+
+## Privacy and integrity
+
+**Local workspace.** Transfer history and preferences are stored on the device.
+
+**Authenticated browser connection.** The bridge binds to loopback and validates browser identity; cookie forwarding is configurable.
+
+**Transfer integrity.** Validated ranges, resumable checkpoints, checksum verification when supplied, and non-overwriting file publication.
+
+[Architecture](docs/ARCHITECTURE.md) · [Privacy policy](PRIVACY.md) · [Security policy](SECURITY.md)
+
 ## Getting started
 
 See [Releases](https://github.com/777world/Downbound/releases) for published installers when available. Verify the published SHA-256 checksum before running an installer. For source builds, follow the [Windows installation and development guide](docs/INSTALL_WINDOWS.md).
 
-Downbound supports HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans, batch intake, named queues, scheduling, transfer limits, checksum verification and non-overwriting file publication. Twelve themes and seven interface languages are included.
+Downbound supports HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans, batch intake, named queues, scheduling, transfer limits, checksum verification and non-overwriting file publication.
 
 ## Development
 
@@ -103,6 +127,9 @@ The candidate build stays local. Windows verification runs on pull requests and 
 | [Browser integration](docs/NATIVE_MESSAGING.md) | Setup, permissions and local connection |
 | [Headless operation](docs/HEADLESS.md) | Opt-in local automation |
 | [Performance](docs/PERFORMANCE_BENCHMARKS.md) | Measurements and limitations |
+| [FAQ](docs/FAQ.md) | Platforms, browser integration and transfer behavior |
+| [Roadmap](docs/ROADMAP.md) | Priorities and outstanding validation |
+| [Verification](docs/VERIFICATION.md) | Local evidence and hosted verification scope |
 | [Contributing](CONTRIBUTING.md) | Development and test expectations |
 | [Security](SECURITY.md) · [Privacy](PRIVACY.md) | Vulnerability reporting and data handling |
 
