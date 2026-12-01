@@ -35,27 +35,29 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 <strong>Torrents</strong><br>Choose individual files and download priorities.
 </td>
 <td width="50%" valign="top">
-<a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-gallery.png" alt="Actual connected image picker with verified batch result" width="100%"></a>
+<a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-assistant.png" alt="Actual connected browser capture and image selection controls" width="100%"></a>
 <strong>Browser Assistant</strong><br>Send files, discover media and save image batches with explicit consent.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="docs/visuals/social-performance.png"><img src="docs/visuals/social-performance.png" alt="Measured public-video transfers and actual completed downloads" width="100%"></a>
+<strong>Social media transfers</strong><br>Four measured public-video transfers. <a href="docs/SHOWCASE.md#social-media-transfers">Test evidence</a>.
+</td>
+<td width="50%" valign="top">
+<a href="docs/visuals/personalization.png"><img src="docs/visuals/personalization.png" alt="Actual Downbound theme selection" width="100%"></a>
+<strong>Personalization</strong><br>Twelve themes and seven interface languages.
 </td>
 </tr>
 </table>
 
-[Browser setup](docs/NATIVE_MESSAGING.md) · [Themes and personalization](docs/visuals/personalization.png) · [Full-size captures and evidence](docs/SHOWCASE.md)
+[Browser setup](docs/NATIVE_MESSAGING.md) · [Image batch test evidence](docs/SHOWCASE.md#browser-image-collection) · [Full-size captures and evidence](docs/SHOWCASE.md)
 
 ![YouTube, TikTok, Instagram, Facebook, Reddit and Vimeo media source examples](docs/visuals/media-sources.svg)
 
 YouTube format analysis; browser-assisted playback capture for supported TikTok, Instagram and Facebook posts; dedicated Reddit handling and Vimeo offered-file discovery. Availability depends on the content, source and browser session. These are not guarantees of every platform's current compatibility or speed. Download only content you are authorized to save. No DRM bypass.
 
 ## Performance
-
-<table>
-<tr>
-<td width="50%" valign="top"><a href="docs/visuals/social-performance.png"><img src="docs/visuals/social-performance.png" alt="Four measured public-video downloads and actual completed transfer list" width="100%"></a><strong>Media transfers</strong><br>Real public-video acceptance measurements, November 29, 2026. <a href="docs/SHOWCASE.md#social-media-transfers">Test evidence</a>.</td>
-<td width="50%" valign="top"><a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-assistant.png" alt="Real browser extension capture and image picker" width="100%"></a><strong>Batch images</strong><br>50 small local SVG fixtures saved in 2.737 seconds. <a href="docs/SHOWCASE.md#browser-image-collection">Test conditions</a>.</td>
-</tr>
-</table>
-
 
 ![Selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
 
