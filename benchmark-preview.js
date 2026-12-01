@@ -80,8 +80,6 @@
       results.append(card);
     });
 
-    const checks = dataset.rows.filter(row => row.passed).length;
-    const total = dataset.rows.length;
     const timing = dataset.metric === "durableCompletionMs"
       ? "durable completion, including the separately measured file sync"
       : "completed-file time, with checksum verification after the timer";
