@@ -23,6 +23,6 @@ See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 
 ## Hosted verification
 
-The [Windows verification workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) runs on pull requests and manual dispatch. It checks source, dependencies, packaging and installer lifecycle; it does not publish releases automatically. Consult actual run results for status.
+The [Source checks workflow](https://github.com/777world/Downbound/actions/workflows/ci.yml) runs focused source tests, network guard compilation and the locale audit on main and pull requests, without dependency caches or uploaded artifacts. The [Windows verification workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) is manual only, with optional one-day artifact retention. It checks dependencies, packaging and installer lifecycle. Neither publishes releases automatically. Consult actual run results for status.
 
 Final installer acceptance, signing, checksum approval and the first official release are separate.

@@ -115,7 +115,7 @@ npm run audit:locales -- --strict
 npm run build:win:candidate
 ```
 
-The candidate build stays local. Windows verification runs on pull requests and manual dispatch; it does not publish releases automatically.
+The candidate build stays local. Lightweight source checks run on main and pull requests. Full Windows installer verification is manual only; neither workflow publishes releases.
 
 ## Documentation
 

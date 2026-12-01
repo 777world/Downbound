@@ -1,8 +1,11 @@
 name: Windows verification
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      retain_artifacts:
+        description: Keep installer and test artifacts for one day
+        type: boolean
+        default: false
 permissions:
   contents: read
   pull-requests: read
@@ -44,29 +47,11 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-          cache: npm
+          package-manager-cache: false
       - name: Install locked dependencies
         run: npm ci --ignore-scripts
-      - name: Restore locked N-API native payloads
-        id: node-natives
-        uses: actions/cache/restore@v6
-        with:
-          path: |
-            node_modules/better-sqlite3/prebuilds/win32-x64.node
-            node_modules/node-datachannel/build/Release/*
-          key: napi-windows-x64-native-${{ hashFiles('package-lock.json') }}
-      - name: Prepare native dependency when not cached
-        if: steps.node-natives.outputs.cache-hit != 'true'
-        run: |
-          npm rebuild node-datachannel
-      - name: Cache verified N-API payloads
-        if: steps.node-natives.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
-        with:
-          path: |
-            node_modules/better-sqlite3/prebuilds/win32-x64.node
-            node_modules/node-datachannel/build/Release/*
-          key: napi-windows-x64-native-${{ hashFiles('package-lock.json') }}
+      - name: Prepare native dependency
+        run: npm rebuild node-datachannel
       - name: Fetch pinned, checksum-verified tools and compile Windows native host
         run: npm run prepare:tools
       - name: Compile network guard
@@ -142,6 +127,7 @@ jobs:
           }
           if ((Get-Item 'test-results/windows/installer-wrapper.json').Length -lt 100) { throw 'Installer wrapper verification report is missing.' }
       - name: Preserve branded installer UI evidence
+        if: inputs.retain_artifacts
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
@@ -150,7 +136,7 @@ jobs:
             test-results/windows/setup-ui/*.png
             test-results/windows/installer-wrapper.json
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 1
       - name: Install, exercise, reinstall and uninstall NSIS Setup EXE
         shell: pwsh
         run: |
@@ -181,22 +167,23 @@ jobs:
         if: always()
         run: node scripts/report-windows-evidence.js
       - name: Retain executable test reports and installation logs even on failure
-        if: always()
+        if: always() && inputs.retain_artifacts
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: windows-test-evidence
           path: test-results/windows/
           if-no-files-found: warn
-          retention-days: 30
+          retention-days: 1
       - name: Assemble release assets and checksums
         shell: pwsh
         run: |
           ./scripts/windows/assemble-release.ps1
       - name: Retain tested distributables
+        if: inputs.retain_artifacts
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: Downbound-tested-windows-release
           path: release-assets/
-          retention-days: 30
+          retention-days: 1

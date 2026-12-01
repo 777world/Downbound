@@ -66,7 +66,7 @@ npm run build:renderer
 npm run build:setup-ui
 ```
 
-`npm test` is the complete Node test suite. The Windows Actions workflow runs it on pull requests and manual dispatch, in addition to the install/reinstall/uninstall harness and secret scan. A test definition is not evidence of a pass: inspect the exact Actions run and its retained logs/reports.
+`npm test` is the complete Node test suite. The Windows Actions workflow runs it by manual dispatch only, in addition to the install/reinstall/uninstall harness and secret scan. A test definition is not evidence of a pass: inspect the exact Actions run and its retained logs/reports.
 
 ## Build a local candidate
 
