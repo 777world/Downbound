@@ -3,6 +3,8 @@ const path = require("node:path");
 module.exports = async (context) => {
   const root = context.packager.projectDir;
   const platform = context.electronPlatformName;
+  if (platform === "win32" && context.packager.platformSpecificBuildOptions?.signAndEditExecutable === false)
+    throw new Error("Windows builds must retain executable resource editing; use signExecutable:false to disable signing only.");
   const required = [
     "src/main/browser-integration/native-host.js",
     "src/main/browser-integration/DesktopExitMarker.js",

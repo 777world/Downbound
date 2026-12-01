@@ -31,6 +31,8 @@ async function verifySelection() {
         }));
         const bridge = { clients: 0, browsers: [] };
         const listeners = new Map();
+        window.emitDownloadRemoval = (id) =>
+          listeners.get("downloads:changed")?.(downloads.filter((item) => item.id !== id));
         window.emitDownloadProgress = (progress) =>
           listeners.get("download:progress")?.(progress);
         window.downbound = {
@@ -55,6 +57,9 @@ async function verifySelection() {
                 version: "selection-test",
               };
             if (channel === "browser:bridge-status") return bridge;
+            if (["rss:list", "vpn:interfaces", "phone:addresses", "download-queues:list", "download-tags:list"].includes(channel)) return [];
+            if (channel === "vpn:status") return { config: { enabled: false }, native: null };
+            if (channel === "phone:status") return { active: false };
             if (channel === "app:window-state") return { maximized: false };
             if (channel === "updates:get-state") return { status: "idle" };
             return { url: null };
@@ -136,6 +141,10 @@ async function verifySelection() {
     await page.mouse.up();
     await expect(selection).toContainText("3 selected");
     await expect(page.locator(".download-selection-band")).toHaveCount(0);
+    await page.locator(".sidebar").getByRole("button", { name: "Active", exact: true }).click();
+    await page.evaluate(() => window.emitDownloadRemoval("fixture-1"));
+    await page.locator(".sidebar").getByRole("button", { name: "Downloads", exact: true }).click();
+    await expect(selection).toContainText("2 selected");
     await expect(page.getByText("YOUR LIBRARY", { exact: true })).toHaveCount(0);
     await page.locator(".sidebar").getByRole("button", { name: "Settings", exact: true }).click();
     await page.getByRole("button", { name: "Application", exact: true }).click();

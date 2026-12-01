@@ -186,7 +186,10 @@ class DurablePartials {
     });
     const handle = await fs.open(file, stat ? "r+" : "w+");
     try {
-      if (totalSize >= 5 * 1024 * 1024)
+      // Small fresh allocations are bounded and do not justify launching
+      // the Windows sparse helper twice. Existing partials retain the old
+      // sparse lifecycle so a resumed older job can still clear its flag.
+      if (totalSize >= 5 * 1024 * 1024 && (stat || totalSize > 8 * 1024 * 1024))
         this.positionedSparse = await setSparse(file, true);
       if (!stat || stat.size !== totalSize) {
         const changed = this.state.offsets.some(offset => offset !== 0);
@@ -377,7 +380,9 @@ class DurablePartials {
       this.schedulePositionedGlobal(file);
   }
 
-  async write(file, part, offset, signal, source, meter) {
+  async write(file, part, offset, signal, source, meter,
+    { checkpointDuringTransfer = true } = {},
+  ) {
     const handle = await fs.open(file, offset ? "a" : "w").catch((error) => {
       source.destroy();
       throw error;
@@ -398,8 +403,8 @@ class DurablePartials {
           await handle.writeFile(chunk);
           written += chunk.length;
           if (
-            written - committed >= CHECKPOINT_BYTES ||
-            performance.now() - lastSync >= CHECKPOINT_MS
+            checkpointDuringTransfer && (written - committed >= CHECKPOINT_BYTES ||
+            performance.now() - lastSync >= CHECKPOINT_MS)
           )
             await commit();
         })();

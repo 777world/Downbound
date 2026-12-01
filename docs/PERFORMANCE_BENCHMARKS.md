@@ -1,5 +1,48 @@
 # Performance measurements
 
+## December 1, 2026 — source-engine retests
+
+The new matrices contain **50 head-to-head transfer runs**, all passing SHA-256 verification. Another 19 earlier-source baseline runs are retained in the [December 1 evidence](benchmarks/dec01-source-evidence.json). These source-engine results are distinct from the 102 historical packaged-candidate runs below; they are not a benchmark of the final installer.
+
+### Fresh-process HTTP
+
+Controlled local HTTP on the Ryzen 5 5600X Windows host. Fresh processes, external file sync and SHA-256 verification for both engines. Three runs per engine; 60 ms header delay and 12 MiB/s per connection, 96 MiB/s aggregate in the mixed profile. Actual MDM connection counts sometimes exceeded the configured eight. Earlier Downbound source baseline retained separately. Not a packaged-app or GUI comparison.
+
+| Workload | Size | Downbound (s) | MDM (s) | Runs per engine |
+| --- | ---: | ---: | ---: | ---: |
+| Loopback | 8 MiB | 0.324 | 0.614 | 3 |
+| Latency + bandwidth | 8 MiB | 0.872 | 1.104 | 3 |
+| Single stream + latency | 64 MiB | 1.718 | 1.607 | 3 |
+
+### Single-stream checkpoint
+
+Controlled local HTTP. Five fresh-process runs per engine and workload, non-range 64 MiB payloads with and without simulated header latency. Identical external file sync and SHA-256 verification. Earlier Downbound source retained separately. Not a GUI or internet benchmark.
+
+| Workload | Size | Downbound (s) | MDM (s) | Runs per engine |
+| --- | ---: | ---: | ---: | ---: |
+| Single stream + latency | 64 MiB | 1.254 | 1.614 | 5 |
+| Single stream | 64 MiB | 1.190 | 1.611 | 5 |
+
+### Public HTTPS files
+
+Public fixed-version HTTPS files: Python 3.12.10 embeddable Windows ZIP and curl 8.12.1 source archive. Three alternating fresh-process runs per engine, eight configured HTTP connections, external file sync, independent SHA-256 against separately fetched reference. Small files only; network and CDN variability may affect results. No general WAN speed ranking.
+
+| Workload | Size | Downbound (s) | MDM (s) | Runs per engine |
+| --- | ---: | ---: | ---: | ---: |
+| Python 3.12.10 ZIP | 10.62 MiB | 0.850 | 1.161 | 3 |
+| curl 8.12.1 archive | 2.64 MiB | 0.638 | 1.129 | 3 |
+
+### Additional controlled measurements
+
+- Repeated server throttling: 36 × 1 MiB bodies per run, three repeats per policy and capacity. Median 4.511 s → 3.014 s on the persistently constrained server; additional 429 responses across repeats fell from 9 to 3. On the recovered server, 1.443 s → 1.430 s (within variability). This is a local adaptive concurrency experiment, not a universal speed claim.
+- Renderer: 10,000 synthetic rows, five visited views and 24 refreshes in instrumented Chrome/Vite development mode. Median script duration 426.016 ms → 340.792 ms; hidden render invocations 376 → 0. Wall time effectively unchanged; no whole-app RAM improvement established.
+- Installer extraction: matched local NSIS extraction + staged copy test, two repeats per variant, median 17.532 s → 14.807 s with level-5 compression; all recorded file hashes matched. Not a complete installation benchmark.
+- Torrent: six local jobs transferred 48 MiB with verified hashes in a 4.702 s transfer window. A separate private TCP fixture completed in Downbound; MDM found no peers and timed out. No comparable torrent throughput conclusion.
+
+These figures describe the recorded experiments, not guaranteed performance, GUI-to-GUI results, or a universal resource advantage. No current signed installer or complete fresh-install lifecycle has been certified.
+
+## Historical packaged-candidate comparisons
+
 Historical, controlled measurements of identified Windows candidate builds. These are not a benchmark of the current commit or a promise of internet throughput. Downbound used warm desktop submissions and Mister Download Manager (MDM) 0.5.2 used its standalone CLI, both with eight connections. The Windows VM reported a Ryzen 5 5600X, 12 logical CPUs and approximately 8 GiB of RAM. All 102 recorded transfers passed the original integrity checks. Results include wins and losses; no universal speed ranking is implied.
 
 The [run data](benchmarks/results.json) retains every transfer row from the four measured matrices, including package hashes and timing scope. See the [benchmark harness](../scripts/benchmark-mdm.js) for reproduction options.

@@ -306,6 +306,25 @@ class MediaDetector {
       },
     }));
   }
+  // Readiness is separate from historical extraction success or failure.
+  async checkProviderStatus({ browserConnected = false } = {}) {
+    const tools = await this.ytdlp.availability();
+    const checkedAt = Date.now();
+    return this.providerStatus().map(provider => {
+      const { id, health } = provider;
+      let state = "checked-on-use";
+      if (["youtube", "public-media"].includes(id))
+        state = tools.ytdlp ? "tools-ready" : "tools-required";
+      else if (["tiktok", "instagram", "facebook"].includes(id))
+        state = browserConnected ? "browser-connected" : "browser-session-required";
+      else if (id === "reddit" && !tools.ffmpeg)
+        state = "tools-required";
+      if (["incompatible", "disabled"].includes(health.state) ||
+          ["CORE_VERSION_INVALID", "CORE_VERSION_TOO_OLD"].includes(health.code))
+        state = health.state;
+      return { ...provider, readiness: { state, checkedAt } };
+    });
+  }
   analysis(analysisId) {
     const analysis = this.analyses.get(analysisId);
     if (!analysis || Date.now() - analysis.createdAt > 30 * 60 * 1000)

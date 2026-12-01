@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased source updates — December 1, 2026
+
+- Improve HTTP response reuse, durable range accounting and adaptive throttling; preserve transfer integrity checks.
+- Reduce hidden download-view work and group completion alerts; refine settings, provider readiness and completed-file actions.
+- Prioritize detected browsers, unify Helium and Comet branding, and stabilize initial extension connection handling.
+- Resolve exact TikTok player identity from static and dynamically loaded feed metadata; retain conflict and protected-media checks.
+- Verify Windows executable branding and improve installer progress reporting. Local candidate builds remain unsigned; installation lifecycle and signed-in TikTok acceptance are outstanding.
+
+
 ## 2.7.3 — 2026-11-25
 
 - Reduce the Windows runtime package by shipping only required application resources and removing a redundant development dependency.

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createCompletionBatch } from "../../shared/completion-batch.mjs";
 import { api } from "../api";
 import useDownloadStore from "../stores/useDownloadStore";
 import useSettingsStore from "../stores/useSettingsStore";
@@ -7,6 +8,11 @@ import { translate } from "../i18n";
 import { isTorrentAddress } from "../utils/torrent-file-action.mjs";
 export function useIPC() {
   useEffect(() => {
+    const completionBatch = createCompletionBatch(({ count, latest }) => {
+      if (["all", "active", "completed"].includes(useUIStore.getState().activeTab)) return;
+      const language = useSettingsStore.getState().settings.language;
+      useUIStore.getState().notify(translate(language, count === 1 ? "workflow.downloaded" : "notifications.completedBatch", { name: latest, count }));
+    });
     const cleanups = [
       api.on("downloads:changed", (downloads) =>
         useDownloadStore.getState().setDownloads(downloads),
@@ -14,22 +20,7 @@ export function useIPC() {
       api.on("download:progress", ({ id, ...data }) =>
         useDownloadStore.getState().update(id, data),
       ),
-      api.on("download:complete", (data) => {
-        if (
-          !["all", "active", "completed"].includes(
-            useUIStore.getState().activeTab,
-          )
-        )
-          useUIStore
-            .getState()
-            .notify(
-              translate(
-                useSettingsStore.getState().settings.language,
-                "workflow.downloaded",
-                { name: data.filename },
-              ),
-            );
-      }),
+      api.on("download:complete", (data) => completionBatch.add(data.filename)),
       api.on("download:error", (data) => {
         const requiresAuthentication =
           data.code === "AUTH_REQUIRED" ||
@@ -68,6 +59,6 @@ export function useIPC() {
       ),
       api.on("menu:add-download", () => useUIStore.getState().setAddModal({})),
     ];
-    return () => cleanups.forEach((cleanup) => cleanup());
+    return () => { completionBatch.clear(); cleanups.forEach((cleanup) => cleanup()); };
   }, []);
 }

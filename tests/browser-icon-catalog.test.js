@@ -23,3 +23,16 @@ test("unknown browsers cannot cause undefined React component type in Browser Se
   assert.match(source, /const BrowserIcon = browserIcons\[item\.id\] \|\| LuGlobe;/);
   assert.match(source, /<BrowserIcon \/>/);
 });
+
+test("Helium and Comet use the same branded components in both desktop views", () => {
+  for (const file of ["src/renderer/App.jsx", "src/renderer/pages/BrowserPage.jsx"]) {
+    const source = fs.readFileSync(file, "utf8");
+    assert.match(source, /helium: HeliumIcon,/);
+    assert.match(source, /comet: CometIcon,/);
+    assert.doesNotMatch(source, /(?:helium|comet): LuGlobe/);
+  }
+  const brands = fs.readFileSync("src/renderer/components/BrowserBrandIcons.jsx", "utf8");
+  assert.match(brands, /HeliumIcon = SiHeliumbrowser/);
+  assert.match(brands, /fill="currentColor"/);
+  assert.match(brands, /<path d="M 8\.177 22\.127/);
+});

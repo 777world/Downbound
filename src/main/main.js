@@ -29,6 +29,7 @@ const {
   settingKeys: wakeSettingKeys,
 } = require("./settings/WindowsWakeSchedule");
 const { translate } = require("./translate");
+const { createCompletionBatch } = require("../shared/completion-batch.mjs");
 const { Logger } = require("./utils/logger");
 const { ResponsivenessWatchdog } = require("./utils/responsiveness-watchdog");
 const { configureAutoUpdater } = require("./auto-updater");
@@ -449,25 +450,26 @@ async function init() {
       );
   powerMonitor.on("resume", () => services.manager.pump());
   services.events.on("event", send);
+  let activeCompletionNotice;
+  const completionBatch = createCompletionBatch(({ count, latest }) => {
+    if (exiting || !services.settings.get("notifications") || !Notification.isSupported()) return;
+    const language = services.settings.get("language");
+    activeCompletionNotice?.close();
+    const notice = new Notification({
+      title: translate(language, "menu.downloadComplete"),
+      body: count === 1 ? latest : translate(language, "notifications.completedBatch", { count }),
+      icon: path.resolve(__dirname, "../../assets/icon.png"),
+      silent: true,
+    });
+    activeCompletionNotice = notice;
+    notice.on("click", showWindow);
+    notice.on("close", () => { if (activeCompletionNotice === notice) activeCompletionNotice = undefined; });
+    notice.show();
+  });
+  app.once("before-quit", () => completionBatch.clear());
   services.events.on("event", (channel, data) => {
-    if (
-      channel === "download:complete" &&
-      testDataIndex < 0 &&
-      services.settings.get("notifications") &&
-      Notification.isSupported() &&
-      !selfTest
-    ) {
-      const item = services.manager.requireItem(data.id);
-      const notification = new Notification({
-        title: translate(
-          services.settings.get("language"),
-          "menu.downloadComplete",
-        ),
-        body: item.filename,
-        icon: path.resolve(__dirname, "../../assets/icon.png"),
-      });
-      notification.on("click", showWindow);
-      notification.show();
+    if (channel === "download:complete" && testDataIndex < 0 && !selfTest && services.settings.get("notifications") && Notification.isSupported()) {
+      completionBatch.add(data.filename || services.manager.requireItem(data.id).filename);
     }
   });
   let updater = null;

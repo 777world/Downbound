@@ -429,7 +429,9 @@ function createHandlers({ services: s, desktop }) {
       return true;
     },
     "media:preview": (url) => mediaDetector.preview(url),
-    "media:provider-status": () => mediaDetector.providerStatus(),
+    "media:provider-status": () => mediaDetector.checkProviderStatus({
+      browserConnected: Boolean(s.wsServer?.status().sessions.some(session => session.protocol >= 2)),
+    }),
     "media:provider-update-check": (providerId) =>
       s.providerUpdates.checkForUpdate(providerId),
     "media:provider-update-stage": (providerId) =>

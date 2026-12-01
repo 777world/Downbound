@@ -2,19 +2,13 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
-test("native Downbound bootstrap upgrades to direct credential only after durable storage and idle ownership",()=>{
+test("native bootstrap preserves the verified connection and stores direct credentials",()=>{
   const source=fs.readFileSync("src/extension/background.js","utf8");
-  assert.match(source,/function scheduleNativeUpgrade\(\)/);
-  assert.match(source,/directUpgradeRounds >= 1/);
-  assert.match(source,/directUpgradeRounds\+\+/);
-  assert.match(source,/pairingKey === provisionedKey/);
-  assert.match(source,/pending\.size > 0 \|\| activeBrowserCommands > 0 \|\| \(interceptor\?\.entries\?\.size \|\| 0\) > 0/);
-  assert.match(source,/generation !== connectionGeneration \|\| transport !== activeTransport/);
-  assert.match(source,/activeBrowserCommands--/);
-  assert.match(source,/resetConnection\(\s*"Switching from native bootstrap/);
-  assert.match(source,/connect\(\)\.catch/);
+  assert.match(source,/pairingKey = message\.pairingToken/);
+  assert.match(source,/provisionedProtocol: 2/);
+  assert.doesNotMatch(source,/scheduleNativeUpgrade|directUpgradeTimer/);
   assert.match(source,/if \(pairingKey\) startWebSocket\(generation\)/);
-  assert.match(source,/api\.storage\.local[\s\S]*\.set\([\s\S]*\.then\(\(\) =>/);
+  assert.match(source,/!connecting && !reconnectTimer/);
 });
 
 test("browser download handoff supports explicit links from any HTTP(S) page", () => {

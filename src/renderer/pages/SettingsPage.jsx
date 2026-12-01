@@ -1,4 +1,5 @@
 import ExperienceSettings from "../components/ExperienceSettings";
+import SupportSettings from "../components/SupportSettings";
 import WorkspaceTools from "../components/WorkspaceTools";
 import TorrentFeedsCard from "../components/TorrentFeedsCard";
 import DnsSettingsCard from "../components/DnsSettingsCard";
@@ -10,6 +11,7 @@ import {
   LuArrowDownToLine,
   LuFolderOpen,
   LuGlobe,
+  LuShield,
   LuSlidersHorizontal,
   LuCheck,
   LuRotateCcw,
@@ -19,6 +21,7 @@ import {
   LuPalette,
   LuRefreshCw,
   LuFilm,
+  LuSearch,
 } from "react-icons/lu";
 import { api, errorMessage } from "../api";
 import {
@@ -35,6 +38,8 @@ import { useI18n } from "../i18n/useI18n";
 import { playCompletionSound } from "../utils/completion-sounds";
 import MediaToolsCard from "../components/MediaToolsCard";
 import MediaProvidersCard from "../components/MediaProvidersCard";
+import { findSettings } from "../utils/settings-search.mjs";
+import searchEntries from "../utils/settings-search-index.json";
 function NumberControl({ value, onChange, min, max, label, suffix, disabled }) {
   const { t } = useI18n();
   const [draft, setDraft] = useState(String(value ?? ""));
@@ -147,6 +152,7 @@ function VolumeControl({ value, disabled, onCommit, label }) {
   );
 }
 function SettingRow({
+  searchId,
   title,
   description,
   children,
@@ -154,7 +160,7 @@ function SettingRow({
   tooltip,
 }) {
   return (
-    <div className={`setting-row ${disabled ? "unavailable" : ""}`}>
+    <div className={`setting-row ${disabled ? "unavailable" : ""}`} data-setting-target={searchId} tabIndex={searchId ? -1 : undefined}>
       <div>
         <h3 title={tooltip}>{title}</h3>
         <p>{description}</p>
@@ -182,6 +188,24 @@ export default function SettingsPage({
     [reset, setReset] = useState(false),
     [cleanupStatus, setCleanupStatus] = useState(""),
     [updateStatus, setUpdateStatus] = useState("idle");
+  const [search, setSearch] = useState("");
+  const [destination, setDestination] = useState(null);
+  const pageRef = useRef(null);
+  const results = search.trim() ? findSettings(searchEntries.filter(entry => entry.requires !== "updates" || capabilities.updates), search, t) : [];
+  const openResult = (entry) => {
+    setSection(entry.section);
+    setSearch("");
+    setDestination({id: entry.requires === "adaptive" && !settings.adaptiveSpeedLimit ? "settings.adaptive.title" : entry.id});
+  };
+  useEffect(() => {
+    if (!destination) return;
+    const target = [...(pageRef.current?.querySelectorAll("[data-setting-target]") || [])].find(node => node.dataset.settingTarget === destination.id);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+    setDestination(null);
+  }, [destination, section]);
   const checkUpdates = async () => {
     setUpdateStatus("checking");
     try {
@@ -235,7 +259,7 @@ export default function SettingsPage({
     />
   );
   return (
-    <div className="page settings-page">
+    <div className="page settings-page" ref={pageRef}>
       <PageHeader title={t("settings.title")}>
         <span className="save-indicator">
           {saving ? (
@@ -250,49 +274,58 @@ export default function SettingsPage({
           )}
         </span>
       </PageHeader>
+      <div className="settings-search">
+        <div className="settings-search-field">
+          <LuSearch aria-hidden="true" />
+          <input type="search" aria-label={t("settings.search.input")} placeholder={t("settings.search.input")} maxLength={120} value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); setSearch(""); } else if (e.key === "Enter" && results.length) { e.preventDefault(); openResult(results[0]); } }} />
+        </div>
+        {search.trim() && <div className="settings-search-results" aria-label={t("settings.search.results")}>
+          <p role="status">{results.length ? t("settings.search.results") : t("settings.search.empty")}</p>
+          {results.map(entry => <button type="button" className="settings-search-result" key={entry.id} onClick={() => openResult(entry)}><span>{entry.title}</span><small>{entry.category}</small></button>)}
+        </div>}
+      </div>
       <nav className="settings-tabs" aria-label={t("settings.categories")}>
         {[
           ["downloads", LuArrowDownToLine, t("settings.tab.downloads")],
           ["storage", LuFolderOpen, t("settings.tab.storage")],
+          ["network", LuShield, t("settings.tab.network")],
           ["browser", LuGlobe, t("settings.tab.browser")],
           ["media", LuFilm, t("settings.tab.media")],
           ["application", LuSlidersHorizontal, t("settings.tab.application")],
+          ["support", LuCircleHelp, t("settings.tab.support")],
         ].map(([key, Icon, label]) => (
           <button
             key={key}
             aria-current={section === key ? "page" : undefined}
             className={section === key ? "selected" : ""}
-            onClick={() => setSection(key)}
+            onClick={() => { setSearch(""); setSection(key); }}
           >
-            <Icon />
-            {label}
+            <Icon aria-hidden="true" />
+            <span>{label}</span>
           </button>
         ))}
       </nav>
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {section === "downloads" && (
         <>
-          <TorrentFeedsCard />
-          <DnsSettingsCard servers={settings.customDnsServers} disabled={!!saving} onSave={value=>persist("customDnsServers",value)} />
-          <VpnKillSwitchCard />
           <section className="settings-panel">
             <div className="settings-section-heading">
               <h2>{t("settings.transfer.title")}</h2>
               <p>{t("settings.transfer.description")}</p>
             </div>
-            <SettingRow
+            <SettingRow searchId="settings.autoStart.title"
               title={t("settings.autoStart.title")}
               description={t("settings.autoStart.description")}
             >
               {toggle("autoStartDownloads")}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.clipboardMonitor.title"
               title={t("settings.clipboardMonitor.title")}
               description={t("settings.clipboardMonitor.description")}
             >
               {toggle("clipboardMonitoring")}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.maxDownloads.title"
               title={t("settings.maxDownloads.title")}
               description={t("settings.maxDownloads.description")}
             >
@@ -303,7 +336,7 @@ export default function SettingsPage({
                 12,
               )}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.connections.title"
               title={t("settings.connections.title")}
               description={t("settings.connections.description")}
             >
@@ -327,7 +360,7 @@ export default function SettingsPage({
                 ))}
               </Select>
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.torrentTransport.title"
               title={t("settings.torrentTransport.title")}
               description={t("settings.torrentTransport.description")}
             >
@@ -341,7 +374,7 @@ export default function SettingsPage({
                 <option value="utp">{t("settings.torrentTransport.utp")}</option>
               </Select>
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.resume.title"
               title={t("settings.resume.title")}
               description={t("settings.resume.description")}
             >
@@ -353,14 +386,14 @@ export default function SettingsPage({
               <h2>{t("settings.schedule.title")}</h2>
               <p>{t("settings.schedule.description")}</p>
             </div>
-            <SettingRow
+            <SettingRow searchId="settings.schedule.only.title"
               title={t("settings.schedule.only.title")}
               description={t("settings.schedule.only.description")}
             >
               {toggle("scheduleEnabled")}
             </SettingRow>
             {capabilities?.scheduledWake && (
-              <SettingRow
+              <SettingRow searchId="settings.schedule.wake.title"
                 title={t("settings.schedule.wake.title")}
                 description={t("settings.schedule.wake.description")}
               >
@@ -371,7 +404,7 @@ export default function SettingsPage({
                 )}
               </SettingRow>
             )}
-            <SettingRow
+            <SettingRow searchId="settings.startTime.title"
               title={t("settings.startTime.title")}
               description={t("settings.startTime.description")}
             >
@@ -382,7 +415,7 @@ export default function SettingsPage({
                 onChange={(value) => persist("scheduleStartMinute", value)}
               />
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.endTime.title"
               title={t("settings.endTime.title")}
               description={t("settings.endTime.description")}
             >
@@ -399,7 +432,7 @@ export default function SettingsPage({
               <h2>{t("settings.bandwidth.title")}</h2>
               <p>{t("settings.bandwidth.description")}</p>
             </div>
-            <SettingRow
+            <SettingRow searchId="settings.speed.title"
               title={t("settings.speed.title")}
               description={t("settings.speed.description")}
             >
@@ -413,7 +446,7 @@ export default function SettingsPage({
                 onChange={(value) => persist("speedLimit", value * 1024)}
               />
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.timeout.title"
               title={t("settings.timeout.title")}
               description={t("settings.timeout.description")}
             >
@@ -425,7 +458,7 @@ export default function SettingsPage({
                 "sec",
               )}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.adaptive.title"
               title={t("settings.adaptive.title")}
               description={t("settings.adaptive.description")}
             >
@@ -433,19 +466,19 @@ export default function SettingsPage({
             </SettingRow>
             {settings.adaptiveSpeedLimit && (
               <>
-                <SettingRow
+                <SettingRow searchId="settings.adaptive.active"
                   title={t("settings.adaptive.active")}
                   description={t("settings.adaptive.unlimited")}
                 >
                   {speed("activeSpeedLimit", t("settings.adaptive.active"))}
                 </SettingRow>
-                <SettingRow
+                <SettingRow searchId="settings.adaptive.idle"
                   title={t("settings.adaptive.idle")}
                   description={t("settings.adaptive.unlimited")}
                 >
                   {speed("idleSpeedLimit", t("settings.adaptive.idle"))}
                 </SettingRow>
-                <SettingRow
+                <SettingRow searchId="settings.adaptive.threshold"
                   title={t("settings.adaptive.threshold")}
                   description={t("settings.adaptive.thresholdNote")}
                 >
@@ -459,7 +492,7 @@ export default function SettingsPage({
                 </SettingRow>
               </>
             )}
-            <SettingRow
+            <SettingRow searchId="settings.retries.title"
               title={t("settings.retries.title")}
               description={t("settings.retries.description")}
             >
@@ -471,7 +504,7 @@ export default function SettingsPage({
                 t("settings.tries"),
               )}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.retryDelay.title"
               title={t("settings.retryDelay.title")}
               description={t("settings.retryDelay.description")}
             >
@@ -484,6 +517,13 @@ export default function SettingsPage({
               )}
             </SettingRow>
           </section>
+          <TorrentFeedsCard />
+        </>
+      )}
+      {section === "network" && (
+        <>
+          <DnsSettingsCard servers={settings.customDnsServers} disabled={!!saving} onSave={value=>persist("customDnsServers",value)} />
+          <VpnKillSwitchCard />
         </>
       )}
       {section === "storage" && (
@@ -492,7 +532,7 @@ export default function SettingsPage({
             <h2>{t("settings.storage.title")}</h2>
             <p>{t("settings.storage.description")}</p>
           </div>
-          <SettingRow
+          <SettingRow searchId="settings.folder.title"
             title={t("settings.folder.title")}
             description={
               settings.defaultDownloadPath || t("settings.folder.choose")
@@ -529,13 +569,13 @@ export default function SettingsPage({
               <small>{t("settings.sandboxNote")}</small>
             </div>
           )}
-          <SettingRow
+          <SettingRow searchId="settings.organize.title"
             title={t("settings.organize.title")}
             description={t("settings.organize.description")}
           >
             {toggle("organizeByType")}
           </SettingRow>
-          <SettingRow
+          <SettingRow searchId="settings.temp.title"
             title={t("settings.temp.title")}
             description={cleanupStatus || t("settings.temp.description")}
           >
@@ -567,7 +607,7 @@ export default function SettingsPage({
               {t("settings.temp.clear")}
             </Button>
           </SettingRow>
-          <SettingRow
+          <SettingRow searchId="settings.data.title"
             title={t("settings.data.title")}
             description={t("settings.data.description")}
           >
@@ -594,13 +634,13 @@ export default function SettingsPage({
           <div className="settings-section-heading">
             <h2>{t("settings.browser.title")}</h2>
           </div>
-          <SettingRow
+          <SettingRow searchId="settings.browserIntegration.title"
             title={t("settings.browserIntegration.title")}
             description={t("settings.browserIntegration.description")}
           >
             {toggle("browserIntegrationEnabled")}
           </SettingRow>
-          <SettingRow
+          <SettingRow searchId="settings.manageBrowsers.title"
             title={t("settings.manageBrowsers.title")}
             description={t("settings.manageBrowsers.description")}
           >
@@ -623,7 +663,7 @@ export default function SettingsPage({
               <h2>{t("settings.mediaIntegration.title")}</h2>
               <p>{t("settings.mediaIntegration.description")}</p>
             </div>
-            <SettingRow
+            <SettingRow searchId="settings.mediaIntegration.title"
               title={t("settings.mediaIntegration.title")}
               description={t("settings.mediaIntegration.description")}
             >
@@ -639,7 +679,7 @@ export default function SettingsPage({
               <h2>{t("settings.appearance.title")}</h2>
               <p>{t("settings.appearance.description")}</p>
             </div>
-            <SettingRow
+            <SettingRow searchId="settings.theme.title"
               title={t("settings.theme.title")}
               description={t("settings.theme.description")}
             >
@@ -650,7 +690,7 @@ export default function SettingsPage({
                 {t("settings.openThemes")}
               </Button>
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="interface.title"
               title={t("interface.title")}
               description={t("interface.description")}
             >
@@ -688,13 +728,13 @@ export default function SettingsPage({
                 <option value="segoe">Segoe UI · Windows</option>
               </Select>
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.compact.title"
               title={t("settings.compact.title")}
               description={t("settings.compact.description")}
             >
               {toggle("compactList")}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.animations.title"
               title={t("settings.animations.title")}
               description={t("settings.animations.description")}
             >
@@ -727,7 +767,7 @@ export default function SettingsPage({
               <p>{t("settings.startup.description")}</p>
             </div>
             {capabilities.updates && (
-              <SettingRow
+              <SettingRow searchId="updates.settingsTitle"
                 title={t("updates.settingsTitle")}
                 description={t("updates.settingsDescription")}
               >
@@ -751,13 +791,23 @@ export default function SettingsPage({
                 </div>
               </SettingRow>
             )}
-            <SettingRow
+            <SettingRow searchId="settings.tray.title"
+              title={t("settings.tray.title")} description={t("settings.tray.description")}>
+              {toggle("closeToTray")}
+            </SettingRow>
+          </section>
+          <section className="settings-panel">
+            <div className="settings-section-heading">
+              <h2>{t("notifications.title")}</h2>
+              <p>{t("notifications.description")}</p>
+            </div>
+            <SettingRow searchId="settings.completionSound.title"
               title={t("settings.completionSound.title")}
               description={t("settings.completionSound.description")}
             >
               {toggle("completionSound")}
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.completionSound.style"
               title={t("settings.completionSound.style")}
               description={t("settings.completionSound.styleDescription")}
               disabled={!!saving}
@@ -777,7 +827,7 @@ export default function SettingsPage({
                 ))}
               </Select>
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.completionSound.volume"
               title={t("settings.completionSound.volume")}
               description={t("settings.completionSound.volumeDescription")}
             >
@@ -788,7 +838,7 @@ export default function SettingsPage({
                 onCommit={(value) => persist("completionSoundVolume", value)}
               />
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.completionSound.preview"
               title={t("settings.completionSound.preview")}
               description={t("settings.completionSound.previewDescription")}
             >
@@ -807,19 +857,16 @@ export default function SettingsPage({
                 {t("settings.completionSound.play")}
               </Button>
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.notifications.title"
               title={t("settings.notifications.title")}
               description={t("settings.notifications.description")}
             >
               {toggle("notifications")}
             </SettingRow>
-            <SettingRow
-              title={t("settings.tray.title")}
-              description={t("settings.tray.description")}
-            >
-              {toggle("closeToTray")}
-            </SettingRow>
-            <SettingRow
+          </section>
+          <section className="settings-panel">
+            <div className="settings-section-heading"><h2>{t("settings.launch.title")}</h2><p>{t("settings.launch.description")}</p></div>
+            <SettingRow searchId="settings.launch.title"
               title={t("settings.launch.title")}
               description={
                 capabilities.login
@@ -835,7 +882,7 @@ export default function SettingsPage({
                 onChange={(value) => persist("launchAtLogin", value)}
               />
             </SettingRow>
-            <SettingRow
+            <SettingRow searchId="settings.minimized.title"
               title={t("settings.minimized.title")}
               description={t("settings.minimized.description")}
             >
@@ -854,6 +901,7 @@ export default function SettingsPage({
           <WorkspaceTools key="preferences" section="application" />
         </>
       )}
+      {section === "support" && <SupportSettings />}
       <div className="settings-bottom">
         <div className="about-app">
           <div className="about-brand">

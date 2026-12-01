@@ -59,6 +59,7 @@ export default function DownloadQueuesDialog({
   const loaded = useDownloadQueueStore((state) => state.loaded);
   const load = useDownloadQueueStore((state) => state.load);
   const settings = useSettingsStore((state) => state.settings);
+  const saveGlobal = useSettingsStore((state) => state.save);
   const [queueId, setQueueId] = useState(DEFAULT_QUEUE_ID);
   const [createName, setCreateName] = useState("");
   const [renameName, setRenameName] = useState("");
@@ -89,6 +90,7 @@ export default function DownloadQueuesDialog({
       defaultDownloadPath: settings.defaultDownloadPath || "",
       organizeByType: settings.organizeByType === true,
       ...queue.settings,
+      ...(queue.id === DEFAULT_QUEUE_ID ? { defaultDownloadPath: settings.defaultDownloadPath || "" } : {}),
       destinationRules: { ...(queue.settings?.destinationRules || {}) },
     });
     setConfirmDelete(false);
@@ -135,6 +137,7 @@ export default function DownloadQueuesDialog({
         ([, folder]) => typeof folder === "string" && folder.trim(),
       ),
     );
+    if (queueId === DEFAULT_QUEUE_ID && draft.defaultDownloadPath.trim() !== settings.defaultDownloadPath) await saveGlobal("defaultDownloadPath", draft.defaultDownloadPath.trim());
     await api.invoke("download-queues:update", {
       id: queueId,
       settings: {

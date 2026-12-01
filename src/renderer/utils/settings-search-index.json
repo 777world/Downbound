@@ -1,0 +1,252 @@
+[
+  {
+    "id": "settings.autoStart.title",
+    "key": "settings.autoStart.title",
+    "section": "downloads",
+    "description": "settings.autoStart.description"
+  },
+  {
+    "id": "settings.clipboardMonitor.title",
+    "key": "settings.clipboardMonitor.title",
+    "section": "downloads",
+    "description": "settings.clipboardMonitor.description"
+  },
+  {
+    "id": "settings.maxDownloads.title",
+    "key": "settings.maxDownloads.title",
+    "section": "downloads",
+    "description": "settings.maxDownloads.description"
+  },
+  {
+    "id": "settings.connections.title",
+    "key": "settings.connections.title",
+    "section": "downloads",
+    "description": "settings.connections.description"
+  },
+  {
+    "id": "settings.torrentTransport.title",
+    "key": "settings.torrentTransport.title",
+    "section": "downloads",
+    "description": "settings.torrentTransport.description"
+  },
+  {
+    "id": "settings.resume.title",
+    "key": "settings.resume.title",
+    "section": "downloads",
+    "description": "settings.resume.description"
+  },
+  {
+    "id": "settings.schedule.only.title",
+    "key": "settings.schedule.only.title",
+    "section": "downloads",
+    "description": "settings.schedule.only.description"
+  },
+  {
+    "id": "settings.schedule.wake.title",
+    "key": "settings.schedule.wake.title",
+    "section": "downloads",
+    "description": "settings.schedule.wake.description"
+  },
+  {
+    "id": "settings.startTime.title",
+    "key": "settings.startTime.title",
+    "section": "downloads",
+    "description": "settings.startTime.description"
+  },
+  {
+    "id": "settings.endTime.title",
+    "key": "settings.endTime.title",
+    "section": "downloads",
+    "description": "settings.endTime.description"
+  },
+  {
+    "id": "settings.speed.title",
+    "key": "settings.speed.title",
+    "section": "downloads",
+    "description": "settings.speed.description"
+  },
+  {
+    "id": "settings.timeout.title",
+    "key": "settings.timeout.title",
+    "section": "downloads",
+    "description": "settings.timeout.description"
+  },
+  {
+    "id": "settings.adaptive.title",
+    "key": "settings.adaptive.title",
+    "section": "downloads",
+    "description": "settings.adaptive.description"
+  },
+  {
+    "id": "settings.adaptive.active",
+    "key": "settings.adaptive.active",
+    "section": "downloads",
+    "description": "settings.adaptive.unlimited",
+    "requires": "adaptive"
+  },
+  {
+    "id": "settings.adaptive.idle",
+    "key": "settings.adaptive.idle",
+    "section": "downloads",
+    "description": "settings.adaptive.unlimited",
+    "requires": "adaptive"
+  },
+  {
+    "id": "settings.adaptive.threshold",
+    "key": "settings.adaptive.threshold",
+    "section": "downloads",
+    "description": "settings.adaptive.thresholdNote",
+    "requires": "adaptive"
+  },
+  {
+    "id": "settings.retries.title",
+    "key": "settings.retries.title",
+    "section": "downloads",
+    "description": "settings.retries.description"
+  },
+  {
+    "id": "settings.retryDelay.title",
+    "key": "settings.retryDelay.title",
+    "section": "downloads",
+    "description": "settings.retryDelay.description"
+  },
+  {
+    "id": "settings.folder.title",
+    "key": "settings.folder.title",
+    "section": "storage"
+  },
+  {
+    "id": "settings.organize.title",
+    "key": "settings.organize.title",
+    "section": "storage",
+    "description": "settings.organize.description"
+  },
+  {
+    "id": "settings.temp.title",
+    "key": "settings.temp.title",
+    "section": "storage"
+  },
+  {
+    "id": "settings.data.title",
+    "key": "settings.data.title",
+    "section": "storage",
+    "description": "settings.data.description"
+  },
+  {
+    "id": "settings.browserIntegration.title",
+    "key": "settings.browserIntegration.title",
+    "section": "browser",
+    "description": "settings.browserIntegration.description"
+  },
+  {
+    "id": "settings.manageBrowsers.title",
+    "key": "settings.manageBrowsers.title",
+    "section": "browser",
+    "description": "settings.manageBrowsers.description"
+  },
+  {
+    "id": "settings.mediaIntegration.title",
+    "key": "settings.mediaIntegration.title",
+    "section": "media",
+    "description": "settings.mediaIntegration.description"
+  },
+  {
+    "id": "settings.theme.title",
+    "key": "settings.theme.title",
+    "section": "application",
+    "description": "settings.theme.description"
+  },
+  {
+    "id": "interface.title",
+    "key": "interface.title",
+    "section": "application",
+    "description": "interface.description"
+  },
+  {
+    "id": "settings.compact.title",
+    "key": "settings.compact.title",
+    "section": "application",
+    "description": "settings.compact.description"
+  },
+  {
+    "id": "settings.animations.title",
+    "key": "settings.animations.title",
+    "section": "application",
+    "description": "settings.animations.description"
+  },
+  {
+    "id": "updates.settingsTitle",
+    "key": "updates.settingsTitle",
+    "section": "application",
+    "description": "updates.settingsDescription",
+    "requires": "updates"
+  },
+  {
+    "id": "settings.tray.title",
+    "key": "settings.tray.title",
+    "section": "application",
+    "description": "settings.tray.description"
+  },
+  {
+    "id": "settings.completionSound.title",
+    "key": "settings.completionSound.title",
+    "section": "application",
+    "description": "settings.completionSound.description"
+  },
+  {
+    "id": "settings.completionSound.style",
+    "key": "settings.completionSound.style",
+    "section": "application",
+    "description": "settings.completionSound.styleDescription"
+  },
+  {
+    "id": "settings.completionSound.volume",
+    "key": "settings.completionSound.volume",
+    "section": "application",
+    "description": "settings.completionSound.volumeDescription"
+  },
+  {
+    "id": "settings.completionSound.preview",
+    "key": "settings.completionSound.preview",
+    "section": "application",
+    "description": "settings.completionSound.previewDescription"
+  },
+  {
+    "id": "settings.notifications.title",
+    "key": "settings.notifications.title",
+    "section": "application",
+    "description": "settings.notifications.description"
+  },
+  {
+    "id": "settings.launch.title",
+    "key": "settings.launch.title",
+    "section": "application"
+  },
+  {
+    "id": "settings.minimized.title",
+    "key": "settings.minimized.title",
+    "section": "application",
+    "description": "settings.minimized.description"
+  },
+  {
+    "id": "dns",
+    "label": "Custom DNS",
+    "section": "network"
+  },
+  {
+    "id": "vpn",
+    "label": "VPN kill switch",
+    "section": "network"
+  },
+  {
+    "id": "rss",
+    "label": "Torrent RSS",
+    "section": "downloads"
+  },
+  {
+    "id": "support.title",
+    "key": "support.title",
+    "section": "support",
+    "description": "support.description"
+  }
+]

@@ -5,6 +5,7 @@ const { createHash, randomUUID } = require("node:crypto");
 const { Transform } = require("node:stream");
 const { DurablePartials, STATE_VERSION } = require("./durable-partials");
 const { request, httpError, parseRange, validateRange } = require("./http");
+const { isSensitiveHeader } = require("../utils/sensitive-headers");
 const { validateMediaOutput } = require("../media/media-integrity");
 const { RateLimiter } = require("./RateLimiter");
 const { discoverSidecar } = require("./checksum-sidecar");
@@ -128,7 +129,7 @@ class DownloadEngine extends EventEmitter {
     return validateUrl(url);
   }
 
-  async probe() {
+  async probe({ reuseFullResponse = false } = {}) {
     const playback = this.playbackProbeInfo();
     if (playback) {
       Object.assign(this, playback);
@@ -164,7 +165,16 @@ class DownloadEngine extends EventEmitter {
     const contentType = headers["content-type"];
     const htmlResponse = isHtmlContentType(contentType);
     const htmlHead = htmlResponse ? await readResponseHead(response) : "";
-    response.destroy();
+    // Only ordinary, strongly validated binary files can reuse a full
+    // response to a Range probe. Media, provider and unvalidated responses
+    // still use a separate GET: a probe alone is not proof of authorization.
+    // Keep the selected body paused; run() owns its eventual cleanup.
+    if (reuseFullResponse && status === 200 && !this.networkPolicy &&
+        !new URL(finalUrl).search && !Object.keys(this.headers).some(isSensitiveHeader) &&
+        /^application\/octet-stream(?:;|$)/i.test(contentType || "") &&
+        strongETag(headers.etag))
+      this.initialFullResponse = response;
+    else response.destroy();
     if (![200, 204, 206, 416].includes(status)) {
       // Cloud storage commonly returns a sign-in or quota page with 401/403
       // instead of a machine-readable error. Surface the actionable message.
@@ -230,6 +240,10 @@ class DownloadEngine extends EventEmitter {
       headers["accept-ranges"] || "",
     );
     const dynamicArchive = isDynamicArchive(finalUrl, headers);
+    if (this.initialFullResponse && (dynamicArchive || directMediaType(contentType, filename))) {
+      this.initialFullResponse.destroy();
+      this.initialFullResponse = null;
+    }
     const etag = strongETag(headers.etag);
     const responseSha256 = representationChecksum(headers, status);
     const sha256 =
@@ -382,7 +396,7 @@ class DownloadEngine extends EventEmitter {
     let ticker;
     try {
       this.setStatus("connecting");
-      const info = await this.probe();
+      const info = await this.probe({ reuseFullResponse: true });
       if(this.networkPolicy==="debrid-private"&&info.totalSize!==this.debridExpectedSize)throw Error("Debrid source size changed.");
       this.controller.signal.throwIfAborted();
       await this.prepare(info);
@@ -510,6 +524,8 @@ class DownloadEngine extends EventEmitter {
         this.emit("error", this.id, error);
       }
     } finally {
+      this.initialFullResponse?.destroy();
+      this.initialFullResponse = null;
       clearInterval(ticker);
     }
   }
@@ -526,7 +542,13 @@ class DownloadEngine extends EventEmitter {
       headers.Range = `bytes=${existing}-`;
       if (this.etag) headers["If-Range"] = this.etag;
     }
-    const { response } = await request(this.url, {
+    const initial = this.initialFullResponse;
+    const reuse = !existing && initial && !initial.destroyed && !initial.errored;
+    if (!reuse) {
+      initial?.destroy();
+      this.initialFullResponse = null;
+    }
+    const { response } = reuse ? { response: initial } : await request(this.url, {
       headers,
       timeout: this.timeout,
       signal: this.controller.signal,
@@ -598,6 +620,10 @@ class DownloadEngine extends EventEmitter {
       this.controller.signal,
       response,
       meter,
+      { checkpointDuringTransfer: !(reuse && !this.resumable &&
+          !this.acceptRanges && this.totalSize > 0 &&
+          response.statusCode === 200 &&
+          /^none$/i.test(String(response.headers["accept-ranges"] || "").trim())) },
     );
   }
   async checkDownloadResponse(response) {

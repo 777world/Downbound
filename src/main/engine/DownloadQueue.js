@@ -54,7 +54,10 @@ const methods = {
 
   queueSettingsFor(queueId = DEFAULT_QUEUE_ID) {
     const queue = this.queueConfigFor(queueId);
-    return { ...this.settings, ...(queue.settings || {}) };
+    const merged = { ...this.settings, ...(queue.settings || {}) };
+    // The default queue follows the global folder; custom queues may override it.
+    if (queue.id === DEFAULT_QUEUE_ID) merged.defaultDownloadPath = this.settings.defaultDownloadPath;
+    return merged;
   },
 
   updateQueueConfigurations(queues) {

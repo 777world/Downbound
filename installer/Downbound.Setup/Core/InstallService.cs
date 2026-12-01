@@ -37,14 +37,14 @@ public sealed class InstallService
         // would turn the path into the drive-relative location "C:".
         var targetDir = Path.GetFullPath(options.Directory);
         var exePath = Path.Combine(targetDir, Product.ExecutableName);
-        var tempRoot = Path.Combine(Path.GetTempPath(), "Downbound-Setup-" + Environment.ProcessId);
+        var tempRoot = Path.Combine(Path.GetTempPath(), "Downbound-Setup-" + Guid.NewGuid().ToString("N"));
         var enginePath = Path.Combine(tempRoot, "Downbound Setup.engine.exe");
 
         try
         {
             // 1 — Prepare
             progress.Report(new StageUpdate(InstallStages.Prepare, StageState.Active, "Unpacking the setup engine…", 0));
-            await _payload.ExtractAsync(enginePath, new Progress<double>(f =>
+            await _payload.ExtractAsync(enginePath, new InlineProgress<double>(f =>
                 progress.Report(new StageUpdate(InstallStages.Prepare, StageState.Active, "Verifying setup engine…", f))), ct);
             progress.Report(new StageUpdate(InstallStages.Prepare, StageState.Done, "Verified"));
 
@@ -56,7 +56,6 @@ public sealed class InstallService
             {
                 var sameVersion = string.Equals(existing.DisplayVersion, Product.Version, StringComparison.OrdinalIgnoreCase);
                 var what = sameVersion ? "Repairing" : $"Upgrading from {existing.DisplayVersion ?? "an earlier version"}";
-                progress.Report(new StageUpdate(InstallStages.Detect, StageState.Done, what));
                 SetupLog.Info($"existing installation: {existing}");
                 // If the app is running from the target folder, close it so the engine does not fail on locked files.
                 if (AppProcesses.IsRunning(existing.InstallLocation ?? targetDir))
@@ -64,8 +63,8 @@ public sealed class InstallService
                     progress.Report(new StageUpdate(InstallStages.Detect, StageState.Active, "Closing Downbound…"));
                     if (!await AppProcesses.CloseAsync(existing.InstallLocation ?? targetDir, TimeSpan.FromSeconds(8), ct))
                         throw new OperationFailedException("Downbound is still running and could not be closed. Close it and try again.");
-                    progress.Report(new StageUpdate(InstallStages.Detect, StageState.Done, what));
                 }
+                progress.Report(new StageUpdate(InstallStages.Detect, StageState.Done, what));
             }
             else
             {
@@ -90,13 +89,17 @@ public sealed class InstallService
                 progress.Report(new StageUpdate(InstallStages.Shortcuts, StageState.Skipped, "Not requested"));
 
             using var observerCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var observer = ObserveAsync(targetDir, exePath, markerPath, wantsDesktop, wantsStart, progress, observerCts.Token);
+            var observer = ObserveAsync(tempRoot, wantsDesktop, wantsStart, progress, observerCts.Token);
 
             // Cancellation inside the engine is not safe to honour (half-extracted app).
             // We let the engine finish and roll back afterwards if the user cancelled.
-            var result = await NsisEngine.RunAsync(enginePath, args, tempRoot, CancellationToken.None);
-            observerCts.Cancel();
-            try { await observer; } catch (OperationCanceledException) { }
+            EngineResult result;
+            try { result = await NsisEngine.RunAsync(enginePath, args, tempRoot, CancellationToken.None); }
+            finally
+            {
+                observerCts.Cancel();
+                try { await observer; } catch (OperationCanceledException) { }
+            }
 
             if (!result.Succeeded)
                 throw new OperationFailedException(NsisEngine.Describe(result.ExitCode));
@@ -109,7 +112,10 @@ public sealed class InstallService
                 var ok = (!wantsDesktop || Shortcuts.DesktopExists) && (!wantsStart || Shortcuts.StartMenuExists);
                 progress.Report(new StageUpdate(InstallStages.Shortcuts, ok ? StageState.Done : StageState.Failed));
             }
-            progress.Report(new StageUpdate(InstallStages.Browser, StageState.Done, "Native messaging hosts prepared"));
+            var browserConfirmed = File.Exists(Path.Combine(tempRoot, "downbound-progress-browser-ok"));
+            progress.Report(new StageUpdate(InstallStages.Browser,
+                browserConfirmed ? StageState.Done : StageState.Skipped,
+                browserConfirmed ? "Setup helper completed" : "Not confirmed; check after launch"));
 
             progress.Report(new StageUpdate(InstallStages.Finish, StageState.Active));
             // NSIS owns replacement of current product files. Never delete the
@@ -148,44 +154,39 @@ public sealed class InstallService
         using var _ = Process.Start(psi);
     }
 
-    /// <summary>
-    /// Watches the engine's observable effects and promotes stages when they appear.
-    /// electron-builder's install section order: extract files → write uninstaller →
-    /// registry → shortcuts → customInstall (marker + browser hosts).
-    /// </summary>
-    private static async Task ObserveAsync(string dir, string exe, string marker, bool wantsDesktop, bool wantsStart, IProgress<StageUpdate> progress, CancellationToken ct)
+    /// <summary>Observe only receipts from this engine invocation, never old installed files.
+    /// Receipts are advisory; engine exit and final verification remain authoritative.</summary>
+    private static async Task ObserveAsync(string tempRoot, bool wantsDesktop, bool wantsStart, IProgress<StageUpdate> progress, CancellationToken ct)
     {
-        bool files = false, reg = false, links = false, browser = false;
+        var browserStart = Path.Combine(tempRoot, "downbound-progress-browser-start");
+        var copyStart = Path.Combine(tempRoot, "downbound-progress-copy-start");
+        var telemetryPath = Path.Combine(tempRoot, "downbound-progress-extraction");
+        var telemetry = new ExtractionProgress();
+        var copying = false;
         while (!ct.IsCancellationRequested)
         {
-            await Task.Delay(300, ct);
-            if (!files && File.Exists(exe) && Product.FindEngineUninstaller(dir) is not null)
+            if (File.Exists(browserStart))
             {
-                files = true;
                 progress.Report(new StageUpdate(InstallStages.Files, StageState.Done));
-                progress.Report(new StageUpdate(InstallStages.Register, StageState.Active, "Writing Add/Remove Programs entry…"));
-            }
-            if (files && !reg && InstallationState.UninstallKeyExists())
-            {
-                reg = true;
                 progress.Report(new StageUpdate(InstallStages.Register, StageState.Done));
-                if (wantsDesktop || wantsStart)
-                    progress.Report(new StageUpdate(InstallStages.Shortcuts, StageState.Active));
-                else
-                    progress.Report(new StageUpdate(InstallStages.Browser, StageState.Active, "Running Downbound --setup-browser-hosts…"));
-            }
-            if (reg && !links && (!wantsDesktop || Shortcuts.DesktopExists) && (!wantsStart || Shortcuts.StartMenuExists))
-            {
-                links = true;
                 if (wantsDesktop || wantsStart) progress.Report(new StageUpdate(InstallStages.Shortcuts, StageState.Done));
-                progress.Report(new StageUpdate(InstallStages.Browser, StageState.Active, "Running Downbound --setup-browser-hosts…"));
+                progress.Report(new StageUpdate(InstallStages.Browser, StageState.Active, "Preparing secure browser integration…"));
+                return;
             }
-            if (links && !browser && File.Exists(marker))
+            if (!copying && File.Exists(copyStart))
             {
-                browser = true; // marker is written at the start of customInstall; the host setup follows
-                progress.Report(new StageUpdate(InstallStages.Browser, StageState.Active, "Registering native messaging hosts for this user…"));
+                copying = true;
+                progress.Report(new StageUpdate(InstallStages.Files, StageState.Active, "Applying extracted files…"));
             }
+            if (!copying && telemetry.ReadLatest(telemetryPath))
+                progress.Report(new StageUpdate(InstallStages.Files, StageState.Active, "Extracting archive…", telemetry.Fraction));
+            await Task.Delay(copying ? 250 : 100, ct);
         }
+    }
+
+    private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+    {
+        public void Report(T value) => report(value);
     }
 
     private static async Task RollbackAsync(string targetDir)

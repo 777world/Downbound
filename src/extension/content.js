@@ -564,6 +564,13 @@
   const hydratedPlaybackByPost = new Map();
   const facebookTracksByPost = new Map();
   const hydrationMessage = "downbound:social-playback-sources";
+  if (social === "tiktok") {
+    window.addEventListener("message",event=>{
+      if(event.source!==window||event.origin!==location.origin||event.data?.type!=="downbound:tiktok-feed-records")return;
+      cardLinks.rememberTikTokFeedRecords(event.data.records);
+    });
+    window.postMessage({type:"downbound:request-tiktok-feed-records"},location.origin);
+  }
   globalThis.DownboundHydratedSocialPlaybackSources = (post) => {
     if (
       ["instagram", "facebook"].includes(social) &&

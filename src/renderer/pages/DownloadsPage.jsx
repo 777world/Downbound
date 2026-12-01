@@ -161,7 +161,7 @@ function SourcePlatformMark({ item }) {
             className="source-platform-mark"
             title={match.name}
             aria-label={`${match.name} source`}
-            style={{ "--platform-mark-color": match.color }}
+            style={{ "--platform-mark-color": "currentColor" }}
           >
             <Icon aria-hidden="true" />
           </span>
@@ -183,54 +183,65 @@ const titleKeys = {
 };
 function ContextMenu({ position, actions, onClose, label }) {
   const ref = useRef();
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     const root = ref.current;
-    root.querySelector("button:not(:disabled)")?.focus();
+    const opener = position.opener;
+    root.querySelector("button:not(:disabled)")?.focus({ preventScroll: true });
     const close = (event) => {
-      if (!root.contains(event.target)) onClose();
+      if (!root.contains(event.target)) closeRef.current();
     };
     const key = (event) => {
-      const buttons = [...root.querySelectorAll("button:not(:disabled)")],
-        index = buttons.indexOf(document.activeElement);
-      if (event.key === "Escape") onClose();
-      if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      if (!root.contains(document.activeElement)) return;
+      const buttons = [...root.querySelectorAll("button:not(:disabled)")];
+      const index = buttons.indexOf(document.activeElement);
+      if (event.key === "Escape" || event.key === "Tab") {
         event.preventDefault();
-        buttons[
-          event.key === "Home"
-            ? 0
-            : event.key === "End"
-              ? buttons.length - 1
-              : (index +
-                  (event.key === "ArrowDown" ? 1 : -1) +
-                  buttons.length) %
-                buttons.length
-        ]?.focus();
+        event.stopPropagation();
+        closeRef.current();
+        opener?.focus({ preventScroll: true });
+      } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!buttons.length) return;
+        const next = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1 :
+          (index + (event.key === "ArrowDown" ? 1 : -1) + buttons.length) % buttons.length;
+        buttons[next]?.focus();
       }
     };
     document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", key);
+    document.addEventListener("keydown", key, true);
     return () => {
       document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", key);
+      document.removeEventListener("keydown", key, true);
     };
-  }, [onClose]);
+  }, [position]);
   React.useLayoutEffect(() => {
-    if (!ref.current) return;
-    const box = ref.current.getBoundingClientRect();
-    const top = Math.max(
-      8,
-      Math.min(position.y, window.innerHeight - box.height - 8),
-    );
-    ref.current.style.top = `${top}px`;
-    ref.current.style.left = `${Math.max(8, Math.min(position.x, window.innerWidth - box.width - 8))}px`;
-    ref.current.style.maxHeight = `${Math.max(40, window.innerHeight - top - 8)}px`;
-  }, [position.x, position.y, actions.length]);
+    const place = () => {
+      const root = ref.current;
+      if (!root) return;
+      root.style.maxHeight = Math.max(0, window.innerHeight - 16) + "px";
+      const box = root.getBoundingClientRect();
+      const top = Math.max(8, Math.min(position.y, window.innerHeight - box.height - 8));
+      const x = position.alignEnd ? position.x - box.width : position.x;
+      root.style.top = top + "px";
+      root.style.left = Math.max(8, Math.min(x, window.innerWidth - box.width - 8)) + "px";
+    };
+    place();
+    window.addEventListener("resize", place);
+    const observer = new ResizeObserver(place);
+    observer.observe(ref.current);
+    return () => { observer.disconnect(); window.removeEventListener("resize", place); };
+  }, [position, actions.length]);
   return createPortal(
     <div
       role="menu"
       aria-label={label}
       className="context-menu"
       ref={ref}
+      onClick={event => event.stopPropagation()}
+      onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}
       style={{
         top: Math.max(
           8,
@@ -256,8 +267,8 @@ function ContextMenu({ position, actions, onClose, label }) {
             onClose();
           }}
         >
-          <action.icon />
-          {action.label}
+          <action.icon aria-hidden="true" />
+          <span>{action.label}</span>
         </button>
       ))}
     </div>,
@@ -437,7 +448,7 @@ function DownloadRow({
   };
   const openMenu = (event) => {
     const box = event.currentTarget.getBoundingClientRect();
-    setMenu({ x: box.right - 210, y: box.bottom + 5 });
+    setMenu({ x: box.right, y: box.bottom + 5, alignEnd: true, opener: event.currentTarget });
   };
   const actions = [
     ...(torrentFileReady
@@ -640,7 +651,9 @@ function DownloadRow({
       onContextMenu={(event) => {
         event.preventDefault();
         if (suppressClick.current) return;
-        setMenu({ x: event.clientX, y: event.clientY });
+        const box = event.currentTarget.getBoundingClientRect();
+        const keyboard = event.clientX === 0 && event.clientY === 0;
+        setMenu({ x: keyboard ? box.left : event.clientX, y: keyboard ? box.bottom : event.clientY, opener: row.current });
       }}
     >
       <button
@@ -845,7 +858,7 @@ function DownloadRow({
         ) : (
           <LuClock3 />
         )}
-        {statusText}
+        <span className="row-status-text">{statusText}</span>
       </div>
       <div className="row-actions">
         {torrentFileReady && (
@@ -901,17 +914,18 @@ function DownloadRow({
           >
             {item.status === "paused" ? <LuPlay /> : <LuRotateCcw />}
           </IconButton>
-        ) : (
-          <IconButton
-            label={t("downloads.openLabel", { name: item.filename })}
-            disabled={!api.desktop}
-            onClick={() => act("open-file")}
-          >
-            <LuArrowUpRight />
-          </IconButton>
-        )}
+        ) : (item.status === "completed" || torrentSaved) && item.filePath ? (
+          <>
+            <IconButton label={t("downloads.action.showInFolder")} disabled={!api.desktop || busy} onClick={() => act("open-folder")}><LuFolderOpen /></IconButton>
+            <IconButton label={t("downloads.action.openFile")} disabled={!api.desktop || busy} onClick={() => act("open-file")}>
+              {/.(?:mp4|m4v|mov|mkv|webm|avi|wmv|mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(item.filename || "") ? <LuPlay /> : <LuArrowUpRight />}
+            </IconButton>
+          </>
+        ) : null}
         <IconButton
           label={t("downloads.actionsLabel", { name: item.filename })}
+          aria-haspopup="menu"
+          aria-expanded={!!menu}
           onClick={openMenu}
         >
           <LuEllipsis />
@@ -939,9 +953,12 @@ function TransferTotal({ rows }) {
   }, base));
   return <span>{rows.length ? t("downloads.transferred", { size: bytes(total) }) : t("downloads.localOnly")}</span>;
 }
+// Keep the tab state mounted, but do not retain or process the download
+// library in inactive tabs. On activation the selector reads live metadata.
+const INACTIVE_DOWNLOADS = Object.freeze([]);
 export default function DownloadsPage({ filter, active: visible = true }) {
   const { t } = useI18n();
-  const downloads = useDownloadStore((state) => state.downloads);
+  const downloads = useDownloadStore((state) => visible ? state.downloads : INACTIVE_DOWNLOADS);
   const queues = useDownloadQueueStore((state) => state.queues);
   const loadQueues = useDownloadQueueStore((state) => state.load);
   const [search, setSearch] = useState(""),
@@ -1162,6 +1179,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
         ? "all"
         : "some";
   useEffect(() => {
+    if (!visible) return;
     // Rows can disappear after a transfer is removed; stale ids must not keep
     // the toolbar open or act on unrelated future items.
     setSelected((previous) => {
@@ -1170,7 +1188,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
       const next = new Set([...previous].filter((id) => live.has(id)));
       return next.size === previous.size ? previous : next;
     });
-  }, [downloads]);
+  }, [downloads, visible]);
   useEffect(() => {
     if (!visible || !selectionMode) return;
     const key = (event) => {

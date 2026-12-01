@@ -77,6 +77,7 @@ class HttpConnectionBudget {
         requestLatencyMs: 0,
         connectionDemand: 0,
         rateLimitedUntil: 0,
+        congestionCooldownUntil: 0,
       });
     }
     const state = this.origins.get(origin);
@@ -109,7 +110,14 @@ class HttpConnectionBudget {
       state.slowSamples = 0;
       state.limit = Math.max(1, Math.floor(state.limit / 2));
       state.healthy = 0;
-      state.rateLimitedUntil = Date.now() + RATE_LIMIT_UPSHIFT_COOLDOWN_MS;
+      const now = Date.now();
+      // Repeated throttling while parallel requests are active is stronger
+      // evidence of congestion than an isolated 429/503. Retain the reduced
+      // limit for the existing cooldown, without delaying unrelated origins.
+      const repeated = concurrent >= 2 && now < state.rateLimitedUntil;
+      state.rateLimitedUntil = now + RATE_LIMIT_UPSHIFT_COOLDOWN_MS;
+      if (repeated || now < state.congestionCooldownUntil)
+        state.congestionCooldownUntil = state.rateLimitedUntil;
       state.retryAt = Math.max(
         state.retryAt,
         Date.now() + (response.retryAfterMs || 1000),
@@ -126,7 +134,8 @@ class HttpConnectionBudget {
           ? state.requestLatencyMs * 0.75 + latency * 0.25
           : latency;
       }
-      if (state.limit < this.maximum && ++state.healthy >= state.limit) {
+      if (Date.now() < state.congestionCooldownUntil) state.healthy = 0;
+      else if (state.limit < this.maximum && ++state.healthy >= state.limit) {
         if (
           state.limit < LATENCY_PARALLELISM_TARGET &&
           state.connectionDemand >= LATENCY_PARALLELISM_TARGET &&

@@ -70,7 +70,7 @@ export default function MediaPage({
   const [result, setResult] = useState(null),
     [selected, setSelected] = useState(null),
     [group, setGroup] = useState("video"),
-    [folder, setFolder] = useState(settings.defaultDownloadPath || ""),
+    [folderOverride, setFolder] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [analysisElapsed, setAnalysisElapsed] = useState(0),
@@ -84,6 +84,7 @@ export default function MediaPage({
     [subtitleLanguage, setSubtitleLanguage] = useState(""),
     [subtitleFormat, setSubtitleFormat] = useState("vtt"),
     [segment, setSegment] = useState(null);
+  const folder = folderOverride ?? settings.defaultDownloadPath ?? "";
   const [clips, setClips] = useState([]);
   useEffect(() => setClips([]), [result?.analysisId, group]);
   const [playlist, setPlaylist] = useState(null),
@@ -364,7 +365,7 @@ export default function MediaPage({
                 )?.formatId,
               }
             : {}),
-          ...(folder !== settings.defaultDownloadPath
+          ...(folderOverride !== null && folderOverride !== ""
             ? { savePath: folder }
             : {}),
         });
@@ -494,7 +495,7 @@ export default function MediaPage({
         pageUrl: captured.postUrl,
         captureId: captured.id,
         posterUrl: preview?.thumbnail || null,
-        ...(folder !== settings.defaultDownloadPath
+        ...(folderOverride !== null && folderOverride !== ""
           ? { savePath: folder }
           : {}),
       });
@@ -543,7 +544,7 @@ export default function MediaPage({
               },
             }
           : {}),
-        ...(folder !== settings.defaultDownloadPath
+        ...(folderOverride !== null && folderOverride !== ""
           ? { savePath: folder }
           : {}),
       });
@@ -578,7 +579,7 @@ export default function MediaPage({
         analysisId: result.analysisId, formatId: format.formatId,
         audioFormatId: format.mergeAudio ? audioFormatId : undefined,
         segments: clips, exportOptions, queueId: mediaQueueId,
-        ...(folder !== settings.defaultDownloadPath ? { savePath: folder } : {}),
+        ...(folderOverride !== null && folderOverride !== "" ? { savePath: folder } : {}),
         ...(useCompanion && subtitleLanguage ? { subtitle: {
           languageId: subtitleLanguage, format: subtitleFormat, allowWithoutCaptions,
         }} : {}),
@@ -1401,7 +1402,7 @@ export default function MediaPage({
               result={result}
               queueId={mediaQueueId}
               savePath={
-                folder !== settings.defaultDownloadPath ? folder : undefined
+                folderOverride !== null && folderOverride !== "" ? folder : undefined
               }
               onError={setError}
             />

@@ -161,10 +161,8 @@
 
             <!-- Live status + bar. Determinate only when a stage reports measured bytes. -->
             <StackPanel Grid.Row="1" Margin="0,22,0,0" AutomationProperties.LiveSetting="Polite">
-                <Grid>
-                    <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" Margin="0,0,120,0" />
-                    <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding StageCounter}" HorizontalAlignment="Right" VerticalAlignment="Center" />
-                </Grid>
+                <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding StageCounter}" Margin="0,4,0,0" />
                 <ProgressBar Margin="0,10,0,0" Minimum="0" Maximum="100"
                              IsIndeterminate="{Binding IsIndeterminate}"
                              Value="{Binding Fraction, Mode=OneWay, Converter={StaticResource Percent}}"

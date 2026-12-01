@@ -233,19 +233,7 @@ class ChunkDownloader extends DownloadEngine {
       part.splitRequested = false;
       if (parts.length >= MAX_FILE_SEGMENTS) return false;
       const originalEnd = part.end;
-      part.existing =
-        this.partials.storage === "positioned"
-          ? await this.partials.restorePositioned(
-              part.file,
-              part.index,
-              part.start,
-              originalEnd - part.start + 1,
-            )
-          : await this.partials.restore(
-              part.file,
-              part.index,
-              originalEnd - part.start + 1,
-            );
+      await this.restoreRangeProgress(part, originalEnd - part.start + 1);
       const remainingStart = part.start + part.existing;
       const remaining = originalEnd - remainingStart + 1;
       if (remaining < minimum * 2) return false;
@@ -376,6 +364,19 @@ class ChunkDownloader extends DownloadEngine {
     }
   }
 
+  // Reconcile only this lane after its writer has settled. Other concurrent
+  // lanes keep their own progress, and the speed meter still counts wire bytes.
+  async restoreRangeProgress(part, length) {
+    const previous = part.existing + (part.progressReceived || 0);
+    const restored = this.partials.storage === "positioned"
+      ? await this.partials.restorePositioned(part.file, part.index, part.start, length)
+      : await this.partials.restore(part.file, part.index, length);
+    this.downloadedSize += restored - previous;
+    part.existing = restored;
+    part.progressReceived = 0;
+    part.requestReceived = 0;
+  }
+
   async runSegmentWithRetry(part, signal) {
     const length = part.end - part.start + 1;
     for (let attempt = 0; ; attempt++) {
@@ -397,21 +398,15 @@ class ChunkDownloader extends DownloadEngine {
         // A failed stream may have written bytes after its last visible
         // progress event. Restore from the durable checkpoint before retrying
         // so the next range starts exactly where the file safely ends.
-        part.existing =
-          this.partials.storage === "positioned"
-            ? await this.partials.restorePositioned(
-                part.file,
-                part.index,
-                part.start,
-                length,
-              )
-            : await this.partials.restore(part.file, part.index, length);
+        await this.restoreRangeProgress(part, length);
         await retryDelay(signal, attempt);
       }
     }
   }
 
   async runSegment(part, signal = this.controller.signal) {
+    part.progressReceived = 0;
+    part.requestReceived = 0;
     const start = part.start + part.existing;
     const headers = {
       ...this.headers,
@@ -470,6 +465,7 @@ class ChunkDownloader extends DownloadEngine {
               if (received > part.end - start + 1)
                 throw new Error("Segment exceeds its requested byte range.");
               if (!this.wantedState) {
+                part.progressReceived += chunk.length;
                 this.downloadedSize += chunk.length;
                 this.tickBytes += chunk.length;
               }

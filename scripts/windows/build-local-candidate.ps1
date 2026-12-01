@@ -39,9 +39,16 @@ try {
   Invoke-BuildTask 'build:setup-ui' @('run', 'build:setup-ui')
 
   Write-Host "`n> electron-builder (local candidate output)"
-  & .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never `
+  # Level 5 reduces extraction time with a small size trade-off. Scope to this local candidate only.
+  $priorCompressionLevel = $env:ELECTRON_BUILDER_COMPRESSION_LEVEL
+  try {
+    $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '5'
+    & .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never `
     --config.directories.output=installer/artifacts/raw "--config.electronDist=$electronDist"
-  if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
+    if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
+  } finally {
+    $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = $priorCompressionLevel
+  }
 
   Write-Host "`n> wrap-installer-candidate"
   & node scripts/windows/wrap-installer-candidate.js

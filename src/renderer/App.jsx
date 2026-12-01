@@ -55,11 +55,11 @@ import {
   SiBrave,
   SiFirefoxbrowser,
   SiGooglechrome,
-  SiHeliumbrowser,
   SiOpera,
   SiVivaldi,
 } from "react-icons/si";
 import { FaEdge } from "react-icons/fa";
+import { HeliumIcon, CometIcon } from "./components/BrowserBrandIcons";
 import chromiumLogo from "./assets/browser-icons/chromium.png";
 import { applyTheme } from "./utils/theme";
 import AddDownloadDialog from "./components/AddDownloadDialog";
@@ -69,6 +69,7 @@ import DownloadDetails from "./components/DownloadDetails";
 import { Button, IconButton, Toasts } from "./components/ui";
 import { active, bytes } from "./utils/format";
 import { playCompletionSound } from "./utils/completion-sounds";
+import { createCompletionBatch } from "../shared/completion-batch.mjs";
 import { isTorrentAddress } from "./utils/torrent-file-action.mjs";
 import { startupTab } from "./utils/startup-route.mjs";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -76,6 +77,7 @@ const MediaPage = React.lazy(() => import("./pages/MediaPage"));
 const BrowserPage = React.lazy(() => import("./pages/BrowserPage"));
 const SettingsPage = React.lazy(() => import("./pages/SettingsPage"));
 const ThemesPage = React.lazy(() => import("./pages/ThemesPage"));
+const LocalCommandDialog = React.lazy(() => import("./components/LocalCommandDialog"));
 function DeferredPage({ children }) {
   const { t } = useI18n();
   return <ErrorBoundary><React.Suspense fallback={<div className="deferred-page" role="status"><LuLoaderCircle className="spin" aria-hidden />{t("shell.opening")}</div>}>{children}</React.Suspense></ErrorBoundary>;
@@ -247,8 +249,8 @@ function Sidebar({ version, platform, collapsed }) {
   );
 }
 const browserIcons = {
-  helium: SiHeliumbrowser,
-  comet: LuGlobe,
+  helium: HeliumIcon,
+  comet: CometIcon,
   chrome: SiGooglechrome,
   chromium: SiGooglechrome,
   brave: SiBrave,
@@ -503,6 +505,7 @@ export default function App() {
     };
   }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [commandsOpen, setCommandsOpen] = useState(false);
   useEffect(() => {
     const key = (event) => {
       if (event.defaultPrevented || event.target.closest?.('[role="dialog"]'))
@@ -572,10 +575,12 @@ export default function App() {
     detailId = useUIStore((state) => state.details),
     requests = useUIStore((state) => state.browserRequests);
   const settings = useSettingsStore((state) => state.settings);
+  useEffect(() => {
+    if (addModal || detailId || shortcutsOpen) setCommandsOpen(false);
+  }, [addModal, detailId, shortcutsOpen]);
   const [dropActive, setDropActive] = useState(false);
   const [clipboardNotice, setClipboardNotice] = useState(null);
   const dragDepth = React.useRef(0);
-  const lastChime = React.useRef(0);
   const [visited, setVisited] = useState(() => new Set(["all"]));
   useEffect(() => {
     setVisited((previous) =>
@@ -730,10 +735,7 @@ export default function App() {
   }, [settings.clipboardMonitoring]);
   useEffect(() => {
     if (!settings.completionSound) return;
-    const unsubscribe = api.on("download:complete", () => {
-      const now = Date.now();
-      if (now - lastChime.current < 2000) return;
-      lastChime.current = now;
+    const batch = createCompletionBatch(() => {
       try {
         playCompletionSound(
           settings.completionSoundStyle || "classic",
@@ -743,7 +745,8 @@ export default function App() {
         /* audio is optional */
       }
     });
-    return unsubscribe;
+    const unsubscribe = api.on("download:complete", (data) => batch.add(data));
+    return () => { batch.clear(); unsubscribe(); };
   }, [settings.completionSound, settings.completionSoundStyle, settings.completionSoundVolume]);
   useEffect(() => {
     const handleDragEnter = (event) => {
@@ -1150,6 +1153,11 @@ export default function App() {
         >
           {t("shell.clipboardDetected")}
         </button>
+      )}
+      {commandsOpen && !addModal && !detailId && !shortcutsOpen && (
+        <ErrorBoundary><React.Suspense fallback={null}>
+          <LocalCommandDialog onClose={() => setCommandsOpen(false)} />
+        </React.Suspense></ErrorBoundary>
       )}
       {shortcutsOpen && (
         <ShortcutsDialog onClose={() => setShortcutsOpen(false)} />

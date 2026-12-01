@@ -89,3 +89,9 @@ Other browser downloads are still observed through the browser Downloads API and
 For a real browser test, record the browser/version, confirm a verified handshake, transfer a small non-sensitive file, compare its SHA-256 with the source, restart Downbound and reconnect, then repeat. Test a browser restart during a handoff separately. Mark any step not actually exercised as **UNVERIFIED**. Source tests and a prepared extension are not substitutes for real-browser acceptance.
 
 For service boundaries, security contracts and transfer integrity, see [Architecture](ARCHITECTURE.md).
+
+## Browser setup and feed capture
+
+The browser list prioritizes connected and detected browsers. The Windows Chromium setup action attempts to open the selected browser's extension manager and provides manual instructions when navigation cannot be confirmed. Enable Developer mode and load the prepared folder yourself. After an update, refresh the prepared files and reload the unpacked extension.
+
+TikTok feed capture can match a visible player's exact ID against local page metadata and already-received feed responses, including when the page URL remains unchanged. Protected, ambiguous or unavailable media is not treated as a verified match. Site changes and session requirements can still prevent capture. Download only content you are authorized to save.

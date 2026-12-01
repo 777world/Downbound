@@ -71,11 +71,9 @@ Availability varies by content and browser session. Download only authorized con
 
 ## Performance
 
-![Selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
+[Explore the benchmark dashboard](https://777world.github.io/Downbound/performance.html) · [Methodology and complete results](docs/PERFORMANCE_BENCHMARKS.md)
 
-Three selected wins from controlled local HTTP comparisons against MDM 0.5.2 CLI, with three runs per application per workload and verified file integrity. Historical candidate builds, not a universal speed ranking.
-
-[All measured results, raw data and methodology](docs/PERFORMANCE_BENCHMARKS.md) · [Browser image batch evidence](docs/SHOWCASE.md#browser-image-collection)
+December 1 source-engine tests compare fresh-process HTTP transfers with MDM 0.5.2 CLI, including local and small public HTTPS workloads. All 50 head-to-head transfers passed SHA-256 verification. The earlier 102 packaged-candidate measurements remain available, including workloads where MDM completed faster. Results are workload-specific; they do not establish a universal speed ranking or certify the current installer.
 
 ## Make it yours
 

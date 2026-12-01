@@ -6,8 +6,8 @@ public enum StageState { Pending, Active, Done, Skipped, Failed }
 public sealed record StageDefinition(string Id, string Title);
 
 /// <summary>Status pushed from a service to the UI. Determinate fractions are only
-/// ever reported for stages the shell itself performs byte-by-byte (payload extraction);
-/// everything the NSIS engine does is reported as indeterminate with observed checkpoints.</summary>
+/// reported only for measured payload and archive bytes. Copying and other
+/// unmeasured operations remain indeterminate; fractions never certify installation success.</summary>
 public sealed record StageUpdate(string StageId, StageState State, string? Detail = null, double? Fraction = null);
 
 public sealed class OperationFailedException : Exception

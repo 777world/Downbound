@@ -60,7 +60,9 @@
         "https://facebook.com/*",
         "https://*.facebook.com/*",
         "https://instagram.com/*",
-        "https://*.instagram.com/*"
+        "https://*.instagram.com/*",
+        "https://tiktok.com/*",
+        "https://*.tiktok.com/*"
       ],
       "js": [
         "social-links.js",

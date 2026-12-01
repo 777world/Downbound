@@ -48,3 +48,11 @@ test("Media Studio offers a browser capture only for the selected TikTok post", 
     "",
   ]) assert.equal(captureForPost(capture, input), null, input);
 });
+
+test("tutorial links remain visible by default and open externally without embedded content", () => {
+  assert.match(source, /<details className="browser-guides" open>/);
+  assert.match(source, /openHelpVideo\("https:\/\/www\.youtube\.com\/watch\?v=jrJ0kYSQAlk"\)/);
+  assert.match(source, /openHelpVideo\("https:\/\/www\.youtube\.com\/watch\?v=lzJW8I6n3Yw&t=26s"\)/);
+  assert.doesNotMatch(source, /<iframe|setGuide\(/);
+  assert.match(source, /navigation\?\.navigationConfirmed === false/);
+});
