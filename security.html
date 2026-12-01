@@ -42,10 +42,10 @@
 <div class="page-content wrap">
  <section class="page-section">
   <div class="feature-list">
-   <article class="feature-row"><h3>Local connection</h3><p>The browser bridge uses an authenticated WebSocket bound to <code>127.0.0.1:29615</code>. It is designed for the same Windows machine, not a developer-operated cloud relay.</p></article>
-   <article class="feature-row"><h3>Browser-specific pairing</h3><p>Each prepared extension receives its own browser-scoped 256-bit credential. A connection is verified after authentication, a protocol-v2 hello and a live heartbeat.</p></article>
-   <article class="feature-row"><h3>Explicit permissions</h3><p>The extension handles page context and download details needed for the requested handoff. Matching-host cookies can be forwarded for authenticated downloads; the popup lets you disable this per site.</p></article>
-   <article class="feature-row"><h3>Protected desktop boundary</h3><p>The renderer is sandboxed and context-isolated. The main process validates IPC senders and exposes a fixed preload allowlist rather than generic filesystem or shell access.</p></article>
+   <article class="feature-row"><h3>Local connection</h3><p>An authenticated WebSocket on <code>127.0.0.1:29615</code> connects the browser to the desktop on the same machine.</p></article>
+   <article class="feature-row"><h3>Browser-specific pairing</h3><p>Each extension receives its own 256-bit credential. A connection is verified after authentication, a protocol-v2 hello and a live heartbeat.</p></article>
+   <article class="feature-row"><h3>Explicit permissions</h3><p>The extension handles page and download details for the handoff. Matching-host cookies can be forwarded for authenticated downloads and disabled per site.</p></article>
+   <article class="feature-row"><h3>Protected desktop boundary</h3><p>The renderer is sandboxed and context-isolated. IPC senders are validated; generic filesystem and shell access are not exposed.</p></article>
   </div>
  </section>
  <section class="page-section">
