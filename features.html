@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090a0b">
+  <meta name="description" content="Explore the implemented Downbound Windows features, real application screenshots, browser integration and documented compatibility.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Downbound Features — Download, Media, Torrents & Browser">
+  <meta property="og:description" content="Explore the implemented Downbound Windows features, real application screenshots, browser integration and documented compatibility.">
+  <meta property="og:url" content="https://777world.github.io/Downbound/features.html">
+  <link rel="canonical" href="https://777world.github.io/Downbound/features.html">
+  <meta name="twitter:card" content="summary">
+  <title>Downbound Features — Download, Media, Torrents & Browser</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+  
+  <script src="script.js" defer></script>
+  
+</head>
+<body class="page-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="scroll-line" aria-hidden="true"><span></span></div>
+  <header class="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="index.html#product">Product</a>
+        <a href="features.html" aria-current="page">Features</a>
+        <a href="performance.html">Performance</a>
+        <a href="index.html#gallery">Gallery</a>
+        <a href="help.html">Help</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="header-download" href="downloads.html">Download</a>
+        <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main"><section class="page-hero section-wrap">
+  <p class="eyebrow"><span class="eyebrow-rule"></span> PRODUCT / CAPABILITIES</p>
+  <h1>One workspace.<br><span>Thoughtful tools for every transfer.</span></h1>
+  <p class="page-lead">Downbound brings file downloads, supported media workflows, torrents and browser handoff into one Windows desktop application. Explore what is implemented, how it works and where the boundaries are.</p>
+  <div class="page-hero-actions"><a class="button button-light" href="performance.html">Explore performance <span>↗</span></a><a class="button button-quiet" href="help.html">Read the quick start <span>↗</span></a></div>
+  <div class="page-hero-meta"><span>Windows desktop</span><span>Open source · GPL-3.0-only</span><span>Local-first</span></div>
+</section>
+<div class="page-main section-wrap">
+  <section class="page-section">
+    <div class="page-section-head"><h2>Built around real workflows.</h2><p>These are capabilities documented in the current codebase and product captures—not a roadmap presented as finished software.</p></div>
+    <div class="feature-detail">
+      <div class="feature-detail-copy"><span class="card-index">01 / DOWNLOAD ENGINE</span><h3>Transfers with recovery built in.</h3><p>The HTTP engine uses bounded asynchronous streams, segmented range requests where supported, persisted checkpoints and careful completion checks. Queue controls keep pause, resume, retry and cancellation predictable.</p><ul><li>Range capability detection and representation-aware resume</li><li>Per-transfer speed limiting and bounded connection reuse</li><li>Byte-count validation and optional whole-file checksum verification</li><li>Atomic publication that avoids overwriting an existing destination</li></ul><p class="fine-print">Resume depends on the server preserving a compatible representation and range identity. A source that changes or does not support ranges may not resume as expected.</p></div>
+      <figure><img src="assets/screenshots/downloads.png" alt="Real Downbound download library with completed local transfers" loading="lazy"><figcaption>Actual Downloads screen · development capture</figcaption></figure>
+    </div>
+    <div class="feature-detail">
+      <div class="feature-detail-copy"><span class="card-index">02 / MEDIA STUDIO</span><h3>Inspect the options before you save.</h3><p>Analyze supported media pages and review the metadata and formats returned by the source workflow. Available choices can include quality, thumbnails and subtitle tracks.</p><ul><li>Media metadata and available format selection</li><li>Subtitle and thumbnail options where the source exposes them</li><li>Managed optional yt-dlp installation with pinned SHA-256 verification</li><li>FFmpeg support for media processing and subtitle conversion</li></ul><p class="fine-print">Availability is page-, content- and session-dependent. Some websites cannot resume a media transfer and may require it to restart. DRM and inaccessible protected streams are not supported.</p></div>
+      <figure><img src="assets/screenshots/media-studio.png" alt="Real Downbound Media Studio interface" loading="lazy"><figcaption>Actual Media Studio screen · development capture</figcaption></figure>
+    </div>
+    <div class="feature-detail">
+      <div class="feature-detail-copy"><span class="card-index">03 / TORRENT MANAGER</span><h3>Choose the files you actually need.</h3><p>Inspect multi-file torrent contents, select individual files and set transfer preferences before starting. Each job uses an isolated destination and verifies pieces through the torrent engine.</p><ul><li>Magnet and torrent workflows</li><li>Individual file selection and transfer preferences</li><li>Piece verification and recheck on resume</li><li>Pause preserves verified data; completion stops seeding</li></ul><p class="fine-print">Torrent transfer behavior depends on swarm availability, peers, trackers and network conditions. The project does not publish public-tracker speed claims.</p></div>
+      <figure><img src="assets/screenshots/torrents.png" alt="Real Downbound torrent file selection interface" loading="lazy"><figcaption>Actual torrent selection screen · development capture</figcaption></figure>
+    </div>
+    <div class="feature-detail">
+      <div class="feature-detail-copy"><span class="card-index">04 / BROWSER ASSISTANT</span><h3>Your browser. Your approval.</h3><p>Connect a supported browser to the desktop app through an authenticated local bridge. Explicit link capture and browser-owned download handoff let you send supported transfers to the Downbound queue.</p><ul><li>Browser-scoped pairing credentials</li><li>Authenticated loopback WebSocket transport</li><li>Explicit setup and user-approved extension permissions</li><li>Reconnect and transfer-ID reconciliation to reduce duplicate handoffs</li></ul><p class="fine-print">The bridge is local to the Windows machine. A detected browser, prepared extension folder or open port alone does not count as a verified connection.</p></div>
+      <figure><img src="assets/screenshots/browser-assistant.png" alt="Real Downbound browser assistant capture and image collection screens" loading="lazy"><figcaption>Actual browser assistant captures</figcaption></figure>
+    </div>
+    <div class="feature-detail">
+      <div class="feature-detail-copy"><span class="card-index">05 / IMAGE COLLECTION</span><h3>Find, filter and save in batches.</h3><p>Scan supported page resources and narrow image results using available filters such as size, format, orientation and sorting. Select items and hand them to the desktop queue.</p><ul><li>Page image discovery and search</li><li>Format, size and orientation filters</li><li>Batch selection and queue handoff</li><li>Local acceptance evidence with source checksum matching</li></ul><p class="fine-print">The recorded 50-image batch test used generated small SVG fixtures. It is not a benchmark of full-resolution photography or public-network download speed.</p></div>
+      <figure><img src="assets/screenshots/browser-gallery.png" alt="Real Downbound browser image collection with filtering and batch selection" loading="lazy"><figcaption>Actual image collection capture</figcaption></figure>
+    </div>
+    <div class="feature-detail">
+      <div class="feature-detail-copy"><span class="card-index">06 / PERSONALIZATION</span><h3>A workspace that feels considered.</h3><p>Choose from twelve curated themes and seven interface languages. The gallery shows the actual dark Obsidian and light Porcelain appearances, alongside the broader theme collection.</p><ul><li>12 built-in themes</li><li>7 interface languages</li><li>Dark and light appearances</li><li>Preferences stored locally</li></ul></div>
+      <figure><img src="assets/screenshots/personalization.png" alt="Downbound personalization screen showing its theme gallery" loading="lazy"><figcaption>Actual personalization screen · development capture</figcaption></figure>
+    </div>
+  </section>
+  <section class="page-section">
+    <div class="page-section-head"><h2>Browser compatibility.</h2><p>These are documented provisioning targets. They are not a claim that every browser version has passed independent or manual acceptance testing.</p></div>
+    <div class="table-wrap"><table class="data-table"><thead><tr><th>Browser</th><th>Extension package</th><th>Management page</th><th>Status</th></tr></thead><tbody>
+      <tr><td>Google Chrome</td><td>Chromium Manifest V3 (Chrome 116+)</td><td><code>chrome://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Microsoft Edge</td><td>Chromium Manifest V3</td><td><code>edge://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Brave</td><td>Chromium Manifest V3</td><td><code>brave://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Vivaldi</td><td>Chromium Manifest V3</td><td><code>vivaldi://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Opera</td><td>Chromium Manifest V3</td><td><code>opera://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Chromium</td><td>Chromium Manifest V3</td><td><code>chrome://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Helium</td><td>Chromium Manifest V3</td><td><code>chrome://extensions</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+      <tr><td>Mozilla Firefox</td><td>Separate Firefox package / Gecko ID</td><td><code>about:addons</code></td><td><span class="status-tag">Provisioning target</span></td></tr>
+    </tbody></table></div>
+    <p class="fine-print">For browser setup, permission details, supported handoff behavior and known limits, read the <a class="text-link" href="https://github.com/777world/Downbound/blob/main/docs/NATIVE_MESSAGING.md" target="_blank" rel="noreferrer">browser integration guide</a>.</p>
+  </section>
+  <section class="page-section">
+    <div class="page-cta"><div><h2>Want the technical detail?</h2><p>Read how the processes, local bridge, transfer states, persistence and file-publication safeguards fit together.</p></div><a class="button button-light" href="security.html">Security &amp; architecture <span>↗</span></a></div>
+  </section>
+</div></main>
+  <footer class="site-footer">
+    <div class="section-wrap footer-main">
+      <div class="footer-brand"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="150" height="38" loading="lazy"><p>A capable download manager.<br>Built around control.</p></div>
+      <div class="footer-column"><span>EXPLORE</span><a href="index.html">Home</a><a href="features.html">Features</a><a href="performance.html">Performance laboratory</a><a href="help.html">Help &amp; guides</a><a href="downloads.html">Downloads</a></div>
+      <div class="footer-column"><span>TRUST &amp; PROJECT</span><a href="security.html">Security &amp; privacy</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Releases</a><a href="https://github.com/777world/Downbound/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-3.0-only</a><a href="https://github.com/777world/Downbound/blob/main/TRADEMARKS.md" target="_blank" rel="noreferrer">Trademark policy</a></div>
+    </div>
+    <div class="section-wrap footer-bottom"><span>© 2026 Acevisuals Dev Co.</span><span>Independent project · No platform affiliation implied.</span><a href="#main">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
