@@ -142,11 +142,13 @@
       const allRows = datasets.flatMap(dataset => dataset.rows);
       const passed = allRows.filter(row => row.passed).length;
       status.textContent = passed + " of " + allRows.length + " recorded transfers passed the original integrity checks. Loading comparison details…";
+      datasetSelect.replaceChildren();
       datasets.forEach((dataset, index) => {
         const option = make("option", "", dataset.label);
         option.value = String(index);
         datasetSelect.append(option);
       });
+      datasetSelect.value = "0";
       render();
     })
     .catch(() => {
