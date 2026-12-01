@@ -18,7 +18,7 @@ The installer is unsigned unless the release's Authenticode evidence says otherw
 
 Open **Browser integration** in Downbound, select the browser, and choose **Set up**. The installer normally prepares the direct connection already; running setup again is a safe repair step.
 
-For Chromium-family browsers, approve the prepared extension through the browser's extensions page and choose **Load unpacked**. Firefox uses the Firefox Add-ons listing for a regular install; a temporary development add-on must be loaded again after Firefox restarts.
+For Chromium-family browsers, approve the prepared extension through the browser's extensions page and choose **Load unpacked**. Downbound prioritizes connected and detected browsers. If automatic navigation cannot be confirmed, follow the displayed extension-manager address. After refreshing the prepared extension files, reload the unpacked extension. Firefox uses the Firefox Add-ons listing for a regular install; a temporary development add-on must be loaded again after Firefox restarts.
 
 Follow [Browser integration and native messaging](NATIVE_MESSAGING.md) for the exact browser steps, permissions, connection model and troubleshooting. Downbound does not force-install extensions, edit browser profiles or change enterprise policies.
 

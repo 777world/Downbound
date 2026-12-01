@@ -3,7 +3,7 @@
 (() => {
   const links = globalThis.DownboundSocialLinks;
   const site = links?.socialSite(location.href);
-  if (!links || !["facebook", "instagram"].includes(site)) return;
+  if (!links || !["facebook", "instagram", "tiktok"].includes(site)) return;
 
   const messageType = "downbound:social-playback-sources";
   const maximumBodyBytes = 8_000_000;
@@ -11,12 +11,15 @@
     /^(?:application\/(?:[\w.-]+\+)?json|application\/x-javascript|text\/javascript)(?:\s*;|$)/i;
   const recentResponses = [];
   const replayMessage = "downbound:resolve-social-playback";
-  const graphPath =
-    /\/(?:graphql(?:\/query)?|api\/graphql|api\/v1\/(?:feed\/reels_media|clips\/(?:media|user|reels_media)))(?:\/|$)/i;
+  let tiktokRecords = [];
+  let tiktokRecordsAt = 0;
+  const graphPath = site === "tiktok"
+    ? /^\/api\/(?:recommend|post|favorite|related)\/item_list\/?$/i
+    : /\/(?:graphql(?:\/query)?|api\/graphql|api\/v1\/(?:feed\/reels_media|clips\/(?:media|user|reels_media)))(?:\/|$)/i;
 
   function isPlatformHost(hostname) {
     const host = String(hostname || "").toLowerCase();
-    const domain = site === "facebook" ? "facebook.com" : "instagram.com";
+    const domain = site === "tiktok" ? "tiktok.com" : site === "facebook" ? "facebook.com" : "instagram.com";
     return host === domain || host.endsWith("." + domain);
   }
 
@@ -83,6 +86,15 @@
 
   function publish(data) {
     if (typeof data !== "string" || data.length > maximumBodyBytes) return;
+    if (site === "tiktok") {
+      const records=links.tiktokFeedRecordsFromData(data);
+      if(!records.length)return;
+      const previous=Date.now()-tiktokRecordsAt<120000?tiktokRecords:[];
+      tiktokRecords=[...new Map([...previous,...records].map(record=>[record.post,record])).values()].slice(-40);
+      tiktokRecordsAt=Date.now();
+      window.postMessage({type:"downbound:tiktok-feed-records",records:tiktokRecords},location.origin);
+      return;
+    }
     const now = Date.now();
     recentResponses.push({ data, expiresAt: now + 120000 });
     let total = recentResponses.reduce(
@@ -101,6 +113,11 @@
   // Reel feeds preload several posts in one response. Resolve the selected
   // post again after navigation instead of discarding its earlier evidence.
   window.addEventListener("message", (event) => {
+    if(site==="tiktok") {
+      if(event.source===window&&event.origin===location.origin&&event.data?.type==="downbound:request-tiktok-feed-records"&&Date.now()-tiktokRecordsAt<120000)
+        window.postMessage({type:"downbound:tiktok-feed-records",records:tiktokRecords},location.origin);
+      return;
+    }
     if (
       event.source !== window ||
       event.origin !== location.origin ||
@@ -173,6 +190,7 @@
     if (
       !response?.ok ||
       !response.url ||
+      (site === "tiktok" && !shouldObserve(response.url)) ||
       new URL(response.url).origin !== location.origin ||
       !jsonContentType.test(response.headers.get("content-type") || "")
     )
@@ -248,7 +266,7 @@
                 this.status,
                 contentType,
               );
-            if (!request.json) return;
+            if (!request.json || (site==="tiktok" && !shouldObserve(this.responseURL))) return;
             if (
               this.status < 200 ||
               this.status >= 300 ||

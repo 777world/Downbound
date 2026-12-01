@@ -364,3 +364,37 @@ test("aborting a request while the server is silent releases its active lease", 
   assert.equal(budget.active, 0);
   assert.equal(budget.origins.get(new URL(server.url).origin).active, 0);
 });
+
+
+// A second throttling response under parallel load is evidence that the
+// previous recovery was premature. Do not learn from in-flight successes.
+test("repeated throttling holds the reduced limit until cooldown expires", async (t) => {
+  let now = 100000;
+  t.mock.method(Date, "now", () => now);
+  const budget = new HttpConnectionBudget({global:16, initial:8, maximum:16});
+  const origin = "https://repeat-limit.example";
+  const healthy = {statusCode:206,complete:true,headers:{"content-length":"2097152"},requestLatencyMs:20,elapsedMs:100};
+  const first = await budget.acquire(origin, undefined, 16);
+  first({statusCode:429,retryAfterMs:1});
+  now += 2;
+  const wave = await Promise.all(Array.from({length:4},()=>budget.acquire(origin,undefined,16)));
+  wave[0]({statusCode:503,retryAfterMs:20});
+  wave.slice(1).forEach(release=>release(healthy));
+  const state=budget.origins.get(origin);
+  assert.equal(state.limit,2);
+  assert.ok(state.congestionCooldownUntil > now);
+  const other=await budget.acquire("https://unrelated.example");
+  other(healthy);
+  assert.equal(budget.origins.get("https://unrelated.example").limit,8);
+  now += 21;
+  for(let i=0;i<8;i++){
+    const leases=await Promise.all([budget.acquire(origin),budget.acquire(origin)]);
+    leases.forEach(release=>release(healthy));
+    assert.equal(state.limit,2);
+  }
+  now=state.congestionCooldownUntil+1;
+  const recovered=await Promise.all([budget.acquire(origin),budget.acquire(origin)]);
+  recovered.forEach(release=>release(healthy));
+  assert.equal(state.limit,3);
+  assert.equal(budget.active,0);
+});

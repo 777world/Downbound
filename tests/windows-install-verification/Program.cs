@@ -37,5 +37,22 @@ try
         }
     }
     Console.WriteLine("PASS: repeated verification preserves all executables and user data; all six missing/empty cases rejected.");
+    var meter = new ExtractionProgress();
+    void Require(bool condition, string message) { if (!condition) throw new Exception(message); }
+    Require(meter.TryAccept("0 100"), "Missing initial sample");
+    foreach (var invalid in new[] {"-1 100","101 100","5 101","0 100","NaN 100","4 100 extra","4 0","4 2147483648"," 4 100"})
+        Require(!meter.TryAccept(invalid), "Accepted invalid sample");
+    var telemetry = Path.Combine(root,"telemetry");
+    File.WriteAllText(telemetry,"20 100\r\n50 100");
+    Require(meter.ReadLatest(telemetry) && meter.Completed == 20, "Incomplete record accepted");
+    File.AppendAllText(telemetry,"\r\n10 100\r\n60 101\r\n");
+    Require(meter.ReadLatest(telemetry) && meter.Completed == 50, "Monotonic/total check failed");
+    Require(!meter.ReadLatest(telemetry), "Duplicate notification");
+    File.AppendAllText(telemetry,"100 100\r\n");
+    Require(meter.ReadLatest(telemetry) && meter.Fraction == 1, "Final bytes missing");
+    File.WriteAllText(telemetry,new string('x',131073));
+    Require(!meter.ReadLatest(telemetry), "Oversized input accepted");
+    Require(!meter.ReadLatest(Path.Combine(root,"missing")), "Missing file accepted");
+    Console.WriteLine("PASS: byte telemetry rejects invalid, incomplete, duplicate, regressive, inconsistent and oversized records.");
 }
 finally { Directory.Delete(root,true); }

@@ -43,7 +43,7 @@ export default function VpnKillSwitchCard(){
  const nativeMismatch=config.enabled&&native?.available===true&&native.enabled&&native.interfaceLuid!==config.interfaceLuid;
  const verified=config.enabled&&native?.available===true&&native.enabled===true&&native.complete===true&&!nativeMismatch;
  const nativeIncomplete=config.enabled&&!verified;
- return <section className="settings-panel vpn-kill-switch-card">
+ return <section className="settings-panel vpn-kill-switch-card" data-setting-target="vpn" tabIndex={-1}>
   <div className="settings-section-heading">
    <h2>VPN kill switch</h2>
    <p>Windows Filtering Platform enforcement is under isolated leak validation. Activation is unavailable in this build.</p>
@@ -59,17 +59,17 @@ export default function VpnKillSwitchCard(){
    {native?.available===false&&<ErrorBanner>Filter status could not be inspected: {native.error||"unknown WFP status"}</ErrorBanner>}
    {nativeIncomplete&&<ErrorBanner>Protection is incomplete. Refresh the filters to include newly installed media tools.</ErrorBanner>}
    {nativeMismatch&&<ErrorBanner>The installed filters target a different network adapter. Refresh protection before downloading.</ErrorBanner>}
-   <div className="setting-actions">
+   <div className="setting-actions settings-form-actions">
     <Button disabled={busy} onClick={refresh}>Refresh protection</Button>
     <Button disabled={busy} onClick={disable} variant="secondary">Disable kill switch</Button>
    </div>
   </>:<>
    <div className="setting-row">
-    <label htmlFor="vpn-killswitch-adapter">VPN tunnel adapter</label>
+    <label className="settings-form-field"><span>VPN tunnel adapter</span>
     <select id="vpn-killswitch-adapter" value={selected} onChange={e=>{setSelected(e.target.value);setConfirmEnable(false)}} disabled={busy||!up.length}>
      <option value="">Select an active VPN adapter</option>
      {up.map(adapter=><option key={adapter.luid} value={adapter.luid}>{adapter.name} — {adapter.description}{likelyTunnel(adapter)?" · likely VPN":""}</option>)}
-    </select>
+    </select></label>
    </div>
    {selectedAdapter&&!likelyTunnel(selectedAdapter)&&<p className="setting-description">This adapter does not look like a known VPN tunnel. Verify its name and description carefully; selecting ordinary Ethernet or Wi-Fi will not provide VPN protection.</p>}
    {!up.length&&<p className="setting-description">No active network adapters were found. Connect your VPN first.</p>}
@@ -77,7 +77,7 @@ export default function VpnKillSwitchCard(){
     <p><strong>Confirm network protection</strong></p>
     <p>Downbound, yt-dlp, FFmpeg and FFprobe will be blocked from outbound connections unless Windows routes them through this adapter. Windows DNS Client UDP/TCP port 53 queries are also restricted to this adapter, which affects DNS resolution for other apps. Loopback stays available. Other apps' general traffic and browser DNS-over-HTTPS are not blocked.</p>
     <p>Rules persist after Downbound closes and across restarts. You can remove them here before uninstalling. Administrator approval is required.</p>
-    <div className="setting-actions">
+    <div className="setting-actions settings-form-actions">
      <Button disabled={busy} onClick={enable}>Approve and enable</Button>
      <Button disabled={busy} onClick={()=>setConfirmEnable(false)} variant="secondary">Cancel</Button>
     </div>

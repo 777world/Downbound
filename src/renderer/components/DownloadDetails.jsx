@@ -45,6 +45,11 @@ export default function DownloadDetails({ item, onClose }) {
       : null;
   const torrentSaved =
     item.kind === "torrent" && item.stage === "seeding" && !!item.filePath;
+  const summary = [
+    ["details.transferred", bytes(item.downloadedSize)],
+    ["details.speed", item.speed > 0 ? bytes(item.speed) + "/s" : "—"],
+    ["details.remaining", duration(item.eta)],
+  ];
   const fields = [
     ["details.status", t(`status.${item.status}`)],
     ["details.type", t(kindKey)],
@@ -76,9 +81,6 @@ export default function DownloadDetails({ item, onClose }) {
         ? `${item.approximateSize ? `${t("details.approximately")} ` : ""}${bytes(item.totalSize)}`
         : t("details.notProvidedServer"),
     ],
-    ["details.transferred", bytes(item.downloadedSize)],
-    ["details.speed", item.speed > 0 ? `${bytes(item.speed)}/s` : "—"],
-    ["details.remaining", duration(item.eta)],
     [
       "details.resumable",
       item.kind === "file"
@@ -110,7 +112,10 @@ export default function DownloadDetails({ item, onClose }) {
       onClose={onClose}
       fixedActions
     >
-      <div className="dialog-body">
+      <div className="dialog-body download-details-body">
+        <dl className="download-details-summary">
+          {summary.map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd><bdi>{value}</bdi></dd></div>)}
+        </dl>
         {!["completed", "cancelled"].includes(item.status) && (
           <DownloadHealth item={item} />
         )}

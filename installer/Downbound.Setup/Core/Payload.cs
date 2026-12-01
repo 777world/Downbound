@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -68,6 +69,8 @@ public sealed class Payload
         src.Position = EngineOffset;
         var buffer = new byte[1 << 20];
         long remaining = EngineLength, done = 0;
+        var reportClock = Stopwatch.StartNew();
+        progress?.Report(0);
         while (remaining > 0)
         {
             var n = await src.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), ct);
@@ -75,7 +78,11 @@ public sealed class Payload
             sha.AppendData(buffer, 0, n);
             await dst.WriteAsync(buffer.AsMemory(0, n), ct);
             remaining -= n; done += n;
-            progress?.Report((double)done / EngineLength);
+            if (remaining > 0 && reportClock.ElapsedMilliseconds >= 100)
+            {
+                progress?.Report((double)done / EngineLength);
+                reportClock.Restart();
+            }
         }
         await dst.FlushAsync(ct);
         if (!sha.GetHashAndReset().AsSpan().SequenceEqual(Sha256))
@@ -84,6 +91,7 @@ public sealed class Payload
             File.Delete(destination);
             throw new InvalidDataException("Setup payload failed integrity verification (SHA-256 mismatch). The download may be corrupted.");
         }
+        progress?.Report(1);
     }
 
     /// <summary>

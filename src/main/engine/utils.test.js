@@ -73,3 +73,19 @@ test("download manager rejects unsupported protocols before queueing", async () 
   assert.equal(manager.queue.length, 0);
   await manager.shutdown();
 });
+
+
+test("filename safety neutralizes bidi controls and Windows reserved device names", () => {
+  for (const cp of [0x061c,0x200e,0x200f,0x202a,0x202b,0x202c,0x202d,0x202e,0x2066,0x2067,0x2068,0x2069]) {
+    assert.equal(sanitizeFilename("report"+String.fromCodePoint(cp)+".txt"), "report_.txt");
+  }
+  for (const stem of ["COM","LPT"]) for (const digit of ["¹","²","³"]) {
+    assert.equal(sanitizeFilename(stem+digit+".txt"), "_"+stem+digit+".txt");
+  }
+  for (const name of ["CON","PRN","AUX","NUL","COM1","LPT9"]) {
+    assert.equal(sanitizeFilename(name+" .txt"), "_"+name+" .txt");
+  }
+  for (const name of ["résumé final.zip","تقرير.pdf","מסמך.txt","日本語.txt","فارسی\u200cنام.txt","👩‍💻.png","COM10.txt","CONSOLE.txt"]) {
+    assert.equal(sanitizeFilename(name), name);
+  }
+});

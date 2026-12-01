@@ -34,17 +34,23 @@ async function send(payload) {
   if (response?.success === false) throw new Error(response.error);
   return response;
 }
+let refreshInFlight = false;
+function updateConnection(text, online) {
+  const cls = "connection " + (online ? "online" : "offline");
+  if (status.className !== cls) status.className = cls;
+  if (status.textContent !== text) status.textContent = text;
+}
 async function refresh() {
+  if (refreshInFlight || document.hidden) return;
+  refreshInFlight = true;
   try {
     const response = await send({ type: "status" });
-    status.className = `connection ${response.connected ? "online" : "offline"}`;
-    status.textContent = response.connected
+    updateConnection(response.connected
       ? `Connected · ${response.transport === "native" ? "Native bootstrap" : "Secure local bridge"}`
-      : response.error || "Waiting for desktop handshake…";
+      : response.error || "Waiting for desktop handshake…", response.connected);
   } catch (error) {
-    status.textContent = error.message;
-    status.className = "connection offline";
-  }
+    updateConnection(error.message, false);
+  } finally { refreshInFlight = false; }
 }
 async function submit(url, kind, sourceTab = null) {
   $("send").disabled = true;
@@ -416,3 +422,4 @@ $("refresh-media").onclick=async()=>{
 };
 refresh();
 setInterval(refresh, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

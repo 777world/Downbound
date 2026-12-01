@@ -4,6 +4,7 @@ const path = require("node:path");
 const { spawn, execFile } = require("node:child_process");
 const { promisify } = require("node:util");
 const { browsers, getBrowser } = require("./catalog");
+const { openWindowsExtensionManager } = require("./WindowsExtensionManager");
 const exec = promisify(execFile);
 
 class BrowserDetector {
@@ -177,6 +178,12 @@ class BrowserDetector {
     const page = browser.family === "firefox"
       ? browser.page
       : `${browser.page.replace(/\/$/, "")}/`;
+    if (this.platform === "win32" && process.platform === "win32" && browser.family === "chromium") {
+      const detected = (await this.detect()).find(value => value.id === browser.id);
+      if (!detected?.executable) throw new Error("Browser executable not detected. Use Locate browser, or open its extensions page manually.");
+      try { return await openWindowsExtensionManager(detected.executable, page); }
+      catch { return { opened: false, navigationConfirmed: false, page }; }
+    }
     return this.openPage(browser, page);
   }
   async openStore(browserId) {
@@ -194,8 +201,8 @@ class BrowserDetector {
       );
     const args =
       browser.family === "firefox"
-        ? ["-new-window", page]
-        : ["--new-window", page];
+        ? ["-new-tab", page]
+        : [page];
     const child = spawn(detected.executable, args, {
       detached: true,
       stdio: "ignore",

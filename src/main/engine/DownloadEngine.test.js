@@ -336,3 +336,37 @@ test("local latency benchmark confirms one fewer request with identical verified
       `capture median ${median(timings.capture).toFixed(1)} ms / ${counts.capture} requests.`,
   );
 });
+
+
+test("server-provided filenames are safe on disk and retain ordinary Unicode", async (t) => {
+  const body = Buffer.from("Inert filename regression fixture.");
+  const cases = [
+    ["report\u202e.txt", "report_.txt"],
+    ["COM¹.txt", "_COM¹.txt"],
+    ["CON .txt", "_CON .txt"],
+    ["تقرير.txt", "تقرير.txt"],
+    ["فارسی\u200cنام.txt", "فارسی\u200cنام.txt"],
+  ];
+  for (const [name, expected] of cases) {
+    const server = await serve(t, (_request, response, url) => {
+      if (url.pathname !== "/download") {
+        response.writeHead(404, {"Content-Length": 0}); response.end(); return;
+      }
+      response.writeHead(200, {
+        "Content-Type": "application/octet-stream",
+        "Content-Length": body.length,
+        "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(name),
+        ETag: '"fixture-safe-name"',
+        "Accept-Ranges": "none",
+      });
+      response.end(body);
+    });
+    const dir = await temporary(t);
+    const engine = new DownloadEngine({url: server.url + "/download", savePath: dir});
+    assert.equal(await run(engine), undefined);
+    assert.equal(engine.status, "completed");
+    assert.equal(engine.filename, expected);
+    assert.deepEqual(await fs.readdir(dir), [expected]);
+    assert.deepEqual(await fs.readFile(path.join(dir, expected)), body);
+  }
+});

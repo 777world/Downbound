@@ -608,13 +608,14 @@
     const site = links.socialSite(page);
     const feedIdAtClick = links.tiktokFeedPlayerId(video, page);
     const postMatchesFeed = post => !feedIdAtClick || links.postLink(post, page)?.endsWith("/video/" + feedIdAtClick);
-    const playerPost = links.postForMediaElement(video, page);
+    let playerPost = links.postForMediaElement(video, page);
+    if (site === "tiktok" && video.mediaKeys) { shadowLabel("Protected video"); return; }
     const isCurrentPost = () =>
       globallyEnabled &&
       current === video &&
       video.isConnected &&
       location.href === page &&
-      links.postForMediaElement(video, page) === playerPost &&
+      (links.postForMediaElement(video, page) === playerPost || (site === "tiktok" && feedIdAtClick && !playerPost && postMatchesFeed(links.postForMediaElement(video, page)))) &&
       links.tiktokFeedPlayerId(video, page) === feedIdAtClick;
     const isCurrent = () => isCurrentPost() && (video.currentSrc || video.src) === source;
     const isSupportedSocial = ["tiktok", "instagram", "facebook"].includes(
@@ -644,6 +645,7 @@
               })
               .catch(() => null);
         if (!isCurrentPost()) return;
+        if (!playerPost && site === "tiktok") playerPost = links.postForMediaElement(video, page);
         playback = isCurrent() ? active?.playback || null : null;
         if (playback && ((playerPost && playback.postUrl !== playerPost) || !postMatchesFeed(playback.postUrl))) playback = null;
         post =
@@ -654,11 +656,9 @@
             const feedId = links.tiktokFeedPlayerId(video,page);
             const sameFeedPlayer = () => {
               if(!isCurrent() || links.tiktokFeedPlayerId(video,page)!==feedId) return false;
-              const playing=[...document.querySelectorAll("video")].filter(v=>{
-                const r=v.getBoundingClientRect(),s=getComputedStyle(v);
-                return v.isConnected&&!v.paused&&!v.ended&&v.readyState>=2&&s.display!=="none"&&s.visibility!=="hidden"&&Number(s.opacity)>0&&Math.min(r.right,innerWidth)>Math.max(r.left,0)&&Math.min(r.bottom,innerHeight)>Math.max(r.top,0);
-              });
-              return playing.length===1&&playing[0]===video;
+              const r=video.getBoundingClientRect(),style=getComputedStyle(video);
+              return !video.mediaKeys && !video.ended && style.display!=="none" && style.visibility!=="hidden" && Number(style.opacity)>0 &&
+                Math.min(r.right,innerWidth)>Math.max(r.left,0)&&Math.min(r.bottom,innerHeight)>Math.max(r.top,0);
             };
             if (feedId) {
               shadowLabel("Checking video...");
@@ -667,6 +667,13 @@
               if (resolved?.id === feedId) {
                 const count=showQualities(null,resolved.post,site,video,sameFeedPlayer,resolved.sources,false,true);
                 if(count)return;
+                // The detail response has proven the exact post even if it
+                // contains no complete rendition. Use the existing analyzer.
+                if (sameFeedPlayer()) {
+                  hideQualities();
+                  await sendRequest({post:resolved.post,media:true});
+                }
+                return;
               }
             }
             if(isCurrent())showTikTokShareFallback(page,feedId?sameFeedPlayer:isCurrent,feedId);
@@ -708,6 +715,12 @@
             );
           }
           else hideQualities();
+          // A canonical post is sufficient for the normal Media Studio route.
+          // No generic feed URL or guessed media URL is sent.
+          if (site === "tiktok" && isCurrentPlayer() && !qualityPanel.hidden && !qualityPanel.querySelector("button")) {
+            hideQualities();
+            await sendRequest({post,media:true});
+          }
         }
         return;
       }

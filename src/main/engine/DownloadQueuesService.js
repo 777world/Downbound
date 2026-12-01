@@ -45,6 +45,7 @@ class DownloadQueuesService {
     ].some((key) => Object.hasOwn(changes || {}, key));
     if (destinationChanged) {
       const settings = { ...this.manager.settings, ...(queue.settings || {}) };
+      if (id === DEFAULT_QUEUE_ID) settings.defaultDownloadPath = this.manager.settings.defaultDownloadPath;
       for (const item of this.manager.items.values()) {
         if (item.queueId !== id || !this.refreshDestination(item, settings)) continue;
         this.manager.persist?.(item);

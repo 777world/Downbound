@@ -4,6 +4,18 @@
 !include "FileFunc.nsh"
 !include "WinMessages.nsh"
 !define DOWNBOUND_SHELL_UNINSTALLER "Downbound Uninstall.exe"
+!macro downboundProgress EVENT
+  ${If} $EXEFILE == "Downbound Setup.engine.exe"
+    Push $R8
+    ClearErrors
+    FileOpen $R8 "$EXEDIR\downbound-progress-${EVENT}" w
+    ${IfNot} ${Errors}
+      FileClose $R8
+    ${EndIf}
+    Pop $R8
+    ClearErrors
+  ${EndIf}
+!macroend
 !macro customInstall
   ; Only the installed NSIS Setup EXE participates in the GitHub updater.
   ; MSI, portable and Store installs intentionally have no marker.
@@ -41,9 +53,14 @@
   DetailPrint "Provisioning Downbound's secure local browser bridge for this user..."
   ; The helper is standalone: it never starts the download database/server and
   ; provisions every supported browser, including browsers installed later.
+  !insertmacro downboundProgress "browser-start"
+  ClearErrors
   ExecWait '"$INSTDIR\Downbound.exe" --setup-browser-hosts --quiet' $0
-  ${If} $0 != 0
+  ${If} ${Errors}
+  ${OrIf} $0 != 0
     DetailPrint "Browser bridge provisioning failed; Downbound will retry on first launch and show diagnostics in Browser integration."
+  ${Else}
+    !insertmacro downboundProgress "browser-ok"
   ${EndIf}
 !macroend
 !macro customUnInstall

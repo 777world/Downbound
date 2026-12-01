@@ -155,6 +155,11 @@
         return null;
       }
     }
+    const feedId = tiktokFeedPlayerId(video, page);
+    if (feedId) {
+      const localPost = tiktokPostFromMetadata(feedId, video.ownerDocument) || tiktokPostFromCardAuthor(video, page, feedId) || observedTikTokPost(feedId);
+      if (localPost && matchesTikTokPlayback(video.currentSrc, localPost, video.ownerDocument) !== false) return localPost;
+    }
     const permalink = postLink(page, page) || canonicalTikTokDetailPost(page,video.ownerDocument);
     return permalink &&
       matchesTikTokPlayback(
@@ -169,6 +174,113 @@
   // TikTok can preload the next clip or recycle a player before the address
   // bar and its surrounding links update. Check the selected resource itself.
   const playbackMetadata = new WeakMap();
+  const tiktokAuthorMetadata = new WeakMap();
+  const tiktokObservedFeed = new Map();
+  // Observe only the explicit item list already returned to the website.
+  // No background API request, authentication token or raw response is exported.
+  function tiktokFeedRecordsFromData(text) {
+    if (typeof text !== "string" || text.length > 4_000_000) return [];
+    try {
+      const data = JSON.parse(text);
+      if ((data.statusCode ?? data.status_code ?? 0) !== 0) return [];
+      const list = data.itemList || data.item_list;
+      if (!Array.isArray(list)) return [];
+      const items = list.slice(0, 40).map(item => item?.itemStruct || item).filter(item =>
+        typeof item?.id === "string" && /^\d{15,25}$/.test(item.id) &&
+        item.video && !item.privateItem && !item.secret && !item.isProhibited &&
+        !item.author?.privateAccount && typeof item.author?.uniqueId === "string" &&
+        /^[\w.-]{1,64}$/.test(item.author.uniqueId));
+      const json = JSON.stringify({ItemModule:items});
+      if (json.length > 4_000_000) return [];
+      const node = {nodeType:3,length:json.length,data:json};
+      const doc = {getElementById:name=>name==="SIGI_STATE"?{firstChild:node}:null};
+      return items.flatMap(item=>{
+        const post=tiktokPostFromMetadata(item.id,doc);
+        const sources=post?tiktokPlaybackSources(post,doc,false).slice(0,8):[];
+        return post&&sources.length?[{post,sources}]:[];
+      });
+    } catch { return []; }
+  }
+  function rememberTikTokFeedRecords(records) {
+    if (!Array.isArray(records) || records.length > 40) return;
+    const now=Date.now();
+    for (const [id,entry] of tiktokObservedFeed) if(entry.expiresAt<=now)tiktokObservedFeed.delete(id);
+    for (const record of records) {
+      const post=postLink(record?.post, "https://www.tiktok.com/");
+      if (!post || post!==record.post || !Array.isArray(record.sources) || record.sources.length>8) continue;
+      const id=post.split("/").at(-1);
+      if (!/^\d{15,25}$/.test(id)) continue;
+      const previous=tiktokObservedFeed.get(id);
+      // Conflicting authors for an ID remain unresolved until the entry expires.
+      if (previous && previous.post!==post) {
+        tiktokObservedFeed.set(id,{post:null,sources:[],expiresAt:now+120000});
+        continue;
+      }
+      const sources=browserPlaybackChoices(post,null,record.sources.map(value=>({
+        streamUrl:value?.streamUrl,width:value?.width,height:value?.height,mimeType:"video/mp4"
+      }))).filter(value=>value.sourceType==="progressive");
+      if (!sources.length) continue;
+      tiktokObservedFeed.delete(id);
+      tiktokObservedFeed.set(id,{post,sources:sources.slice(0,8),expiresAt:now+120000});
+    }
+    while(tiktokObservedFeed.size>100)tiktokObservedFeed.delete(tiktokObservedFeed.keys().next().value);
+  }
+  function observedTikTokPost(id) {
+    const entry=tiktokObservedFeed.get(id);
+    return entry&&entry.expiresAt>Date.now()?entry.post:null;
+  }
+  function observedTikTokSources(post,doc) {
+    const id=post.split("/").at(-1),entry=tiktokObservedFeed.get(id);
+    if (!entry || entry.post!==post || entry.expiresAt<=Date.now()) return [];
+    return entry.sources.filter(value=>{
+      if(matchesTikTokPlayback(value.streamUrl,post,doc)===false)return false;
+      for(const [otherId,other] of tiktokObservedFeed) {
+        if(otherId!==id&&other.expiresAt>Date.now()&&other.sources.some(src=>src.streamUrl===value.streamUrl))return false;
+      }
+      return true;
+    });
+  }
+  function tiktokMetadataItems(data, name) {
+    if (name === "SIGI_STATE") return Object.values(data?.ItemModule || {}).slice(0, 500);
+    const scope = data?.__DEFAULT_SCOPE__ || {};
+    const items = [scope["webapp.video-detail"]?.itemInfo?.itemStruct];
+    for (const key of ["webapp.foryou.video", "webapp.feed", "webapp.recommend", "webapp.recommend-list", "webapp.foryou", "webapp.video-feed"]) {
+      const feed = scope[key];
+      for (const list of [feed?.itemList, feed?.item_list, feed?.items, feed?.aweme_list, feed?.data?.itemList]) {
+        if (Array.isArray(list)) items.push(...list.slice(0, 500).map(item => item?.itemStruct || item?.itemInfo?.itemStruct || item));
+      }
+    }
+    return items.slice(0, 1000);
+  }
+  // Metadata is read from the current document, not from page-global variables.
+  // An exact numeric ID and an author from that same item establish the permalink.
+  function tiktokPostFromMetadata(id, doc) {
+    if (!/^\d{15,25}$/.test(id || "")) return null;
+    const authors = new Set();
+    for (const name of ["__UNIVERSAL_DATA_FOR_REHYDRATION__", "SIGI_STATE"]) {
+      const node = doc?.getElementById?.(name)?.firstChild;
+      if (!node || node.nodeType !== 3 || node.length > 4_000_000) continue;
+      let record = tiktokAuthorMetadata.get(node);
+      if (!record || record.text !== node.data) {
+        const byId = new Map();
+        try {
+          for (const item of tiktokMetadataItems(JSON.parse(node.data), name)) {
+            if (!/^\d{15,25}$/.test(item?.id || "") || !item.video) continue;
+            const author = item.author?.uniqueId;
+            if (typeof author !== "string" || !/^[\w.-]{1,64}$/.test(author)) continue;
+            const values = byId.get(item.id) || new Set();
+            values.add(author);
+            byId.set(item.id, values);
+          }
+        } catch {}
+        record = {text:node.data,byId};
+        tiktokAuthorMetadata.set(node,record);
+      }
+      for (const author of record.byId.get(id) || []) authors.add(author);
+    }
+    if (authors.size !== 1) return null;
+    return "https://www.tiktok.com/@" + [...authors][0] + "/video/" + id;
+  }
   function matchesTikTokPlayback(stream, post, doc) {
     if (!stream || !post) return null;
     // MSE players expose a page-scoped blob URL instead of the CDN request.
@@ -211,13 +323,7 @@
         let items;
         try {
           const data = JSON.parse(node.data);
-          items =
-            name === "SIGI_STATE"
-              ? data?.ItemModule
-              : [
-                  data?.__DEFAULT_SCOPE__?.["webapp.video-detail"]?.itemInfo
-                    ?.itemStruct,
-                ];
+          items = tiktokMetadataItems(data, name);
         } catch {
           /* The player may render before metadata is ready. */
         }
@@ -286,7 +392,7 @@
     return confirmed ? true : null;
   }
 
-  function tiktokPlaybackSources(post, doc) {
+  function tiktokPlaybackSources(post, doc, includeObserved = true) {
     const postId = postLink(post, post)?.match(/\/video\/(\d+)$/)?.[1];
     if (!postId) return [];
     // Populate the bounded node cache using the same ownership parser.
@@ -296,7 +402,7 @@
       const node = doc?.getElementById?.(name)?.firstChild;
       if (node) variants.push(...(playbackMetadata.get(node)?.variants || []));
     }
-    return variants
+    const validated = variants
       .filter(
         (value) =>
           value.postId === postId &&
@@ -317,6 +423,9 @@
         (a, b) =>
           (b.height || 0) - (a.height || 0) || (b.width || 0) - (a.width || 0),
       );
+    const combined = [...validated, ...(includeObserved ? observedTikTokSources(post, doc) : [])];
+    return [...new Map(combined.map(source=>[source.streamUrl,source])).values()]
+      .sort((a,b)=>(b.height||0)-(a.height||0)||(b.width||0)-(a.width||0));
   }
 
   function tiktokPlaybackSource(post, doc) {
@@ -1346,16 +1455,48 @@
   // decimal post ID. Never interpret a CDN encoding or scroll index as a post.
   function tiktokFeedPlayerId(video, page) {
     if (socialSite(page) !== "tiktok" || !video?.isConnected) return null;
-    const card = video.closest?.("article[data-e2e='recommend-list-item-container']");
-    if (!card || card.querySelectorAll("video").length !== 1) return null;
+    const card = video.closest?.("article[data-e2e='recommend-list-item-container'], [data-e2e='recommend-list-item-container'], [data-item-id], [data-aweme-id]");
     const wrapper = video.closest?.("[id^='xgwrapper-']");
-    if (!wrapper || !card.contains(wrapper)) return null;
-    return /^xgwrapper-\d{1,4}-(\d{15,25})$/.exec(wrapper.id || "")?.[1] || null;
+    // The current Explore hero uses the same unique player wrapper without
+    // an article. Accept only the wrapper that owns this one media element.
+    if (card && card.querySelectorAll("video").length !== 1) return null;
+    if (!card && (!wrapper || wrapper.querySelectorAll?.("video").length !== 1)) return null;
+    const ids = new Set();
+    if (wrapper && (!card || card.contains(wrapper))) {
+      const id = /^xgwrapper-\d{1,4}-(\d{15,25})$/.exec(wrapper.id || "")?.[1];
+      if (id) ids.add(id);
+    }
+    for (const node of [card, video].filter(Boolean)) {
+      for (const attr of ["data-item-id", "data-aweme-id"]) {
+        const value = node.getAttribute?.(attr);
+        if (/^\d{15,25}$/.test(value || "")) ids.add(value);
+      }
+    }
+    return ids.size === 1 ? [...ids][0] : null;
+  }
+  function tiktokPostFromCardAuthor(video, page, id) {
+    if (!id) return null;
+    const card = video.closest?.("article[data-e2e='recommend-list-item-container'], [data-e2e='recommend-list-item-container'], [data-item-id], [data-aweme-id]");
+    if (!card || card.querySelectorAll("video").length !== 1) return null;
+    const authors = new Set();
+    for (const a of card.querySelectorAll?.("a[data-e2e='video-author-uniqueid'], a[data-e2e='recommend-video-author-uniqueid'], [data-e2e='video-author-uniqueid'] a[href], [data-e2e='recommend-video-author-uniqueid'] a[href]") || []) {
+      try {
+        const u = new URL(a.href, page), author = /^\/@([\w.-]{1,64})\/?$/.exec(u.pathname)?.[1];
+        if (u.origin === "https://www.tiktok.com" && !u.username && !u.password && author) authors.add(author);
+      } catch {}
+    }
+    if (authors.size !== 1) return null;
+    return "https://www.tiktok.com/@" + [...authors][0] + "/video/" + id;
   }
   async function resolveTikTokFeedPost(video, page, {fetchPage=fetch,parseDocument,isCurrent=()=>true}={}) {
     const id=tiktokFeedPlayerId(video,page),source=video?.currentSrc||video?.src;
     const stillCurrent=()=>isCurrent()&&tiktokFeedPlayerId(video,page)===id&&(video.currentSrc||video.src)===source;
     if(!id||!source||!stillCurrent())return null;
+    const localPost = tiktokPostFromMetadata(id, video.ownerDocument) || tiktokPostFromCardAuthor(video, page, id) || observedTikTokPost(id);
+    if (localPost && matchesTikTokPlayback(source, localPost, video.ownerDocument) !== false) {
+      const sources = tiktokPlaybackSources(localPost, video.ownerDocument);
+      if (sources.length && stillCurrent()) return {post:localPost,sources,id};
+    }
     try {
       const origin=new URL(page).origin;
       if(origin!=="https://www.tiktok.com")return null;
@@ -1382,7 +1523,7 @@
         if(value&&postLink(value,page)!==post)return null;
       }
       const sources=tiktokPlaybackSources(post,doc);
-      return sources.length&&stillCurrent()?{post,sources,id}:null;
+      return stillCurrent()?{post,sources,id}:null;
     }catch{return null}
   }
 
@@ -1399,6 +1540,8 @@
   }
   const links = {
     tiktokSharePost,
+    tiktokFeedRecordsFromData,
+    rememberTikTokFeedRecords,
     tiktokFeedPlayerId,
     canonicalTikTokDetailPost,
     resolveTikTokFeedPost,

@@ -79,9 +79,16 @@ const AUTH_REQUIRED_MESSAGE =
 function sanitizeFilename(name = "download") {
   let safe = path
     .basename(String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g, "_"));
+  // Make invisible direction controls visible instead of allowing them to
+  // reorder a downloaded name or extension. Ordinary RTL letters and joiners
+  // are preserved; this is not a malware or general confusable detector.
+  safe = safe.replace(/\p{Bidi_Control}/gu, "_");
   safe = Array.from(safe).slice(0, 220).join("");
   safe = safe.replace(/^\.+/, "").replace(/[. ]+$/, "");
-  if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(safe))
+  // Windows treats superscript 1–3 as device digits, even with an extension.
+  // Check the first component after removing spaces before the first dot.
+  const stem = safe.split(".", 1)[0].replace(/ +$/, "");
+  if (/^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])$/i.test(stem))
     safe = `_${safe}`;
   return safe || "download";
 }

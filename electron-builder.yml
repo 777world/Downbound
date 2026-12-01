@@ -68,6 +68,7 @@ win:
       arch: [x64]
   icon: assets/icon.ico
   executableName: Downbound
+  signAndEditExecutable: true
   requestedExecutionLevel: asInvoker
   extraFiles:
     - from: installer/publish/Downbound.Setup.exe
@@ -119,6 +120,7 @@ appx:
 msiProjectCreated: scripts/windows/customize-msi.js
 beforePack: scripts/verify-package.js
 afterPack: scripts/verify-installed-resources.js
+afterSign: scripts/windows/verify-executable-branding.js
 linux:
   target: [{ target: AppImage, arch: [x64] }]
   icon: assets/icon.png

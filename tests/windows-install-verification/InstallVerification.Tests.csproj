@@ -10,6 +10,7 @@
   <ItemGroup>
     <Compile Include="../../installer/Downbound.Setup/Core/Product.cs" Link="Product.cs" />
     <Compile Include="../../installer/Downbound.Setup/Core/Stages.cs" Link="Stages.cs" />
+    <Compile Include="../../installer/Downbound.Setup/Core/ExtractionProgress.cs" Link="ExtractionProgress.cs" />
     <Compile Include="../../installer/Downbound.Setup/Core/InstallVerification.cs" Link="InstallVerification.cs" />
   </ItemGroup>
 </Project>

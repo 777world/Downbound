@@ -412,9 +412,6 @@ let nativePort,
   attempt;
 let reconnectTimer;
 let reconnectAttempts = 0;
-let directUpgradeTimer;
-let directUpgradeAttempts = 0;
-let directUpgradeRounds = 0;
 let connectionGeneration = 0;
 let state = { connected: false, transport: null, error: null };
 let currentTheme = null;
@@ -536,66 +533,21 @@ function applyTheme(theme) {
   );
   interceptor?.theme?.(theme);
 }
-function scheduleNativeUpgrade() {
-  // One bounded attempt per saved identity. If direct dialing fails, retain
-  // the working native session rather than falling into an upgrade loop.
-  if (directUpgradeRounds >= 1) return;
-  if (
-    directUpgradeTimer ||
-    activeTransport !== "native" ||
-    !state.connected ||
-    !validPairingKey(pairingKey)
-  )
-    return;
-  directUpgradeTimer = setTimeout(() => {
-    directUpgradeTimer = null;
-    if (
-      activeTransport !== "native" ||
-      !state.connected ||
-      !validPairingKey(pairingKey)
-    )
-      return;
-    // Never cut over while a download request or native takeover is owned by
-    // the browser. Finish the work on its original transport first.
-    if (pending.size > 0 || activeBrowserCommands > 0 || (interceptor?.entries?.size || 0) > 0) {
-      if (++directUpgradeAttempts <= 20) scheduleNativeUpgrade();
-      return;
-    }
-    directUpgradeAttempts = 0;
-    directUpgradeRounds++;
-    resetConnection(
-      "Switching from native bootstrap to authenticated direct connection.",
-    );
-    connect().catch((error) => update({ error: error.message }));
-  }, 350);
-}
 function connectionReady(message) {
   clearTimeout(connectTimeout);
   clearTimeout(reconnectTimer);
   reconnectTimer = null;
   reconnectAttempts = 0;
   if (validPairingKey(message.pairingToken)) {
-    if (message.pairingToken !== pairingKey) directUpgradeRounds = 0;
     // A successful browser-brokered native handshake can securely bootstrap
     // the direct credential. All later reconnects bypass registry discovery.
     pairingKey = message.pairingToken;
-    const provisionedKey = pairingKey;
     api.storage.local
       .set({
         pairingKey,
         browserId,
         pairingOverride: false,
         provisionedProtocol: 2,
-      })
-      .then(() => {
-        // A working native handshake is a trusted *bootstrap*, not the final
-        // direct channel. Upgrade only after the credential is durably saved.
-        if (
-          activeTransport === "native" &&
-          state.connected &&
-          pairingKey === provisionedKey
-        )
-          scheduleNativeUpgrade();
       })
       .catch(() => {
         // Native transport remains usable if the private browser store rejects
@@ -693,8 +645,6 @@ function deliver(message) {
   }
 }
 function connectionLost(error) {
-  clearTimeout(directUpgradeTimer);
-  directUpgradeTimer = null;
   stopHeartbeat();
   activeTransport = null;
   closeSocket();
@@ -719,8 +669,6 @@ function failAttempt(error) {
 }
 function resetConnection(reason = "Connection restarted.") {
   connectionGeneration++;
-  clearTimeout(directUpgradeTimer);
-  directUpgradeTimer = null;
   clearTimeout(connectTimeout);
   clearTimeout(reconnectTimer);
   reconnectTimer = null;
@@ -839,11 +787,16 @@ async function connect() {
     throw new Error("Downbound browser integration is switched off.");
   if (state.connected) return state;
   if (connecting) return connecting;
+  const readGeneration = connectionGeneration;
   const saved = await api.storage.local.get([
     "browserId",
     "pairingKey",
     "pairingOverride",
   ]);
+  if (!extensionEnabled) throw new Error("Downbound browser integration is switched off.");
+  if (state.connected) return state;
+  if (connecting) return connecting;
+  if (readGeneration !== connectionGeneration) return connect();
   browserId =
     packagedConfig.browserId ||
     saved.browserId ||
@@ -857,7 +810,6 @@ async function connect() {
         : validPairingKey(saved.pairingKey)
           ? saved.pairingKey
           : "";
-  if (connecting) return connecting;
   const generation = ++connectionGeneration;
   attempt = { generation, triedWebSocket: false, triedNative: false };
   connecting = new Promise((resolve, reject) => {
@@ -1217,7 +1169,7 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
     if(message.type==="website-frame-ready"){await extensionEnableRead;return {success:extensionEnabled&&rememberWebsiteFrame(sender)}}
     if (message.type === "status") {
       await extensionEnableRead;
-      if (extensionEnabled && !state.connected && !connecting)
+      if (extensionEnabled && !state.connected && !connecting && !reconnectTimer)
         connect().catch((error) => update({ error: error.message }));
       return {
         ...state,

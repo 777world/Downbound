@@ -86,6 +86,11 @@ public sealed class ProgressViewModel : ObservableObject
         get
         {
             var counter = $"{CompletedCount} of {TotalCount} steps";
+            if (!IsIndeterminate && IsRunning)
+            {
+                var archive = _isInstallerFlow && Stages.Any(s => s.Id == InstallStages.Files && s.State == StageState.Active);
+                counter += archive ? $" · {Fraction:P0} of archive" : $" · {Fraction:P0} of current step";
+            }
             if (_fileProgressWatch is not { IsRunning: true } watch) return counter;
             var elapsed = watch.Elapsed;
             return $"{counter} · {(int)elapsed.TotalMinutes:00}:{elapsed.Seconds:00} elapsed";
@@ -103,6 +108,7 @@ public sealed class ProgressViewModel : ObservableObject
     public async Task StartAsync()
     {
         _shell.IsBusy = true;
+        StartFileProgressTimer();
         var progress = new Progress<StageUpdate>(Apply);
         try
         {
@@ -126,6 +132,7 @@ public sealed class ProgressViewModel : ObservableObject
             SetupLog.Error("operation crashed", ex);
             Finish(ex.Message);
         }
+        finally { StopFileProgressTimer(); }
     }
 
     private void Finish(string error)
@@ -141,14 +148,11 @@ public sealed class ProgressViewModel : ObservableObject
 
     private void Apply(StageUpdate u)
     {
-        if (_isInstallerFlow && u.StageId == InstallStages.Files)
-        {
-            if (u.State == StageState.Active) StartFileProgressTimer();
-            else StopFileProgressTimer();
-        }
+        if (!IsRunning) return;
 
         var stage = Stages.FirstOrDefault(s => s.Id == u.StageId);
         if (stage is null) return;
+        if (u.State == StageState.Active && stage.State is (StageState.Done or StageState.Skipped or StageState.Failed)) return;
         stage.State = u.State;
         if (u.Detail is not null || u.State != StageState.Active) stage.Detail = u.Detail;
 

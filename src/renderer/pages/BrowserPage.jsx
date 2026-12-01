@@ -18,6 +18,7 @@ import {
 } from "react-icons/lu";
 import { FaChrome, FaFirefoxBrowser, FaOpera, FaEdge, FaYoutube } from "react-icons/fa6";
 import { SiBrave, SiVivaldi } from "react-icons/si";
+import { HeliumIcon, CometIcon } from "../components/BrowserBrandIcons";
 import { api, errorMessage } from "../api";
 import {
   Button,
@@ -37,15 +38,15 @@ const browserIcons = {
   vivaldi: SiVivaldi,
   opera: FaOpera,
   edge: FaEdge,
-  helium: LuGlobe,
-  comet: LuGlobe,
+  helium: HeliumIcon,
+  comet: CometIcon,
 };
 export default function BrowserPage({ active = true }) {
   const { t } = useI18n();
   const settings = useSettingsStore((state) => state.settings),
     save = useSettingsStore((state) => state.save);
   const [info, setInfo] = useState(null),
-    [selected, setSelected] = useState(settings.preferredBrowser || "chrome"),
+    [selected, setSelected] = useState(null),
     [busy, setBusy] = useState(false),
     [refreshing, setRefreshing] = useState(false),
     [error, setError] = useState(""),
@@ -53,6 +54,7 @@ export default function BrowserPage({ active = true }) {
     [pairing, setPairing] = useState(""),
     [showInstallGuide, setShowInstallGuide] = useState(false);
   const request = useRef(0);
+  const manualSelection = useRef(false);
   const refresh = useCallback(async (rescan = false) => {
     const current = ++request.current;
     if (rescan) setRefreshing(true);
@@ -87,6 +89,14 @@ export default function BrowserPage({ active = true }) {
       cleanup();
     };
   }, [active, refresh]);
+  const available = Array.isArray(info?.browsers) ? info.browsers : [];
+  const orderedBrowsers = [...available].sort((a, b) => Number(!!b.connected) - Number(!!a.connected) || Number(!!b.installed) - Number(!!a.installed));
+  useEffect(() => {
+    if (manualSelection.current || !available.length || available.some(item => item.detection === "checking")) return;
+    const preferred = available.find(item => item.id === settings.preferredBrowser && (item.installed || item.connected));
+    const next = preferred || orderedBrowsers.find(item => item.connected || item.installed) || orderedBrowsers[0];
+    setSelected(next?.id || null);
+  }, [info, settings.preferredBrowser]);
   const browser = Array.isArray(info?.browsers)
     ? info.browsers.find((item) => item.id === selected)
     : undefined;
@@ -120,7 +130,11 @@ export default function BrowserPage({ active = true }) {
       const result = await api.invoke("browser:prepare", selected);
       setPrepared(result);
       await save("preferredBrowser", selected);
-      await api.invoke("browser:open-extensions", selected);
+      const navigation = await api.invoke("browser:open-extensions", selected);
+      if (navigation?.navigationConfirmed === false || navigation?.opened === false) {
+        setShowInstallGuide(true);
+        useUIStore.getState().notify(t("browser.manualExtensionPage", { page: navigation.page || browser?.extensionsPage }));
+      }
       useUIStore
         .getState()
         .notify(t("browser.installNextStep", { path: result.path }));
@@ -153,8 +167,9 @@ export default function BrowserPage({ active = true }) {
           {t("browser.refresh")}
         </Button>
       </PageHeader>
-      <details className="browser-guides">
+      <details className="browser-guides" open>
         <summary>{t("browser.videoTitle")}</summary>
+        <p className="browser-guide-note">{t("browser.videoText")}</p>
         <div className="extension-video-actions">
           <Button variant="ghost" className="youtube-setup" icon={FaYoutube} onClick={() => openHelpVideo("https://www.youtube.com/watch?v=jrJ0kYSQAlk")}>
             {t("browser.videoInstall")}
@@ -192,7 +207,7 @@ export default function BrowserPage({ active = true }) {
             <h2>{t("browser.browsers")}</h2>
           </div>
           {info ? (
-            (Array.isArray(info.browsers) ? info.browsers : []).map((item) => {
+            orderedBrowsers.map((item) => {
               const BrowserIcon = browserIcons[item.id] || LuGlobe;
               return (
                 <button
@@ -201,6 +216,7 @@ export default function BrowserPage({ active = true }) {
                   aria-pressed={selected === item.id}
                   disabled={busy}
                   onClick={() => {
+                    manualSelection.current = true;
                     setSelected(item.id);
                     setError("");
                     setPrepared(null);

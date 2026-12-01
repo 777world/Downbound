@@ -476,3 +476,67 @@ test("large range planning uses one bounded wave without exceeding the origin or
   assert.equal(engine.desiredSegments(),16);
   engine.etag=null;assert.equal(engine.desiredSegments(),1);
 });
+
+
+for (const storage of ["positioned", "parts"]) {
+  for (const doubleFailure of [false, true]) {
+    test(`range recovery counts only retained bytes (${storage}, ${doubleFailure ? "reset then HTTP 500" : "reset"})`, { timeout: 15000 }, async (t) => {
+      const data = Buffer.alloc(3 * 1024 * 1024);
+      for (let i = 0; i < data.length; i++) data[i] = (i * 17 + Math.floor(i / 1024)) % 251;
+      const prefix = 64 * 1024;
+      let failures = 0, downloader, finalizing, receivedBeforeReset = false;
+      const observed = [];
+      const server = http.createServer((req, res) => {
+        if (req.url !== "/data.bin") { res.writeHead(404, {"Content-Length":0}); res.end(); return; }
+        const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || "");
+        const start = match ? Number(match[1]) : 0;
+        const end = match ? Math.min(Number(match[2]), data.length - 1) : data.length - 1;
+        if (match && end > start && start < 1024 * 1024 && failures === 1 && doubleFailure) {
+          failures++; res.writeHead(500, {"Content-Length":0}); res.end(); return;
+        }
+        res.writeHead(match ? 206 : 200, {
+          "Accept-Ranges":"bytes", ETag:'"recovery-test"', "Content-Type":"application/octet-stream",
+          "Content-Length":end-start+1,
+          ...(match ? {"Content-Range":`bytes ${start}-${end}/${data.length}`} : {}),
+        });
+        if (match && end > start && start === 0 && failures === 0) {
+          failures++;
+          res.write(data.subarray(start, start + prefix));
+          const deadline = Date.now() + 5000;
+          const timer = setInterval(() => {
+            if ([...downloader.segmentStreams].some(r => r.downboundPart?.start === 0 && r.downboundPart.requestReceived >= prefix)) {
+              receivedBeforeReset = true;
+              clearInterval(timer); res.destroy();
+            } else if (Date.now() >= deadline) { clearInterval(timer); res.destroy(); }
+          }, 5);
+          res.once("close", () => clearInterval(timer));
+          return;
+        }
+        res.end(data.subarray(start,end+1));
+      });
+      await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+      const dir = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-recovery-count-"));
+      t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await fs.rm(dir,{recursive:true,force:true}); });
+      downloader = new ChunkDownloader({id:"recovery-count",url:`http://127.0.0.1:${server.address().port}/data.bin`,filename:"data.bin",savePath:dir,connections:2,partialStorageMode:storage});
+      const segment = downloader.runSegment.bind(downloader);
+      downloader.runSegment = async (part, signal) => {
+        try { return await segment(part,signal); }
+        catch (error) { observed.push({received:part.requestReceived,committed:downloader.partials.state.offsets[part.index]}); throw error; }
+      };
+      let failure;
+      downloader.on("error", (_id,error) => { failure = error; });
+      downloader.on("status", (_id,status,progress) => { if(status==="processing") finalizing=progress.downloadedSize; });
+      await downloader.start();
+      assert.equal(failure,undefined);
+      assert.equal(downloader.status,"completed");
+      assert.equal(receivedBeforeReset,true);
+      assert.equal(failures,doubleFailure ? 2 : 1);
+      assert.equal(observed.length,failures);
+      assert.equal(observed[0].received,prefix);
+      if(storage === "positioned") assert.equal(observed[0].committed,0);
+      if(doubleFailure) assert.equal(observed[1].received,0,"a failed request must not retain the previous attempt's byte count");
+      assert.equal(finalizing,data.length,"retransmitted bytes cannot inflate finalizing progress");
+      assert.deepEqual(await fs.readFile(path.join(dir,"data.bin")),data);
+    });
+  }
+}

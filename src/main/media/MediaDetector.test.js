@@ -8,12 +8,12 @@ const { MediaDetector } = require("./MediaDetector");
 test("MediaDetector gives yt-dlp the per-user temporary directory", () => {
   const detector = new MediaDetector({
     binPath: "C:\\Downbound\\bin",
-    tempPath: "C:\\Users\\Example\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
+    tempPath: "C:\\Users\\AV\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
   });
 
   assert.equal(
     detector.ytdlp.tempPath,
-    "C:\\Users\\Example\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
+    "C:\\Users\\AV\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
   );
 });
 
@@ -378,4 +378,27 @@ test("ordered clip intake validates the entire batch before adding separate jobs
   assert.deepEqual(calls.map(plan=>plan.media.segment),valid);
   assert.deepEqual(calls.map(plan=>plan.queueId),["clips","clips","clips"]);
   assert.ok(calls.every(plan=>plan.media.segmentSubtitle.allowWithoutCaptions && plan.media.requestedContainer==="mp4"));
+});
+
+test("provider readiness checks tools and live browser status without fabricating extraction results", async () => {
+  let tools = { ytdlp: false, ffmpeg: false };
+  const detector = new MediaDetector({ wrapper: { availability: async () => tools } });
+  try {
+    const initial = await detector.checkProviderStatus();
+    assert.equal(initial.length, 10);
+    const find = (rows, id) => rows.find(row => row.id === id);
+    assert.equal(find(initial, "youtube").readiness.state, "tools-required");
+    assert.equal(find(initial, "tiktok").readiness.state, "browser-session-required");
+    assert.equal(find(initial, "reddit").readiness.state, "tools-required");
+    assert.equal(find(initial, "internet-archive").readiness.state, "checked-on-use");
+    assert.ok(initial.every(row => row.health.state === "not-checked" && row.readiness.checkedAt > 0));
+    tools = { ytdlp: true, ffmpeg: true };
+    detector.providers.recordSuccess("internet-archive");
+    const current = await detector.checkProviderStatus({ browserConnected: true });
+    assert.equal(find(current, "youtube").readiness.state, "tools-ready");
+    assert.equal(find(current, "tiktok").readiness.state, "browser-connected");
+    assert.equal(find(current, "reddit").readiness.state, "checked-on-use");
+    assert.equal(find(current, "internet-archive").health.state, "healthy");
+    assert.equal(find(current, "youtube").health.state, "not-checked");
+  } finally { detector.captures.close(); }
 });
