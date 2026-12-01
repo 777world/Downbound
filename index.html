@@ -17,6 +17,7 @@
   <link rel="preload" as="image" href="assets/downbound-lockup-white.png">
   <link rel="preload" as="image" href="assets/screenshots/live-demo.gif">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
   <script src="script.js" defer></script>
 </head>
 <body>
@@ -28,12 +29,14 @@
       <a class="brand" href="#top" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
       <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
         <a href="#product">Product</a>
-        <a href="#benchmarks">Performance</a>
+        <a href="features.html">Features</a>
+        <a href="performance.html">Performance</a>
         <a href="#gallery">Gallery</a>
-        <a href="#sources">Sources</a>
+        <a href="help.html">Help</a>
       </nav>
       <div class="header-actions">
         <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="header-download" href="downloads.html">Download</a>
         <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
       </div>
     </div>
@@ -46,8 +49,8 @@
         <h1>Downloads.<br><span>Under control.</span></h1>
         <p class="hero-description">Files, supported media and torrents — brought together in one considered Windows workspace. Clear controls, useful detail and no unnecessary noise.</p>
         <div class="hero-actions">
-          <a class="button button-light" href="#product">Explore Downbound <span aria-hidden="true">↓</span></a>
-          <a class="button button-quiet" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">View source <span aria-hidden="true">↗</span></a>
+          <a class="button button-light" href="features.html">Explore features <span aria-hidden="true">↗</span></a>
+          <a class="button button-quiet" href="#product">See the product <span aria-hidden="true">↓</span></a>
         </div>
         <div class="hero-meta"><span>Windows</span><span>GPL-3.0-only</span><span>Local-first</span></div>
       </div>
@@ -109,7 +112,7 @@
         <div class="section-kicker"><span>02 / MEASURED RESULTS</span><span>HISTORICAL CANDIDATE BUILDS · NOV 29–30, 2026</span></div>
         <div class="section-heading" data-reveal>
           <h2>Show the work.<br><span>Keep the claims honest.</span></h2>
-          <p>Three selected historical wins against Mister Download Manager 0.5.2 CLI. Only the workloads Downbound won are shown.</p>
+          <p>Three selected historical wins against Mister Download Manager 0.5.2 CLI. The full performance laboratory includes every recorded workload, including scenarios where MDM was faster.</p>
         </div>
 
         <div class="benchmark-grid">
@@ -141,6 +144,8 @@
             <p class="win-scope">Three runs per app · lower is better</p>
           </article>
         </div>
+
+        <a class="home-benchmark-link" href="performance.html"><span>Explore all four benchmark matrices, median comparisons and 102 individual transfer records.</span><strong>Open Performance Laboratory ↗</strong></a>
 
         <div class="benchmark-context" data-reveal>
           <div><strong>102 / 102</strong><span>recorded transfers passed integrity checks</span></div>
@@ -217,13 +222,24 @@
       </div>
     </section>
 
+    <section class="home-explore section-wrap">
+      <div class="section-kicker"><span>06 / GO DEEPER</span><span>PRODUCT, PROOF &amp; SUPPORT</span></div>
+      <div class="section-heading"><h2>Everything worth knowing.<br><span>In one place.</span></h2><p>Go beyond the overview with detailed feature explanations, complete measurements, practical guides and the documented security model.</p></div>
+      <div class="home-explore-grid">
+        <a class="home-explore-card" href="features.html"><span>01 / PRODUCT</span><strong>Explore every feature ↗</strong><small>Real workflows, screenshots and compatibility.</small></a>
+        <a class="home-explore-card" href="performance.html"><span>02 / EVIDENCE</span><strong>Performance laboratory ↗</strong><small>All historical workloads and individual runs.</small></a>
+        <a class="home-explore-card" href="security.html"><span>03 / TRUST</span><strong>Security &amp; privacy ↗</strong><small>Local architecture, permissions and boundaries.</small></a>
+        <a class="home-explore-card" href="help.html"><span>04 / SUPPORT</span><strong>Help center &amp; FAQ ↗</strong><small>Build guidance, browser pairing and answers.</small></a>
+      </div>
+    </section>
+
     <section class="release-section">
       <div class="section-wrap release-inner" data-reveal>
-        <div><p class="eyebrow"><span class="eyebrow-rule"></span> THE PROJECT</p><h2>Follow the build.</h2><p>Downbound is distributed under GPL-3.0-only. The source is public; the official Windows installer is still in preparation.</p></div>
+        <div><p class="eyebrow"><span class="eyebrow-rule"></span> THE PROJECT</p><h2>Follow the build.</h2><p>Downbound is distributed under GPL-3.0-only. The source is public; no official Windows installer has been published yet. The release center will list verified installer, checksum and signing details when approved.</p></div>
         <div class="release-actions">
-          <a class="button button-light" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
-          <a class="button button-quiet" href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Release history <span aria-hidden="true">↗</span></a>
-          <span class="release-status"><i></i> Official installer not yet published</span>
+          <a class="button button-light" href="downloads.html">Open release center <span aria-hidden="true">↗</span></a>
+          <a class="button button-quiet" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">Explore the repository <span aria-hidden="true">↗</span></a>
+          <span class="release-status"><i></i> Source available · installer not yet published</span>
         </div>
       </div>
     </section>
@@ -232,8 +248,8 @@
   <footer class="site-footer">
     <div class="section-wrap footer-main">
       <div class="footer-brand"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="150" height="38" loading="lazy"><p>A capable download manager.<br>Built around control.</p></div>
-      <div class="footer-column"><span>PROJECT</span><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Releases</a><a href="https://github.com/777world/Downbound/blob/main/README.md" target="_blank" rel="noreferrer">Documentation</a></div>
-      <div class="footer-column"><span>POLICIES</span><a href="https://github.com/777world/Downbound/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-3.0-only</a><a href="https://github.com/777world/Downbound/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a><a href="https://github.com/777world/Downbound/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security</a><a href="https://github.com/777world/Downbound/blob/main/TRADEMARKS.md" target="_blank" rel="noreferrer">Trademark policy</a></div>
+      <div class="footer-column"><span>EXPLORE</span><a href="features.html">Features</a><a href="performance.html">Performance laboratory</a><a href="help.html">Help &amp; guides</a><a href="downloads.html">Release center</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub</a></div>
+      <div class="footer-column"><span>TRUST &amp; POLICIES</span><a href="security.html">Security &amp; privacy</a><a href="https://github.com/777world/Downbound/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-3.0-only</a><a href="https://github.com/777world/Downbound/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy</a><a href="https://github.com/777world/Downbound/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security</a><a href="https://github.com/777world/Downbound/blob/main/TRADEMARKS.md" target="_blank" rel="noreferrer">Trademark policy</a></div>
     </div>
     <div class="section-wrap footer-bottom"><span>© 2026 Acevisuals Dev Co.</span><span>Independent project · No platform affiliation implied.</span><a href="#top">Back to top ↑</a></div>
   </footer>
