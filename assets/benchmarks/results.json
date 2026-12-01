@@ -1,0 +1,1305 @@
+[
+  {
+    "label": "Public-media candidate",
+    "id": "mdm-current-rematch",
+    "metric": "elapsedMs",
+    "scope": "Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. Checksum verification after completed-file timer. Local HTTP controlled workloads, not internet speeds.",
+    "startedAt": "2026-11-29T22:45:24.137Z",
+    "host": {
+      "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+      "logicalCpus": 12,
+      "ramBytes": 8588824576,
+      "platform": "win32"
+    },
+    "downboundInstallerSha256": "bfad1149e4fc844826a1ef7c7173109ebe43ad6f5ad65c13dcab04b8ddcea887",
+    "downboundAsarSha256": "4d7432909021baea0617aa20b3fc77960097ba30011b4c28f0f5735983a40005",
+    "mdmVersion": "v0.5.2",
+    "rows": [
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1519.1258000000016
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1126.837099999997
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1124.3763
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1123.5413999999982
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1140.2093000000023
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1620.8992999999973
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2810.1528
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3124.438699999999
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3622.5929000000033
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1614.8248999999996
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2355.409200000002
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1623.458399999996
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2370.1152999999977
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2115.565100000007
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2131.2172999999966
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2144.3215000000055
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2266.643200000006
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2115.146999999997
+      }
+    ],
+    "summary": [
+      {
+        "profile": "loopback",
+        "MiB": 64,
+        "downboundMs": 1140.2093000000023,
+        "mdmMs": 1126.837099999997,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "bandwidth-limited",
+        "MiB": 64,
+        "downboundMs": 2355.409200000002,
+        "mdmMs": 3124.438699999999,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "latency-and-bandwidth",
+        "MiB": 64,
+        "downboundMs": 2266.643200000006,
+        "mdmMs": 2115.565100000007,
+        "runsPerApp": 3
+      }
+    ]
+  },
+  {
+    "label": "Global-checkpoint candidate",
+    "id": "phase1-mdm-final",
+    "metric": "durableCompletionMs",
+    "scope": "Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. 64 and 256 MiB. Raw completion and identical external file sync measured separately; checksum verified after both timers. Local HTTP controlled workloads, not internet speeds.",
+    "startedAt": "2026-11-30T01:40:12.430Z",
+    "host": {
+      "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+      "logicalCpus": 12,
+      "ramBytes": 8588824576,
+      "platform": "win32"
+    },
+    "downboundInstallerSha256": "4f70b0ddd590eca49540f5621c315753a7128e504cfe2a425507be1416eba7f3",
+    "downboundAsarSha256": "4ef86c5ad2f1d4e63f5db94b4785d63bb659d719b969c073b8b21b0f981b71c0",
+    "mdmVersion": "v0.5.2",
+    "rows": [
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1535.210500000001,
+        "durableCompletionMs": 1537.2652000000016
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1633.0656999999992,
+        "durableCompletionMs": 1634.9402999999984
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1120.352600000002,
+        "durableCompletionMs": 1121.4228000000003
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2015.6967000000004,
+        "durableCompletionMs": 2017.1412999999993
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1681.4897999999994,
+        "durableCompletionMs": 1682.684000000001
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2133.9261000000006,
+        "durableCompletionMs": 2135.852200000001
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1356.3379000000023,
+        "durableCompletionMs": 1357.4841999999953
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1632.561600000001,
+        "durableCompletionMs": 1634.131699999998
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1619.7160000000003,
+        "durableCompletionMs": 1622.148199999996
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2030.7854000000007,
+        "durableCompletionMs": 2032.6039999999994
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2105.5929000000033,
+        "durableCompletionMs": 2107.205200000004
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2626.7765,
+        "durableCompletionMs": 2627.7887000000046
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3238.8748999999953,
+        "durableCompletionMs": 3240.1598000000013
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2113.3314000000028,
+        "durableCompletionMs": 2114.391300000003
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2118.046900000001,
+        "durableCompletionMs": 2119.7411999999968
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1454.5528999999951,
+        "durableCompletionMs": 1455.5253000000012
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3489.2598,
+        "durableCompletionMs": 3490.5939999999973
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3621.409700000004,
+        "durableCompletionMs": 3622.4168000000063
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 8197.280599999998,
+        "durableCompletionMs": 8198.591799999995
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 4624.44709999999,
+        "durableCompletionMs": 4948.926200000002
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5632.191200000001,
+        "durableCompletionMs": 5636.189500000008
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6859.0013000000035,
+        "durableCompletionMs": 6870.758600000001
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 4935.576000000001,
+        "durableCompletionMs": 4937.234700000001
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 7629.672099999996,
+        "durableCompletionMs": 7633.366099999999
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5176.645799999998,
+        "durableCompletionMs": 5348.637399999992
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 7660.940699999992,
+        "durableCompletionMs": 7663.141999999993
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 7117.970700000005,
+        "durableCompletionMs": 7119.482400000008
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5699.511500000022,
+        "durableCompletionMs": 5700.738300000026
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6584.935699999973,
+        "durableCompletionMs": 6594.334999999992
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6642.58660000001,
+        "durableCompletionMs": 6644.013800000015
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6977.83170000001,
+        "durableCompletionMs": 6982.3897
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5654.123300000007,
+        "durableCompletionMs": 5662.881499999989
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6147.51509999999,
+        "durableCompletionMs": 6155.366099999985
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 7184.847800000018,
+        "durableCompletionMs": 7237.728200000012
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 7232.065600000002,
+        "durableCompletionMs": 7238.799900000013
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5649.055999999982,
+        "durableCompletionMs": 5649.9563999999955
+      }
+    ],
+    "summary": [
+      {
+        "profile": "loopback",
+        "MiB": 64,
+        "downboundMs": 1682.684000000001,
+        "mdmMs": 1634.9402999999984,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "bandwidth-limited",
+        "MiB": 64,
+        "downboundMs": 2032.6039999999994,
+        "mdmMs": 1634.131699999998,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "latency-and-bandwidth",
+        "MiB": 64,
+        "downboundMs": 3240.1598000000013,
+        "mdmMs": 2119.7411999999968,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "loopback",
+        "MiB": 256,
+        "downboundMs": 6870.758600000001,
+        "mdmMs": 5636.189500000008,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "bandwidth-limited",
+        "MiB": 256,
+        "downboundMs": 5700.738300000026,
+        "mdmMs": 7119.482400000008,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "latency-and-bandwidth",
+        "MiB": 256,
+        "downboundMs": 7237.728200000012,
+        "mdmMs": 5662.881499999989,
+        "runsPerApp": 3
+      }
+    ]
+  },
+  {
+    "label": "Equal aggregate bandwidth cap",
+    "id": "phase1-mdm-equal-bandwidth",
+    "metric": "durableCompletionMs",
+    "scope": "Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. 64 MiB, supplemental aggregate-cap comparison; total server link cap 96 MiB/s for both apps, in addition to per-connection 12 MiB/s. Raw completion and identical external file sync measured separately; checksum verified after both timers. Local HTTP controlled workloads, not internet speeds.",
+    "startedAt": "2026-11-30T02:23:52.361Z",
+    "host": {
+      "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+      "logicalCpus": 12,
+      "ramBytes": 8588824576,
+      "platform": "win32"
+    },
+    "downboundInstallerSha256": "4f70b0ddd590eca49540f5621c315753a7128e504cfe2a425507be1416eba7f3",
+    "downboundAsarSha256": "4ef86c5ad2f1d4e63f5db94b4785d63bb659d719b969c073b8b21b0f981b71c0",
+    "mdmVersion": "v0.5.2",
+    "rows": [
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited-equal-aggregate",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1930.1229999999996,
+        "durableCompletionMs": 1931.741900000001
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited-equal-aggregate",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1635.6863000000012,
+        "durableCompletionMs": 1636.8569000000025
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited-equal-aggregate",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1619.4562000000005,
+        "durableCompletionMs": 1620.6144000000022
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited-equal-aggregate",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1585.7668000000012,
+        "durableCompletionMs": 1653.8679999999986
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited-equal-aggregate",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1667.5403000000006,
+        "durableCompletionMs": 1668.789200000003
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited-equal-aggregate",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2112.4075999999986,
+        "durableCompletionMs": 2113.4170999999988
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3498.3824999999997,
+        "durableCompletionMs": 3499.5872999999992
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2611.352699999996,
+        "durableCompletionMs": 2612.3102999999974
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2128.119400000003,
+        "durableCompletionMs": 2129.1644000000015
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3021.6354999999967,
+        "durableCompletionMs": 3025.4657000000007
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1979.7920999999988,
+        "durableCompletionMs": 1981.2770000000019
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 3632.540399999998,
+        "durableCompletionMs": 3633.5346999999965
+      }
+    ],
+    "summary": [
+      {
+        "profile": "bandwidth-limited-equal-aggregate",
+        "MiB": 64,
+        "downboundMs": 1668.789200000003,
+        "mdmMs": 1636.8569000000025,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "latency-and-bandwidth-equal-aggregate",
+        "MiB": 64,
+        "downboundMs": 3025.4657000000007,
+        "mdmMs": 2612.3102999999974,
+        "runsPerApp": 3
+      }
+    ]
+  },
+  {
+    "label": "VPN-speed candidate",
+    "id": "mdm-vpn-speed-rematch-2026-11-30",
+    "metric": "durableCompletionMs",
+    "scope": "Same isolated Windows VM, official MDM v0.5.2 and exact latest Downbound package. Downbound warm desktop submissions; MDM standalone CLI (not UI). Both configured 8 connections. 64 and 256 MiB. Raw completion and identical external file sync measured separately; checksum verified after both timers. Local HTTP controlled workloads, not internet speeds.",
+    "startedAt": "2026-11-30T01:16:35.090Z",
+    "host": {
+      "cpu": "AMD Ryzen 5 5600X 6-Core Processor",
+      "logicalCpus": 12,
+      "ramBytes": 8588824576,
+      "platform": "win32"
+    },
+    "downboundInstallerSha256": "1c43ce63cc8c3974b8b4dd217f0f2058ad63e7eb3efc5ffa0ece8dac53b051ee",
+    "downboundAsarSha256": "938e2e1af6551aa2c1c85f9d2553ec7738632bb4fd8c6b7162e024e2ec1b4cf2",
+    "mdmVersion": "v0.5.2",
+    "rows": [
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1384.1857999999993,
+        "durableCompletionMs": 1385.9130000000005
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1140.0279999999984,
+        "durableCompletionMs": 1141.1067000000003
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1124.7240999999995,
+        "durableCompletionMs": 1125.534599999999
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1223.7605000000003,
+        "durableCompletionMs": 1225.5633000000016
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1441.7525000000023,
+        "durableCompletionMs": 1442.9606999999996
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1619.8055999999997,
+        "durableCompletionMs": 1621.8269999999975
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2287.0033000000003,
+        "durableCompletionMs": 2288.0733
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1617.749499999998,
+        "durableCompletionMs": 1619.1814999999988
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1618.7113000000027,
+        "durableCompletionMs": 1619.734000000004
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2658.4284000000043,
+        "durableCompletionMs": 2660.2520000000004
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1672.6070000000036,
+        "durableCompletionMs": 1676.5371999999988
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2622.905799999993,
+        "durableCompletionMs": 2624.903299999998
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1651.4386999999988,
+        "durableCompletionMs": 1652.5665999999983
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2111.1538999999975,
+        "durableCompletionMs": 2303.950899999996
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2127.6754,
+        "durableCompletionMs": 2129.582499999997
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2130.5478999999978,
+        "durableCompletionMs": 2131.589200000002
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 1905.0524000000005,
+        "durableCompletionMs": 1906.2216000000044
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 67108864,
+        "outputBytes": 67108864,
+        "passed": true,
+        "sha256": "5c8a41a9b8d7fc418ba77b0312efc461de86740ef476f4b53adab9313c4d1562",
+        "elapsedMs": 2107.6350999999995,
+        "durableCompletionMs": 2108.5898000000016
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 4463.318500000001,
+        "durableCompletionMs": 4464.643399999994
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5628.150699999998,
+        "durableCompletionMs": 5629.4516999999905
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5629.864199999996,
+        "durableCompletionMs": 5630.869599999991
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5860.701000000001,
+        "durableCompletionMs": 5861.983600000007
+      },
+      {
+        "app": "Downbound",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6295.391199999998,
+        "durableCompletionMs": 6296.614600000001
+      },
+      {
+        "app": "MDM",
+        "profile": "loopback",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 4118.723499999993,
+        "durableCompletionMs": 4119.368799999997
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6588.659599999999,
+        "durableCompletionMs": 6590.310199999993
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5615.953299999994,
+        "durableCompletionMs": 5617.036800000002
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5109.681800000006,
+        "durableCompletionMs": 5110.816900000005
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 4594.847699999998,
+        "durableCompletionMs": 4599.178799999994
+      },
+      {
+        "app": "Downbound",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5665.552100000001,
+        "durableCompletionMs": 5672.126099999994
+      },
+      {
+        "app": "MDM",
+        "profile": "bandwidth-limited",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6117.1947999999975,
+        "durableCompletionMs": 6118.224300000002
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6396.615900000004,
+        "durableCompletionMs": 6471.756099999999
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 1,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5115.895799999998,
+        "durableCompletionMs": 5117.24530000001
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 6625.105099999986,
+        "durableCompletionMs": 6629.100100000011
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 2,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5328.154299999995,
+        "durableCompletionMs": 5330.123599999992
+      },
+      {
+        "app": "Downbound",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 4464.812000000005,
+        "durableCompletionMs": 4466.145900000003
+      },
+      {
+        "app": "MDM",
+        "profile": "latency-and-bandwidth",
+        "run": 3,
+        "bytes": 268435456,
+        "outputBytes": 268435456,
+        "passed": true,
+        "sha256": "0c5ebcf5cb0e4611da9ecf2adf97f248001e00ed6c0bd75a3a44a33ff26d3612",
+        "elapsedMs": 5118.039499999984,
+        "durableCompletionMs": 5119.722199999989
+      }
+    ],
+    "summary": [
+      {
+        "profile": "loopback",
+        "MiB": 64,
+        "downboundMs": 1385.9130000000005,
+        "mdmMs": 1141.1067000000003,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "bandwidth-limited",
+        "MiB": 64,
+        "downboundMs": 2288.0733,
+        "mdmMs": 1619.734000000004,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "latency-and-bandwidth",
+        "MiB": 64,
+        "downboundMs": 1906.2216000000044,
+        "mdmMs": 2129.582499999997,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "loopback",
+        "MiB": 256,
+        "downboundMs": 5861.983600000007,
+        "mdmMs": 5629.4516999999905,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "bandwidth-limited",
+        "MiB": 256,
+        "downboundMs": 5672.126099999994,
+        "mdmMs": 5617.036800000002,
+        "runsPerApp": 3
+      },
+      {
+        "profile": "latency-and-bandwidth",
+        "MiB": 256,
+        "downboundMs": 5330.123599999992,
+        "mdmMs": 5119.722199999989,
+        "runsPerApp": 3
+      }
+    ]
+  }
+]

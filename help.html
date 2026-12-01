@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090a0b">
+  <meta name="description" content="Downbound Windows source-build quick start, browser pairing guide, troubleshooting and frequently asked questions.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Downbound Help Center — Quick Start & FAQ">
+  <meta property="og:description" content="Downbound Windows source-build quick start, browser pairing guide, troubleshooting and frequently asked questions.">
+  <meta property="og:url" content="https://777world.github.io/Downbound/help.html">
+  <link rel="canonical" href="https://777world.github.io/Downbound/help.html">
+  <meta name="twitter:card" content="summary">
+  <title>Downbound Help Center — Quick Start & FAQ</title>
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="pages.css">
+  
+  <script src="script.js" defer></script>
+  <script src="help.js" defer></script>
+</head>
+<body class="page-body">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="scroll-line" aria-hidden="true"><span></span></div>
+  <header class="site-header">
+    <div class="nav-shell">
+      <a class="brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
+      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
+        <a href="index.html#product">Product</a>
+        <a href="features.html">Features</a>
+        <a href="performance.html">Performance</a>
+        <a href="index.html#gallery">Gallery</a>
+        <a href="help.html" aria-current="page">Help</a>
+      </nav>
+      <div class="header-actions">
+        <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="header-download" href="downloads.html">Download</a>
+        <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
+      </div>
+    </div>
+  </header>
+  <main id="main"><section class="page-hero section-wrap">
+  <p class="eyebrow"><span class="eyebrow-rule"></span> HELP / GETTING STARTED</p>
+  <h1>Clear answers.<br><span>No guesswork.</span></h1>
+  <p class="page-lead">Find the current installation status, prepare a source build, connect a browser and understand what Downbound can—and cannot—do.</p>
+  <div class="page-hero-actions"><a class="button button-light" href="downloads.html">Release status <span>↗</span></a><a class="button button-quiet" href="https://github.com/777world/Downbound/issues" target="_blank" rel="noreferrer">Report a bug <span>↗</span></a></div>
+</section>
+<div class="page-main section-wrap">
+  <section class="page-section">
+    <div class="note-panel"><span class="note-mark">i</span><div><strong>Before you start: there is no public installer yet.</strong><p>The source repository is public, but no official GitHub Release is currently published. Source builds are intended for developers and testers. See the <a class="text-link" href="downloads.html">release center</a> before downloading software from third-party sources.</p></div></div>
+  </section>
+  <section class="page-section">
+    <div class="page-section-head"><h2>Quick start for source builders.</h2><p>These prerequisites and commands follow the repository's Windows installation guide.</p></div>
+    <div class="steps-grid">
+      <article class="step-card"><h3>Prepare Windows.</h3><p>Use Windows 10/11 x64 with Node.js 22.22+ and npm, Visual Studio C++ Build Tools and Windows SDK, Python for node-gyp when needed, and .NET 10 SDK.</p></article>
+      <article class="step-card"><h3>Install dependencies.</h3><p>From the repository root, install the locked dependencies and prepare the pinned tools before building the extension and running tests.</p></article>
+      <article class="step-card"><h3>Build and inspect.</h3><p>Build the renderer and setup UI, then create a local Windows candidate for development review. A candidate is not an official release.</p></article>
+    </div>
+    <div class="code-panel" style="margin-top:13px"><code>npm ci --ignore-scripts
+npm run prepare:tools
+npm run build-extension
+npm test
+npm audit --audit-level=high
+npm run audit:locales -- --strict
+npm run build:renderer
+npm run build:setup-ui
+npm run build:win:candidate</code></div>
+    <p class="fine-print">See the complete <a class="text-link" href="https://github.com/777world/Downbound/blob/main/docs/INSTALL_WINDOWS.md" target="_blank" rel="noreferrer">Windows installation and development guide</a> for full instructions and limitations.</p>
+  </section>
+  <section class="page-section">
+    <div class="page-section-head"><h2>Connect a browser.</h2><p>Browser setup requires an explicit user action. A prepared extension folder or detected browser does not prove the connection is live.</p></div>
+    <div class="steps-grid">
+      <article class="step-card"><h3>Choose the browser.</h3><p>Start Downbound, open Browser integration, select the browser you actually use and choose Set up.</p></article>
+      <article class="step-card"><h3>Approve the extension.</h3><p>For Chromium browsers, open the browser's extensions page, enable Developer mode, choose Load unpacked and select the exact folder shown by Downbound.</p></article>
+      <article class="step-card"><h3>Verify the pairing.</h3><p>Open the extension popup, choose Reconnect and confirm both the popup and desktop show a verified connection. Test with a small, non-sensitive file.</p></article>
+    </div>
+    <p class="fine-print">Firefox has a separate add-on flow. Development temporary add-ons must be loaded again after Firefox restarts. See <a class="text-link" href="https://github.com/777world/Downbound/blob/main/docs/NATIVE_MESSAGING.md" target="_blank" rel="noreferrer">native messaging and browser troubleshooting</a>.</p>
+  </section>
+  <section class="page-section">
+    <div class="page-section-head"><h2>Frequently asked questions.</h2><p>Search the answers below or expand a topic.</p></div>
+    <div class="faq-tools"><input class="faq-search" id="faq-search" type="search" placeholder="Search installation, browser, media, privacy…" aria-label="Search frequently asked questions"></div>
+    <div class="faq-list" id="faq-list">
+      <details class="faq-item" data-search="installer download release exe setup windows"><summary>Can I download the official Windows installer now?</summary><div class="faq-answer"><p>Not yet. The repository currently has no published GitHub Releases. The Windows Setup EXE is still in preparation. Use the <a class="text-link" href="downloads.html">release center</a> for the current status.</p></div></details>
+      <details class="faq-item" data-search="source build install developer npm windows requirements"><summary>Can I build Downbound from source?</summary><div class="faq-answer"><p>Yes, if you have the documented Windows development prerequisites. Use Node.js 22.22+, Visual Studio C++ Build Tools and Windows SDK, Python when node-gyp needs it, and .NET 10 SDK. Follow the commands on this page and the full installation guide. A local candidate is for development review, not public release.</p></div></details>
+      <details class="faq-item" data-search="browser chrome edge brave firefox helium vivaldi opera compatibility"><summary>Which browsers are supported?</summary><div class="faq-answer"><p>The documented provisioning targets are Chrome (116+), Edge, Brave, Vivaldi, Opera, Chromium, Helium and Firefox. These targets do not mean every version has passed manual acceptance. See the <a class="text-link" href="features.html">browser compatibility table</a>.</p></div></details>
+      <details class="faq-item" data-search="pairing connect extension verified bridge websocket"><summary>How do I know the browser is actually connected?</summary><div class="faq-answer"><p>A verified connection requires credential authentication, a protocol-v2 extension hello and a live heartbeat. A detected browser, extension folder, registry entry or open port alone is not proof. Both the extension popup and desktop should show a verified connection.</p></div></details>
+      <details class="faq-item" data-search="resume pause http transfer website media restart"><summary>Can every download resume?</summary><div class="faq-answer"><p>No. HTTP resume requires the source to preserve a compatible representation identity and support the required range behavior. Some media websites use short-lived URLs or session flows that cannot resume outside the original browser session; those transfers may restart.</p></div></details>
+      <details class="faq-item" data-search="youtube tiktok instagram facebook media supported source drm"><summary>Can Downbound download from every website?</summary><div class="faq-answer"><p>No. Source handling depends on the page, content, browser access and session. Some workflows are dedicated; others use browser-assisted capture. DRM and inaccessible protected streams are unsupported. Download only content you are authorized to save.</p></div></details>
+      <details class="faq-item" data-search="cookies privacy browser passwords analytics data"><summary>Does the browser extension send my browsing data to a server?</summary><div class="faq-answer"><p>The documented handoff is to the Downbound desktop app over an authenticated local connection. The extension does not send browsing or download details to a developer-operated analytics or advertising service. Cookie forwarding is enabled by default for matching HTTP(S) download hosts and can be disabled per site in the popup. Read the <a class="text-link" href="security.html">security and privacy center</a> and the <a class="text-link" href="https://github.com/777world/Downbound/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">privacy policy</a>.</p></div></details>
+      <details class="faq-item" data-search="bug report support issue github crash"><summary>Where should I report a bug?</summary><div class="faq-answer"><p>Use <a class="text-link" href="https://github.com/777world/Downbound/issues" target="_blank" rel="noreferrer">GitHub Issues</a> for ordinary bug reports. Do not publish credentials, exploit details or an unpatched vulnerability in a public issue; follow the private reporting guidance in the <a class="text-link" href="https://github.com/777world/Downbound/blob/main/SECURITY.md" target="_blank" rel="noreferrer">security policy</a>.</p></div></details>
+      <details class="faq-item" data-search="signed code signing smartscreen certificate warning"><summary>Will Windows SmartScreen warnings be gone?</summary><div class="faq-answer"><p>That cannot be promised yet. The installation guide says the installer is unsigned unless the release's Authenticode evidence says otherwise. A logo or checksum is not a code signature. Signing status will be reported from actual release evidence.</p></div></details>
+    </div>
+    <p class="fine-print" id="faq-empty" hidden>No matching questions. Try a shorter search term.</p>
+  </section>
+  <section class="page-section">
+    <div class="page-cta"><div><h2>Still need a hand?</h2><p>Check the repository documentation or open an issue with reproducible steps. Never include private pairing keys or access tokens.</p></div><a class="button button-light" href="https://github.com/777world/Downbound/issues" target="_blank" rel="noreferrer">Open GitHub Issues <span>↗</span></a></div>
+  </section>
+</div></main>
+  <footer class="site-footer">
+    <div class="section-wrap footer-main">
+      <div class="footer-brand"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="150" height="38" loading="lazy"><p>A capable download manager.<br>Built around control.</p></div>
+      <div class="footer-column"><span>EXPLORE</span><a href="index.html">Home</a><a href="features.html">Features</a><a href="performance.html">Performance laboratory</a><a href="help.html">Help &amp; guides</a><a href="downloads.html">Downloads</a></div>
+      <div class="footer-column"><span>TRUST &amp; PROJECT</span><a href="security.html">Security &amp; privacy</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Releases</a><a href="https://github.com/777world/Downbound/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-3.0-only</a><a href="https://github.com/777world/Downbound/blob/main/TRADEMARKS.md" target="_blank" rel="noreferrer">Trademark policy</a></div>
+    </div>
+    <div class="section-wrap footer-bottom"><span>© 2026 Acevisuals Dev Co.</span><span>Independent project · No platform affiliation implied.</span><a href="#main">Back to top ↑</a></div>
+  </footer>
+</body>
+</html>
