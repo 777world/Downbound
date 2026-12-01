@@ -26,6 +26,27 @@ Real multi-file sample torrent selection before transfer. No completed torrent t
 
 Historical packaged Helium extension acceptance test, November 29, 2026. The screenshot captures the three-image selection stage of the same test. The separate measured batch contained 50 small generated SVG fixtures. From the batch action to completion and checksum checks, the recorded time was 2,737 ms. The second batch saved the remaining two images; all 52 matched their source SHA-256 checksums. These local fixtures are not a benchmark of full-resolution photos or public internet speed. [Original test report](benchmarks/browser-image-gallery.json).
 
+## Browser Assistant controls
+
+![Connected capture and image selection](visuals/browser-assistant.png)
+
+Two genuine connected browser extension captures from separate acceptance-test stages. Capture sends a direct file or opens media analysis; Images scans the current page and supports search, size, format, orientation and sorting filters. Media detects page resources and Settings controls capture and local pairing. The artwork shows the image selection stage, not a continuous video recording of the batch.
+
+## Social media transfers
+
+![Measured public media transfers and genuine completed downloads](visuals/social-performance.png)
+
+Historical November 29, 2026 public-media acceptance test in a fresh Helium browser profile. Each of the four tested URLs completed a real transfer; the report records output size, download and analysis timing, SHA-256, stream codecs and duration. The output hashes are recorded fingerprints, not a claim of independently supplied source checksums. Local destination paths in the desktop capture are redacted.
+
+| Source | Output bytes | Recorded download time |
+| --- | ---: | ---: |
+| tiktok | 583510 | 1.058 s |
+| instagram | 7807859 | 0.829 s |
+| facebook | 147824 | 0.379 s |
+| youtube | 98334953 | 8.872 s |
+
+Individual media sizes and source conditions differ; timings exclude the separate analysis stage. These are selected historical successful transfers, not comparable benchmark workloads, a universal speed claim, or current certification of every post. Other historical scrolling tests encountered unavailable posts and feeds that did not expose a new verified video. Download only authorized content. [Recorded acceptance report](benchmarks/social-media-acceptance.json).
+
 ## Browser setup
 
 ![Browser setup](visuals/browser-integration.png)

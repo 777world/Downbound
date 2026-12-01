@@ -1,0 +1,115 @@
+{
+  "scope": "Live public media, fresh headed browser test profile; no personal cookies, login, CAPTCHA bypass, paid service or simulated playback.",
+  "browser": "helium",
+  "results": [
+    {
+      "provider": "tiktok",
+      "url": "https://www.tiktok.com/@nasa/video/7691727731800673549",
+      "status": "downloaded",
+      "httpStatus": 200,
+      "visibleVideos": 2,
+      "accessRestricted": false,
+      "playable": true,
+      "formatSelectionVisible": true,
+      "analysisMs": 181,
+      "downloadMs": 1058,
+      "bytes": 583510,
+      "sha256": "ad801670739af1f27cd1ff5a8e7682b57201cf34cfd92c52d797d088178d7105",
+      "streams": [
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        },
+        {
+          "codec_name": "hevc",
+          "codec_type": "video",
+          "width": 1080,
+          "height": 1920
+        }
+      ],
+      "durationSeconds": 16.114649
+    },
+    {
+      "provider": "instagram",
+      "url": "https://www.instagram.com/reel/DfF3eqGSKKc/",
+      "status": "downloaded",
+      "httpStatus": 200,
+      "visibleVideos": 1,
+      "accessRestricted": false,
+      "playable": true,
+      "formatSelectionVisible": true,
+      "analysisMs": 77,
+      "downloadMs": 829,
+      "bytes": 7807859,
+      "sha256": "27d87083849a233a87e5bfcdd86333047cf8b30d44c94538e50691f7b227be7d",
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 1080,
+          "height": 1920
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        }
+      ],
+      "durationSeconds": 41.402993
+    },
+    {
+      "provider": "facebook",
+      "url": "https://www.facebook.com/reel/2202394560311119/",
+      "status": "downloaded",
+      "httpStatus": 200,
+      "visibleVideos": 1,
+      "accessRestricted": false,
+      "playable": true,
+      "formatSelectionVisible": true,
+      "analysisMs": 72,
+      "downloadMs": 379,
+      "bytes": 147824,
+      "sha256": "7d1e99b9388dc4a41bd0f1f8dffcff8a550000faa2ea459839699e60db47e083",
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 540,
+          "height": 360
+        },
+        {
+          "codec_name": "aac",
+          "codec_type": "audio"
+        }
+      ],
+      "durationSeconds": 10.009002
+    },
+    {
+      "provider": "youtube",
+      "url": "https://www.youtube.com/watch?v=2iSZMv64wuU",
+      "status": "downloaded",
+      "httpStatus": 200,
+      "visibleVideos": 1,
+      "accessRestricted": false,
+      "playable": false,
+      "formatSelectionVisible": true,
+      "analysisMs": 4504,
+      "downloadMs": 8872,
+      "bytes": 98334953,
+      "sha256": "084ba3bccb532923bc66a412695121fe60ff0033fafd6c1c34bb6c68497eba63",
+      "streams": [
+        {
+          "codec_name": "vp9",
+          "codec_type": "video",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "codec_name": "opus",
+          "codec_type": "audio"
+        }
+      ],
+      "durationSeconds": 279.868
+    }
+  ],
+  "passed": true
+}

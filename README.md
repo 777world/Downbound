@@ -35,8 +35,8 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 <strong>Torrents</strong><br>Choose individual files and download priorities.
 </td>
 <td width="50%" valign="top">
-<a href="docs/visuals/browser-gallery.png"><img src="docs/visuals/browser-gallery.png" alt="Real connected browser image picker and historical local batch result" width="100%"></a>
-<strong>Browser Assistant</strong><br>Discover, filter and save images with explicit consent.
+<a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-gallery.png" alt="Actual connected image picker with verified batch result" width="100%"></a>
+<strong>Browser Assistant</strong><br>Send files, discover media and save image batches with explicit consent.
 </td>
 </tr>
 </table>
@@ -48,6 +48,14 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 YouTube format analysis; browser-assisted playback capture for supported TikTok, Instagram and Facebook posts; dedicated Reddit handling and Vimeo offered-file discovery. Availability depends on the content, source and browser session. These are not guarantees of every platform's current compatibility or speed. Download only content you are authorized to save. No DRM bypass.
 
 ## Performance
+
+<table>
+<tr>
+<td width="50%" valign="top"><a href="docs/visuals/social-performance.png"><img src="docs/visuals/social-performance.png" alt="Four measured public-video downloads and actual completed transfer list" width="100%"></a><strong>Media transfers</strong><br>Real public-video acceptance measurements, November 29, 2026. <a href="docs/SHOWCASE.md#social-media-transfers">Test evidence</a>.</td>
+<td width="50%" valign="top"><a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-assistant.png" alt="Real browser extension capture and image picker" width="100%"></a><strong>Batch images</strong><br>50 small local SVG fixtures saved in 2.737 seconds. <a href="docs/SHOWCASE.md#browser-image-collection">Test conditions</a>.</td>
+</tr>
+</table>
+
 
 ![Selected historical benchmark wins against Mister Download Manager 0.5.2 CLI](docs/benchmarks/selected-wins.svg)
 
