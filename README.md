@@ -73,7 +73,9 @@ Availability varies by content and browser session. Download only authorized con
 
 [Explore the benchmark dashboard](https://777world.github.io/Downbound/performance.html) · [Methodology and complete results](docs/PERFORMANCE_BENCHMARKS.md)
 
-December 1 source-engine tests compare fresh-process HTTP transfers with MDM 0.5.2 CLI, including local and small public HTTPS workloads. All 50 head-to-head transfers passed SHA-256 verification. The earlier 102 packaged-candidate measurements remain available, including workloads where MDM completed faster. Results are workload-specific; they do not establish a universal speed ranking or certify the current installer.
+December 1 source-engine tests compare fresh-process HTTP transfers with MDM 0.5.2 CLI, including local and small public HTTPS workloads. All 50 head-to-head transfers passed SHA-256 verification. Downbound had the lower median in six of seven new workload comparisons; MDM won the remaining workload. The earlier 102 packaged-candidate measurements remain available, including workloads where MDM completed faster. Results are workload-specific; they do not establish a universal speed ranking or certify the current installer.
+
+[![December 1 benchmark comparison against MDM 0.5.2 CLI](docs/benchmarks/dec01-median-comparison.svg)](docs/benchmarks/dec01-median-comparison.svg)
 
 ## Make it yours
 

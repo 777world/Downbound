@@ -4,6 +4,8 @@
 
 The new matrices contain **50 head-to-head transfer runs**, all passing SHA-256 verification. Another 19 earlier-source baseline runs are retained in the [December 1 evidence](benchmarks/dec01-source-evidence.json). These source-engine results are distinct from the 102 historical packaged-candidate runs below; they are not a benchmark of the final installer.
 
+![December 1 benchmark comparison: Downbound has the lower median in six of seven workloads](benchmarks/dec01-median-comparison.svg)
+
 ### Fresh-process HTTP
 
 Controlled local HTTP on the Ryzen 5 5600X Windows host. Fresh processes, external file sync and SHA-256 verification for both engines. Three runs per engine; 60 ms header delay and 12 MiB/s per connection, 96 MiB/s aggregate in the mixed profile. Actual MDM connection counts sometimes exceeded the configured eight. Earlier Downbound source baseline retained separately. Not a packaged-app or GUI comparison.
