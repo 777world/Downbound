@@ -39,23 +39,23 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 <strong>Browser Assistant</strong><br>Send files, discover media and save image batches with explicit consent.
 </td>
 </tr>
-<tr>
-<td width="50%" valign="top">
-<a href="docs/visuals/social-performance.png"><img src="docs/visuals/social-performance.png" alt="Measured public-video transfers and actual completed downloads" width="100%"></a>
-<strong>Social media transfers</strong><br>Four measured public-video transfers. <a href="docs/SHOWCASE.md#social-media-transfers">Test evidence</a>.
-</td>
-<td width="50%" valign="top">
-<a href="docs/visuals/personalization.png"><img src="docs/visuals/personalization.png" alt="Actual Downbound theme selection" width="100%"></a>
-<strong>Personalization</strong><br>Twelve themes and seven interface languages.
-</td>
-</tr>
 </table>
 
 [Browser setup](docs/NATIVE_MESSAGING.md) · [Image batch test evidence](docs/SHOWCASE.md#browser-image-collection) · [Full-size captures and evidence](docs/SHOWCASE.md)
 
+## Media &amp; social transfers
+
 ![Media source examples: YouTube, TikTok, Instagram, Facebook, Reddit, Vimeo, Twitch, Kick, SoundCloud, Dailymotion, Bandcamp and more](docs/visuals/media-sources.svg)
 
-Media discovery and browser-assisted transfers across recognized sources, including video, audio and live-stream platforms. Availability varies by content and browser session; listed platforms are not a guarantee of full compatibility. Download only content you are authorized to save. No DRM bypass or affiliation.
+Media discovery and browser-assisted transfers across recognized video, audio and live-stream sources.
+
+[![Four measured public-video transfers and actual completed downloads](docs/visuals/social-performance.png)](docs/visuals/social-performance.png)
+
+Four completed transfers from the November 29, 2026 browser acceptance run. Timings exclude analysis; file sizes and source conditions differ.
+
+[Transfer evidence](docs/SHOWCASE.md#social-media-transfers) · [Recorded results](docs/benchmarks/social-media-acceptance.json)
+
+Availability varies by content and browser session. Download only authorized content. No DRM bypass or affiliation.
 
 ## Performance
 
@@ -64,6 +64,12 @@ Media discovery and browser-assisted transfers across recognized sources, includ
 Three selected wins from controlled local HTTP comparisons against MDM 0.5.2 CLI, with three runs per application per workload and verified file integrity. Historical candidate builds, not a universal speed ranking.
 
 [All measured results, raw data and methodology](docs/PERFORMANCE_BENCHMARKS.md) · [Browser image batch evidence](docs/SHOWCASE.md#browser-image-collection)
+
+## Make it yours
+
+[![Actual Downbound theme selection](docs/visuals/personalization.png)](docs/visuals/personalization.png)
+
+Twelve built-in themes and seven interface languages.
 
 ## Getting started
 
