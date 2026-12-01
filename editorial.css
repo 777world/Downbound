@@ -323,3 +323,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
  .benchmark-bar-row>span:first-child,.benchmark-bar-row strong{font-size:11px}
 }
 @media(prefers-reduced-motion:reduce){.benchmark-preview-card.animate-bars .benchmark-preview-fill{animation:none!important;transform:none!important}}
+
+.benchmark-featured-figure{margin:0 0 24px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#101214;overflow:hidden}
+.benchmark-featured-figure img{width:100%;height:auto;display:block;border-radius:4px}
+.benchmark-featured-figure figcaption{padding:11px 8px 3px;color:#89959c;font-size:10px;line-height:1.7}
