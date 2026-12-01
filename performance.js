@@ -24,7 +24,6 @@
   };
 
   let datasets = [];
-  let currentProfiles = [];
 
   function addStat(value, label) {
     const card = make("div", "benchmark-stat");
@@ -37,7 +36,7 @@
     row.append(make("span", "", app));
     const track = make("div", "benchmark-bar-track");
     const fill = make("span", "benchmark-bar-fill" + (app === "Downbound" ? " downbound" : ""));
-    fill.style.width = Math.max(1, value / max * 100).toFixed(1) + "%";
+    fill.style.width = (value / max * 100).toFixed(3) + "%";
     track.append(fill);
     row.append(track, make("strong", "", formatTime(value)));
     card.querySelector(".benchmark-bars").append(row);
@@ -96,6 +95,7 @@
     }
 
     results.replaceChildren();
+    const max = Math.max(...dataset.summary.flatMap(item => [item.downboundMs, item.mdmMs]));
     visible.forEach(item => {
       const card = make("article", "benchmark-result-card");
       const head = make("div", "benchmark-result-head");
@@ -110,12 +110,12 @@
 
       const bars = make("div", "benchmark-bars");
       card.append(bars);
-      const max = Math.max(item.downboundMs, item.mdmMs);
       addBar(card, "Downbound", item.downboundMs, max);
       addBar(card, "MDM " + dataset.mdmVersion, item.mdmMs, max);
 
       const faster = Math.min(item.downboundMs, item.mdmMs);
-      const delta = max > 0 ? ((max - faster) / max * 100).toFixed(1) : "0.0";
+      const slower = Math.max(item.downboundMs, item.mdmMs);
+      const delta = slower > 0 ? ((slower - faster) / slower * 100).toFixed(1) : "0.0";
       const who = downboundWins ? "Downbound" : mdmWins ? "MDM" : "Neither";
       card.append(make("p", "benchmark-delta", who + (who === "Neither" ? " has the same median." : " median was " + delta + "% lower in this controlled workload.")));
 
@@ -129,7 +129,7 @@
     const metric = dataset.metric === "durableCompletionMs"
       ? "Durable completion time, including the separately measured external file sync."
       : "Completed-file timer; checksum verification followed the timer.";
-    status.textContent = "Metric: " + metric + " Lower is better. These are historical candidate-build measurements, not current-release certification.";
+    status.textContent = "Metric: " + metric + " Lower is better. Shared chart scale: 0–" + formatTime(max) + ". Historical candidate builds, not current-release certification.";
   }
 
   fetch("assets/benchmarks/results.json")
@@ -148,7 +148,9 @@
         option.value = String(index);
         datasetSelect.append(option);
       });
-      datasetSelect.value = "0";
+      const requested = new URLSearchParams(location.search).get("matrix");
+      const index = datasets.findIndex(dataset => dataset.id === requested);
+      datasetSelect.value = String(index >= 0 ? index : 0);
       render();
     })
     .catch(() => {
