@@ -43,8 +43,8 @@
     card.querySelector(".benchmark-bars").append(row);
   }
 
-  function renderRuns(details, dataset, profile) {
-    const rows = dataset.rows.filter(row => row.profile === profile)
+  function renderRuns(details, dataset, profile, bytes) {
+    const rows = dataset.rows.filter(row => row.profile === profile && row.bytes === bytes)
       .slice().sort((a, b) => a.run - b.run || a.app.localeCompare(b.app));
     const table = make("table");
     const thead = make("thead");
@@ -121,7 +121,7 @@
 
       const details = make("details", "benchmark-runs");
       details.append(make("summary", "", "Inspect all recorded runs (" + item.runsPerApp * 2 + ")"));
-      renderRuns(details, dataset, item.profile);
+      renderRuns(details, dataset, item.profile, item.MiB * 1024 * 1024);
       card.append(details);
       results.append(card);
     });
