@@ -28,10 +28,16 @@ button,input,select{font:inherit}
 .menu-toggle span{display:block;height:1px;background:#fff;margin:5px 0}
 main{min-height:60vh}
 .eyebrow{margin:0 0 22px;color:#929ca3;font-size:9px;font-weight:600;letter-spacing:.16em;text-transform:uppercase}
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:clamp(36px,6vw,78px);padding-block:clamp(76px,10vw,128px) 82px}
-.hero h1,.page-hero h1{max-width:650px;margin:0;font-size:clamp(54px,6.2vw,78px);line-height:.94;letter-spacing:-.078em;font-weight:560}
+.hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(300px,.75fr);align-items:end;gap:clamp(28px,5vw,68px);padding-block:clamp(62px,7vw,90px) 34px}
+.hero h1,.page-hero h1{max-width:760px;margin:0;font-size:clamp(58px,7vw,88px);line-height:.92;letter-spacing:-.082em;font-weight:560}
 .hero h1 span,.page-hero h1 span{color:#879198}
 .hero-copy>p:not(.eyebrow),.page-hero>p:not(.eyebrow){width:100%;max-width:440px;white-space:normal;overflow-wrap:break-word;margin:22px 0 0;color:#aeb7bd;font-size:15px;line-height:1.75}
+.hero-intro{max-width:430px;padding-bottom:5px}
+.hero-intro>p{margin:0;color:#b8c1c7;font-size:16px;line-height:1.7}
+.product-showcase{padding-bottom:clamp(46px,6vw,76px)}
+.product-frame{margin:0;overflow:hidden;border:1px solid var(--line-strong);border-radius:5px;background:#0d0f11;box-shadow:0 22px 70px rgba(0,0,0,.22)}
+.product-frame img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:center 65%}
+.showcase-caption{display:flex;justify-content:space-between;gap:14px;padding-top:11px;color:#859199;font-size:10px;letter-spacing:.04em}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:27px}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:43px;padding:0 15px;border:1px solid var(--line-strong);border-radius:4px;font-size:11px;font-weight:600;transition:background .18s,border-color .18s,transform .18s}
 .button:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.4)}
@@ -52,7 +58,7 @@ main{min-height:60vh}
 .workflow-item{padding:20px 20px 0 0;min-width:0}
 .workflow-item+.workflow-item{padding-left:20px;border-left:1px solid var(--line)}
 .workflow-item h3{margin:0 0 7px;font-size:15px;font-weight:550;letter-spacing:-.02em}
-.workflow-item p{max-width:240px;margin:0;color:#9ca6ad;font-size:11px;line-height:1.7}
+.workflow-item p{max-width:240px;margin:0;color:#aab4ba;font-size:12px;line-height:1.7}
 .proof{display:grid;grid-template-columns:.8fr 1.2fr;align-items:center;gap:40px;padding-block:72px;border-bottom:1px solid var(--line)}
 .proof h2{margin:0;font-size:clamp(29px,4vw,46px);line-height:1.05;letter-spacing:-.06em;font-weight:540}
 .proof-copy p{max-width:620px;margin:0;color:#aab4ba;font-size:13px;line-height:1.8}
@@ -160,14 +166,17 @@ code{color:#d8e0e5;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;fo
  .header-github{display:none}
  .header-download{min-height:34px;padding-inline:10px;font-size:10px}
  .menu-toggle{display:block;width:35px;height:35px;padding:8px}
- .hero{padding-block:58px 54px;gap:29px}
- .hero h1{font-size:clamp(47px,12vw,56px)}
+ .hero{grid-template-columns:1fr;gap:18px;padding-block:49px 24px}
+ .hero h1{font-size:clamp(46px,11.5vw,58px)}
  .hero-copy>p:not(.eyebrow),.page-hero>p:not(.eyebrow){max-width:100%;width:100%}
- .hero-copy,.hero-visual{width:100%;min-width:0}
- .hero-copy>p:not(.eyebrow){font-size:14px}
- .hero-meta{font-size:9px;gap:10px}
+ .hero-copy,.hero-intro{width:100%;min-width:0}
+ .hero-intro>p{font-size:14px}
+ .hero-intro .actions{margin-top:17px}
+ .hero-meta{font-size:9px;gap:10px;margin-top:17px}
  .hero-meta span+span:before{margin-right:10px}
- .visual-caption{font-size:8px}
+ .product-showcase{padding-bottom:42px}
+ .product-frame img{aspect-ratio:1.18;object-position:center 65%}
+ .showcase-caption{font-size:8px}
  .workflow{padding-block:48px}
  .section-heading{display:block;margin-bottom:20px}
  .section-heading h2{font-size:clamp(31px,9vw,43px)}
