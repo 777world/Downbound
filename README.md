@@ -133,42 +133,17 @@ The candidate build stays local. Lightweight source checks run on main and pull 
 | [Contributing](CONTRIBUTING.md) | Development and test expectations |
 | [Security](SECURITY.md) · [Privacy](PRIVACY.md) | Vulnerability reporting and data handling |
 
-## References & technologies
+## References
 
-Downbound is built with and integrates the upstream projects below. This is a selected guide to the technologies used directly by the application, its bundled tools and its development checks—not a complete inventory of transitive dependencies.
+**Runtime & UI:** [Electron](https://github.com/electron/electron) · [Node.js](https://github.com/nodejs/node) · [React](https://github.com/facebook/react) · [Vite](https://github.com/vitejs/vite) · [Zustand](https://github.com/pmndrs/zustand) · [SQLite](https://sqlite.org/)
 
-**Desktop application and interface**
+**Transfers & media:** [WebTorrent](https://github.com/webtorrent/webtorrent) · [basic-ftp](https://github.com/patrickjuchli/basic-ftp) · [ssh2](https://github.com/mscdex/ssh2) · [MEGA.js](https://github.com/meganz/MEGA.js) · [ws](https://github.com/websockets/ws) · [yt-dlp](https://github.com/yt-dlp/yt-dlp) · [FFmpeg](https://github.com/FFmpeg/FFmpeg) · [TUF.js](https://github.com/theupdateframework/tuf-js)
 
-- [Electron](https://github.com/electron/electron) — cross-platform desktop runtime for the Downbound application.
-- [React](https://github.com/facebook/react) — component-based desktop interface.
-- [Vite](https://github.com/vitejs/vite) — renderer development server and production build tooling.
-- [Zustand](https://github.com/pmndrs/zustand) — state management for the interface.
-- [Node.js](https://github.com/nodejs/node) — JavaScript runtime for desktop services and development tooling.
-- [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) and [SQLite](https://sqlite.org/) — local application data, settings and download history.
+**Windows & testing:** [.NET / WPF](https://learn.microsoft.com/dotnet/desktop/wpf/) · [electron-builder](https://github.com/electron-userland/electron-builder) · [Playwright](https://github.com/microsoft/playwright) · [Selenium](https://github.com/SeleniumHQ/selenium)
 
-**Transfer and media engines**
+**Design assets:** [Inter](https://github.com/google/fonts/tree/main/ofl/inter) · [Cairo](https://github.com/google/fonts/tree/main/ofl/cairo) · [React Icons](https://github.com/react-icons/react-icons)
 
-- [WebTorrent](https://github.com/webtorrent/webtorrent) — torrent transfer engine.
-- [basic-ftp](https://github.com/patrickjuchli/basic-ftp) — FTP and FTPS transfers.
-- [ssh2](https://github.com/mscdex/ssh2) — SFTP connections and transfers.
-- [MEGA.js](https://github.com/meganz/MEGA.js) — MEGA file access and transfers.
-- [ws](https://github.com/websockets/ws) — authenticated local WebSocket connection between the desktop app and browser extension.
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — optional media extraction and downloading; installed only through Downbound's managed, checksum-verified tool flow.
-- [FFmpeg](https://github.com/FFmpeg/FFmpeg) and [ffprobe](https://ffmpeg.org/ffprobe.html) — media processing and stream inspection.
-- [TUF.js](https://github.com/theupdateframework/tuf-js) — signed metadata verification for media-provider updates.
-
-**Windows packaging and verification**
-
-- [.NET 10 and WPF](https://learn.microsoft.com/dotnet/desktop/wpf/) — native Windows Setup and uninstaller shell.
-- [electron-builder](https://github.com/electron-userland/electron-builder) — desktop application packaging.
-- [Playwright](https://github.com/microsoft/playwright) and [Selenium WebDriver](https://github.com/SeleniumHQ/selenium) — browser automation and integration testing.
-
-**Typography and icons**
-
-- [Inter](https://github.com/google/fonts/tree/main/ofl/inter) and [Cairo](https://github.com/google/fonts/tree/main/ofl/cairo) — bundled interface typefaces from Google Fonts.
-- [React Icons](https://github.com/react-icons/react-icons) — bundled interface and browser-brand icon components.
-
-Downbound's own code is licensed under [GPL-3.0-only](LICENSE). These upstream projects and bundled components retain their respective licenses; this section does not relicense them. See [NOTICE](NOTICE) for attribution and distribution details, and [package-lock.json](package-lock.json) for the resolved npm dependency tree.
+Third-party components retain their original licenses. See [NOTICE](NOTICE).
 
 ## License
 
