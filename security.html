@@ -1,105 +1,65 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090a0b">
-  <meta name="description" content="Understand Downbound's local browser bridge, permissions, privacy practices, security boundaries and reporting policy.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Downbound Security & Privacy — Local Architecture">
-  <meta property="og:description" content="Understand Downbound's local browser bridge, permissions, privacy practices, security boundaries and reporting policy.">
-  <meta property="og:url" content="https://777world.github.io/Downbound/security.html">
-  <link rel="canonical" href="https://777world.github.io/Downbound/security.html">
-  <meta name="twitter:card" content="summary">
-  <title>Downbound Security & Privacy — Local Architecture</title>
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="pages.css">
-  
-  <script src="script.js" defer></script>
-  
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090a0b">
+<meta name="description" content="Understand Downbound's authenticated local browser bridge, extension permissions and documented security boundaries.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Downbound Security & Privacy">
+<meta property="og:description" content="Understand Downbound's authenticated local browser bridge, extension permissions and documented security boundaries.">
+<meta property="og:url" content="https://777world.github.io/Downbound/security.html">
+<link rel="canonical" href="https://777world.github.io/Downbound/security.html">
+<meta name="twitter:card" content="summary">
+<title>Downbound Security & Privacy</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="editorial.css">
+<script src="script.js" defer></script>
+
 </head>
-<body class="page-body">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="scroll-line" aria-hidden="true"><span></span></div>
-  <header class="site-header">
-    <div class="nav-shell">
-      <a class="brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
-      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
-        <a href="index.html#product">Product</a>
-        <a href="features.html">Features</a>
-        <a href="performance.html">Performance</a>
-        <a href="index.html#gallery">Gallery</a>
-        <a href="help.html">Help</a>
-      </nav>
-      <div class="header-actions">
-        <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-        <a class="header-download" href="downloads.html">Download</a>
-        <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
-      </div>
-    </div>
-  </header>
-  <main id="main"><section class="page-hero section-wrap">
-  <p class="eyebrow"><span class="eyebrow-rule"></span> TRUST / SECURITY &amp; PRIVACY</p>
-  <h1>Control stays local.<br><span>Connections stay explicit.</span></h1>
-  <p class="page-lead">Downbound is designed around local file handling and an authenticated browser-to-desktop bridge. This page explains the documented implementation, the data the browser extension handles and the boundaries users should understand.</p>
-  <div class="page-hero-actions"><a class="button button-light" href="https://github.com/777world/Downbound/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noreferrer">Read architecture <span>↗</span></a><a class="button button-quiet" href="https://github.com/777world/Downbound/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Read privacy policy <span>↗</span></a></div>
-  <div class="page-hero-meta"><span>Local-first storage</span><span>Authenticated loopback bridge</span><span>Explicit browser approval</span></div>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="nav-shell">
+  <a class="brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
+  <nav class="primary-nav" id="primary-nav" aria-label="Main navigation"><a href="index.html">Home</a>
+<a href="features.html">Features</a>
+<a href="performance.html">Benchmarks</a>
+<a href="help.html">Help</a></nav>
+  <div class="header-actions">
+   <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub ↗</a>
+   <a class="header-download" href="downloads.html">Releases</a>
+   <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
+  </div>
+ </div>
+</header>
+<main id="main"><section class="page-hero wrap">
+ <p class="eyebrow">SECURITY & PRIVACY</p>
+ <h1>Privacy &amp;<br><span>security.</span></h1>
+ <p>Downbound connects the browser to the desktop app locally. Here is what that means in practice.</p>
 </section>
-<div class="page-main section-wrap">
-  <section class="page-section">
-    <div class="page-section-head"><h2>How the connection works.</h2><p>The desktop application owns the transfer services. Browser and renderer entry points use separate validated boundaries.</p></div>
-    <div class="page-grid">
-      <article class="info-card"><span class="card-index">01 / LOCAL TRANSPORT</span><h3>Loopback only.</h3><p>The primary browser transport is an authenticated WebSocket bound to <code>127.0.0.1:29615</code>. It is intended for the local machine, not a developer-operated cloud relay.</p></article>
-      <article class="info-card"><span class="card-index">02 / BROWSER IDENTITY</span><h3>Credentials are browser-scoped.</h3><p>A prepared extension receives its own browser-scoped 256-bit credential and stable folder under the current Windows user's Downbound app data.</p></article>
-      <article class="info-card"><span class="card-index">03 / VERIFIED HANDSHAKE</span><h3>Open port does not mean connected.</h3><p>A connection is verified only after credential authentication, a protocol-v2 extension hello and a live heartbeat. Detection and registration alone are insufficient.</p></article>
-      <article class="info-card"><span class="card-index">04 / RENDERER BOUNDARY</span><h3>Validated IPC.</h3><p>The renderer is sandboxed and context-isolated, uses a fixed preload allowlist, and the main process validates the actual sender/frame. No generic filesystem or shell execution API is exposed to the renderer.</p></article>
-    </div>
-  </section>
-  <section class="page-section">
-    <div class="page-section-head"><h2>What the extension handles.</h2><p>Data is used to perform the browser handoff requested by the user.</p></div>
-    <div class="page-grid">
-      <article class="info-card"><span class="card-index">PAGE &amp; DOWNLOAD CONTEXT</span><h3>Only what the workflow needs.</h3><p>The extension may read the active page address and title, supported media links, and download details such as a file URL and filename. It does not read passwords typed into websites.</p></article>
-      <article class="info-card"><span class="card-index">COOKIE FORWARDING</span><h3>Enabled by default for matching hosts.</h3><p>For matching HTTP(S) download hosts, cookies can be forwarded over the authenticated local connection so authenticated downloads can continue. The popup's Cookies control can opt out for an individual site.</p></article>
-      <article class="info-card"><span class="card-index">LOCAL SESSION STORAGE</span><h3>Protected session headers.</h3><p>For an unfinished ordinary browser download, session headers may be retained in an encrypted local file for up to 12 hours using operating-system credential protection where available. They are excluded from history, logs and renderer events.</p></article>
-      <article class="info-card"><span class="card-index">NO DEVELOPER ANALYTICS</span><h3>No advertising or analytics service.</h3><p>The privacy policy states that browsing information, pairing information and download details are not sent to a developer-operated analytics or advertising service. The destination website still receives the request needed to provide its file.</p></article>
-    </div>
-  </section>
-  <section class="page-section">
-    <div class="page-section-head"><h2>Permissions have a purpose.</h2><p>The browser extension requests capabilities for defined workflows, not unrestricted control over the browser.</p></div>
-    <div class="table-wrap"><table class="data-table"><thead><tr><th>Permission</th><th>Documented purpose</th></tr></thead><tbody>
-      <tr><td><code>nativeMessaging</code></td><td>Bootstrap and cold-start fallback for the local desktop connection.</td></tr>
-      <tr><td><code>storage</code></td><td>Browser preferences and browser-specific local pairing credential.</td></tr>
-      <tr><td><code>tabs</code></td><td>Active page context and per-tab media detections.</td></tr>
-      <tr><td><code>contextMenus</code></td><td>Explicit link, media and page actions.</td></tr>
-      <tr><td><code>downloads</code></td><td>Pause and reconcile browser-owned transfers; it does not request the browser's delete-file operation.</td></tr>
-      <tr><td><code>cookies</code> and HTTP(S) host access</td><td>Optional per-site cookie handoff and supported media inspection.</td></tr>
-      <tr><td><code>webRequest</code></td><td>Inspect response types for media detection.</td></tr>
-    </tbody></table></div>
-  </section>
-  <section class="page-section">
-    <div class="page-section-head"><h2>Boundaries worth knowing.</h2><p>Security is also about being clear about what the software does not claim to do.</p></div>
-    <div class="page-grid">
-      <article class="info-card"><h3>No silent browser changes.</h3><p>The extension does not silently install or update itself, modify browser profiles or change enterprise policies. Browser approval remains an explicit user action.</p></article>
-      <article class="info-card"><h3>No arbitrary header parity.</h3><p>Browser APIs do not expose every original request header. The handoff forwards only the URL, filename, referrer, user-agent and URL-matching cookies that are available.</p></article>
-      <article class="info-card"><h3>No DRM bypass.</h3><p>DRM, inaccessible protected streams and cross-origin blob URLs are unsupported. Same-origin blob transfers have a documented 8 GiB safety limit.</p></article>
-      <article class="info-card"><h3>No blanket certification claim.</h3><p>Documented provisioning targets are not proof that every browser version passed manual acceptance. Check the exact verification evidence before relying on a specific environment.</p></article>
-    </div>
-  </section>
-  <section class="page-section">
-    <div class="note-panel"><span class="note-mark">i</span><div><strong>Documentation is not an independent security audit.</strong><p>This page summarizes the repository's documented implementation and privacy policy. It does not claim a third-party penetration test, formal security certification or zero-risk software. Review the source and current verification evidence before deploying in a sensitive environment.</p></div></div>
-  </section>
-  <section class="page-section">
-    <div class="page-cta"><div><h2>Found a security issue?</h2><p>Do not publish credentials, exploit details or an unpatched vulnerability in a public issue. Use GitHub's private vulnerability reporting if enabled, or contact the maintainer privately through GitHub.</p></div><a class="button button-light" href="https://github.com/777world/Downbound/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Read security policy <span>↗</span></a></div>
-  </section>
+<div class="page-content wrap">
+ <section class="page-section">
+  <div class="feature-list">
+   <article class="feature-row"><h3>Local connection</h3><p>An authenticated WebSocket on <code>127.0.0.1:29615</code> connects the browser to the desktop on the same machine.</p></article>
+   <article class="feature-row"><h3>Browser-specific pairing</h3><p>Each extension receives its own 256-bit credential. A connection is verified after authentication, a protocol-v2 hello and a live heartbeat.</p></article>
+   <article class="feature-row"><h3>Explicit permissions</h3><p>The extension handles page and download details for the handoff. Matching-host cookies can be forwarded for authenticated downloads and disabled per site.</p></article>
+   <article class="feature-row"><h3>Protected desktop boundary</h3><p>The renderer is sandboxed and context-isolated. IPC senders are validated; generic filesystem and shell access are not exposed.</p></article>
+  </div>
+ </section>
+ <section class="page-section">
+  <p class="small-note">This page summarizes the documented implementation; it is not an independent security audit or certification. Review the source and current policies before using Downbound in a sensitive environment.</p>
+  <div class="actions"><a class="button button-secondary" href="https://github.com/777world/Downbound/blob/main/PRIVACY.md" target="_blank" rel="noreferrer">Privacy policy ↗</a><a class="button button-secondary" href="https://github.com/777world/Downbound/blob/main/SECURITY.md" target="_blank" rel="noreferrer">Security policy ↗</a><a class="button button-secondary" href="https://github.com/777world/Downbound/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noreferrer">Architecture ↗</a></div>
+ </section>
 </div></main>
-  <footer class="site-footer">
-    <div class="section-wrap footer-main">
-      <div class="footer-brand"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="150" height="38" loading="lazy"><p>A capable download manager.<br>Built around control.</p></div>
-      <div class="footer-column"><span>EXPLORE</span><a href="index.html">Home</a><a href="features.html">Features</a><a href="performance.html">Performance laboratory</a><a href="help.html">Help &amp; guides</a><a href="downloads.html">Downloads</a></div>
-      <div class="footer-column"><span>TRUST &amp; PROJECT</span><a href="security.html">Security &amp; privacy</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Releases</a><a href="https://github.com/777world/Downbound/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-3.0-only</a><a href="https://github.com/777world/Downbound/blob/main/TRADEMARKS.md" target="_blank" rel="noreferrer">Trademark policy</a></div>
-    </div>
-    <div class="section-wrap footer-bottom"><span>© 2026 Acevisuals Dev Co.</span><span>Independent project · No platform affiliation implied.</span><a href="#main">Back to top ↑</a></div>
-  </footer>
+<footer class="footer">
+ <div class="wrap footer-inner">
+  <a class="footer-brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="120" height="32"></a>
+  <nav class="footer-nav" aria-label="Footer navigation">
+   <a href="features.html">Features</a><a href="performance.html">Benchmarks</a><a href="help.html">Help</a><a href="security.html">Security</a><a href="downloads.html">Downloads</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub ↗</a>
+  </nav>
+  <p class="footer-note">© 2026 Acevisuals Dev Co. · GPL-3.0-only</p>
+ </div>
+</footer>
 </body>
 </html>

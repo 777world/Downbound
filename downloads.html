@@ -1,95 +1,72 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090a0b">
-  <meta name="description" content="Official Downbound release status, Windows source-build requirements, verification and installer information.">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="Downbound Downloads — Official Release Center">
-  <meta property="og:description" content="Official Downbound release status, Windows source-build requirements, verification and installer information.">
-  <meta property="og:url" content="https://777world.github.io/Downbound/downloads.html">
-  <link rel="canonical" href="https://777world.github.io/Downbound/downloads.html">
-  <meta name="twitter:card" content="summary">
-  <title>Downbound Downloads — Official Release Center</title>
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="pages.css">
-  
-  <script src="script.js" defer></script>
-  
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#090a0b">
+<meta name="description" content="The Downbound Windows installer has not yet been published. Find official release status and source-build guidance.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Downbound Downloads — Official release status">
+<meta property="og:description" content="The Downbound Windows installer has not yet been published. Find official release status and source-build guidance.">
+<meta property="og:url" content="https://777world.github.io/Downbound/downloads.html">
+<link rel="canonical" href="https://777world.github.io/Downbound/downloads.html">
+<meta name="twitter:card" content="summary">
+<title>Downbound Downloads — Official release status</title>
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="stylesheet" href="editorial.css">
+<script src="script.js" defer></script>
+
 </head>
-<body class="page-body">
-  <a class="skip-link" href="#main">Skip to content</a>
-  <div class="scroll-line" aria-hidden="true"><span></span></div>
-  <header class="site-header">
-    <div class="nav-shell">
-      <a class="brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
-      <nav class="primary-nav" id="primary-nav" aria-label="Main navigation">
-        <a href="index.html#product">Product</a>
-        <a href="features.html">Features</a>
-        <a href="performance.html">Performance</a>
-        <a href="index.html#gallery">Gallery</a>
-        <a href="help.html">Help</a>
-      </nav>
-      <div class="header-actions">
-        <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
-        <a class="header-download" href="downloads.html">Download</a>
-        <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
-      </div>
-    </div>
-  </header>
-  <main id="main"><section class="page-hero section-wrap">
-  <p class="eyebrow"><span class="eyebrow-rule"></span> DOWNLOADS / RELEASE CENTER</p>
-  <h1>Get Downbound.<br><span>When it's ready to ship.</span></h1>
-  <p class="page-lead">This is the official release information for Downbound. We will only publish installer links when a release has been approved and its verification details are available.</p>
-  <div class="page-hero-meta"><span>Windows 10 / 11 · x64 target</span><span>GPL-3.0-only</span><span>Source available</span></div>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+ <div class="nav-shell">
+  <a class="brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="165" height="42"></a>
+  <nav class="primary-nav" id="primary-nav" aria-label="Main navigation"><a href="index.html">Home</a>
+<a href="features.html">Features</a>
+<a href="performance.html">Benchmarks</a>
+<a href="help.html">Help</a></nav>
+  <div class="header-actions">
+   <a class="header-github" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub ↗</a>
+   <a class="header-download" href="downloads.html">Releases</a>
+   <button class="menu-toggle" type="button" aria-label="Open navigation" aria-controls="primary-nav" aria-expanded="false"><span></span><span></span></button>
+  </div>
+ </div>
+</header>
+<main id="main"><section class="page-hero wrap">
+ <p class="eyebrow">DOWNLOADS</p>
+ <h1>No public<br><span>installer yet.</span></h1>
+ <p>The source is public. The official Windows installer is still in preparation.</p>
 </section>
-<div class="page-main section-wrap">
-  <section class="page-section">
-    <div class="status-panel">
-      <div class="status-kicker"><i></i> No official installer published</div>
-      <h2>The Windows Setup EXE is still in preparation.</h2>
-      <p>The public GitHub Releases page currently has no published releases. Do not download an unofficial installer or treat a local candidate build as an approved public release. When the first release is approved, this page will point to the matching Setup EXE, SHA-256 checksum file, version details and signing evidence.</p>
-      <div class="status-actions"><a class="button button-light" href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Check GitHub Releases <span>↗</span></a><a class="button button-quiet" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">Browse source <span>↗</span></a></div>
-    </div>
-  </section>
-  <section class="page-section">
-    <div class="page-section-head"><h2>What a public release will include.</h2><p>These are release requirements documented by the project, not files available today.</p></div>
-    <div class="page-grid">
-      <article class="info-card"><span class="card-index">01 / INSTALLER</span><h3>Windows Setup EXE.</h3><p>The approved Windows release channel uses the branded Setup EXE shell around the NSIS installer engine. Do not infer that MSI or portable packages are available.</p></article>
-      <article class="info-card"><span class="card-index">02 / INTEGRITY</span><h3>Matching SHA-256 checksums.</h3><p>The installer and its SHA256SUMS.txt file should be downloaded from the same release. Verify the file hash before running it.</p></article>
-      <article class="info-card"><span class="card-index">03 / SIGNING</span><h3>Publisher identity, stated honestly.</h3><p>Code-signing status will be reported from the release's actual Authenticode evidence. A logo, icon or checksum is not a code signature.</p></article>
-      <article class="info-card"><span class="card-index">04 / SOURCE</span><h3>Corresponding source and notices.</h3><p>GPL-3.0-only distribution requires the applicable corresponding source, build/install scripts and third-party license obligations to be handled before release.</p></article>
-    </div>
-  </section>
-  <section class="page-section">
-    <div class="page-section-head"><h2>Build from source.</h2><p>For developers and testers comfortable building a Windows desktop application. This is not the recommended installation path for general users.</p></div>
-    <div class="note-panel"><span class="note-mark">!</span><div><strong>Source builds are development candidates.</strong><p>The commands below build and test the repository. A successful local build does not mean an official signed installer has been released or approved.</p></div></div>
-    <div class="page-grid" style="margin-top:13px">
-      <article class="info-card"><span class="card-index">PREREQUISITES</span><h3>Windows development environment.</h3><ul><li>Windows 10/11 x64</li><li>Node.js 22.22+ and npm</li><li>Visual Studio C++ Build Tools and Windows SDK</li><li>Python for node-gyp when required</li><li>.NET 10 SDK for the WPF setup shell</li><li>Network access to pinned upstream tool releases</li></ul></article>
-      <article class="info-card"><span class="card-index">BUILD &amp; VERIFY</span><h3>Run from the repository root.</h3><div class="code-panel"><code>npm ci --ignore-scripts
+<div class="page-content wrap">
+ <section class="page-section">
+  <div class="status-line"><span class="status-dot"></span><div><strong>No official installer published.</strong><p>GitHub currently has no approved public release. Do not treat a local candidate build as an official installer.</p><div class="actions"><a class="button button-primary" href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Check GitHub Releases ↗</a><a class="button button-secondary" href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">Browse source ↗</a></div></div></div>
+ </section>
+ <details class="content-details">
+  <summary>Build a development candidate from source</summary>
+  <div class="details-body">
+   <p>For developers and testers. Requires Windows 10/11 x64, Node.js 22.22+, Visual Studio C++ Build Tools and Windows SDK, Python when node-gyp needs it, and .NET 10 SDK.</p>
+   <div class="code-panel"><code>npm ci --ignore-scripts
 npm run prepare:tools
 npm run build-extension
 npm test
 npm audit --audit-level=high
 npm run audit:locales -- --strict
 npm run build:renderer
-npm run build:setup-ui</code></div></article>
-    </div>
-    <div class="info-card" style="margin-top:13px"><span class="card-index">LOCAL CANDIDATE</span><h3>Build the Windows candidate.</h3><div class="code-panel"><code>npm run build:win:candidate</code></div><p style="margin-top:10px">The candidate is produced under <code>installer/artifacts/</code> for development review. It is not an official public release.</p></div>
-  </section>
-  <section class="page-section">
-    <div class="page-cta"><div><h2>Need help preparing a source build?</h2><p>Follow the installation guide for browser setup, repair, upgrade behavior and known verification boundaries.</p></div><a class="button button-light" href="help.html">Open help center <span>↗</span></a></div>
-  </section>
+npm run build:setup-ui
+npm run build:win:candidate</code></div>
+   <p>This creates a local candidate under <code>installer/artifacts/</code>. It is not a signed or approved public release. See the <a class="text-link" href="https://github.com/777world/Downbound/blob/main/docs/INSTALL_WINDOWS.md" target="_blank" rel="noreferrer">full build guide ↗</a>.</p>
+  </div>
+ </details>
 </div></main>
-  <footer class="site-footer">
-    <div class="section-wrap footer-main">
-      <div class="footer-brand"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="150" height="38" loading="lazy"><p>A capable download manager.<br>Built around control.</p></div>
-      <div class="footer-column"><span>EXPLORE</span><a href="index.html">Home</a><a href="features.html">Features</a><a href="performance.html">Performance laboratory</a><a href="help.html">Help &amp; guides</a><a href="downloads.html">Downloads</a></div>
-      <div class="footer-column"><span>TRUST &amp; PROJECT</span><a href="security.html">Security &amp; privacy</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/777world/Downbound/releases" target="_blank" rel="noreferrer">Releases</a><a href="https://github.com/777world/Downbound/blob/main/LICENSE" target="_blank" rel="noreferrer">GPL-3.0-only</a><a href="https://github.com/777world/Downbound/blob/main/TRADEMARKS.md" target="_blank" rel="noreferrer">Trademark policy</a></div>
-    </div>
-    <div class="section-wrap footer-bottom"><span>© 2026 Acevisuals Dev Co.</span><span>Independent project · No platform affiliation implied.</span><a href="#main">Back to top ↑</a></div>
-  </footer>
+<footer class="footer">
+ <div class="wrap footer-inner">
+  <a class="footer-brand" href="index.html" aria-label="Downbound home"><img src="assets/downbound-lockup-white.png" alt="Downbound" width="120" height="32"></a>
+  <nav class="footer-nav" aria-label="Footer navigation">
+   <a href="features.html">Features</a><a href="performance.html">Benchmarks</a><a href="help.html">Help</a><a href="security.html">Security</a><a href="downloads.html">Downloads</a><a href="https://github.com/777world/Downbound" target="_blank" rel="noreferrer">GitHub ↗</a>
+  </nav>
+  <p class="footer-note">© 2026 Acevisuals Dev Co. · GPL-3.0-only</p>
+ </div>
+</footer>
 </body>
 </html>
