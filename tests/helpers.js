@@ -5,6 +5,24 @@ const http = require("node:http");
 const https = require("node:https");
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
+// Test-only resolver: validate the executable rather than assuming a Git layout.
+function resolveOpenSSL({platform=process.platform,env=process.env,execute=execFileSync}={}) {
+  const candidates=[];
+  if(platform==="win32"){
+    for(const base of new Set([env.ProgramFiles,env.ProgramW6432,"C:\\Program Files"].filter(Boolean))){
+      candidates.push(path.win32.join(base,"Git","mingw64","bin","openssl.exe"));
+      candidates.push(path.win32.join(base,"Git","usr","bin","openssl.exe"));
+    }
+  }
+  candidates.push("openssl");
+  for(const executable of candidates){
+    try {
+      execute(executable,["version"],{stdio:"ignore",windowsHide:true,timeout:5000});
+      return executable;
+    } catch {}
+  }
+  throw new Error("A working OpenSSL executable is required for the local TLS fixture.");
+}
 async function temporary(t, prefix = "downbound-") {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
   t.after(() => fs.rm(folder, { recursive: true, force: true }));
@@ -155,25 +173,7 @@ async function fixtureServer(
   let cert, key;
   if (tls) {
     const folder = await temporary(t, "downbound-tls-");
-    let openssl = "openssl";
-    if (process.platform === "win32") {
-      const candidates = [
-        "C:\\Program Files\\Git\\mingw64\\bin\\openssl.exe",
-        "C:\\Program Files\\Git\\usr\\bin\\openssl.exe",
-      ];
-      openssl = null;
-      for (const candidate of candidates) {
-        try {
-          execFileSync(candidate, ["version"], { stdio: "ignore" });
-          openssl = candidate;
-          break;
-        } catch {}
-      }
-      if (!openssl)
-        throw new Error(
-          "A working OpenSSL executable is required for the local TLS fixture.",
-        );
-    }
+    const openssl = resolveOpenSSL();
     execFileSync(
       openssl,
       [
@@ -214,4 +214,4 @@ async function fixtureServer(
     cert,
   };
 }
-module.exports = { temporary, waitFor, checksum, fixtureServer };
+module.exports = { temporary, waitFor, checksum, fixtureServer, resolveOpenSSL };

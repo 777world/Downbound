@@ -3,11 +3,25 @@
 // This desktop only needs clipboard permissions. Media decoding and native
 // notifications do not require camera, microphone, geolocation or device access.
 const CLIPBOARD = new Set(["clipboard-read", "clipboard-sanitized-write"]);
+// Node pathToFileURL percent-encodes the tilde in Windows 8.3 paths;
+// Chromium can report the same document with the literal tilde. RFC 3986
+// unreserved characters have identical meaning in either representation.
+// Never decode reserved delimiters, fold filename case, or resolve aliases
+// to arbitrary paths. Only the exact registered file remains trusted.
+function canonicalFilePath(url) {
+  return url.pathname.replace(/%[0-9a-f]{2}/gi, escape => {
+    const character = String.fromCharCode(parseInt(escape.slice(1), 16));
+    return /^[A-Za-z0-9._~-]$/.test(character) ? character : escape.toUpperCase();
+  });
+}
 function trustedDocument(value, expected) {
   try {
     const url = new URL(value), target = new URL(expected);
     url.hash = ""; target.hash = "";
-    return url.href === target.href;
+    if (url.href === target.href) return true;
+    return url.protocol === "file:" && target.protocol === "file:" &&
+      url.host === target.host && url.search === target.search &&
+      canonicalFilePath(url) === canonicalFilePath(target);
   } catch { return false; }
 }
 const trustedRenderers = new WeakMap();

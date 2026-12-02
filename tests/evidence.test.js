@@ -62,6 +62,13 @@ test("CI evidence aggregation retains every fixture report within annotation lim
     defaultProfileRetention: { exe: { history: 1, retained: true } },
     token: canary,
   });
+  await write("portable-release-report.json", {
+    passed: true,
+    version: "unit-fixture",
+    checks: 14,
+    sha256: "fixture-digest",
+    token: canary,
+  });
   const { stdout } = await exec(process.execPath, [
     path.resolve("scripts/report-windows-evidence.js"),
     root,
@@ -76,12 +83,17 @@ test("CI evidence aggregation retains every fixture report within annotation lim
   assert.ok(lines.length < 10);
   assert.ok(!stdout.includes(canary));
   const reports = lines.map((line) => JSON.parse(line.split("::").at(-1)));
-  assert.equal(reports[0].length, 6);
+  assert.equal(reports[0].length, 7);
   assert.ok(
     reports[0].every(
       (item) => item.checks.total === 14 && item.checks.passed === 14,
     ),
   );
+  assert.ok(reports[0].some((item) =>
+    item.report === "portable-release-report.json" &&
+    item.checks.total === 14 &&
+    item.checks.passed === 14,
+  ));
   assert.equal(reports[2].length, 7);
   assert.deepEqual(
     reports[3].map((item) => item.browser).sort(),

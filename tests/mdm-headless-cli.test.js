@@ -18,7 +18,7 @@ test("headless CLI authenticates real HTTPS submissions, downloads exact bytes, 
  async function stop(){if(!child)return;const c=child;child=null;if(c.exitCode!==null)return;await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{c.kill();reject(Error("Headless stop timeout"))},12000);c.once("exit",code=>{clearTimeout(timeout);try{assert.equal(code,0);resolve()}catch(e){reject(e)}});c.send({type:"stop"})})}
  try{
   await fs.mkdir(out);
-  execFileSync("C:\\Program Files\\Git\\mingw64\\bin\\openssl.exe",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,IP:127.0.0.1","-keyout",keyFile,"-out",certFile],{windowsHide:true,stdio:"ignore"});
+  execFileSync(require("./helpers").resolveOpenSSL(),["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,IP:127.0.0.1","-keyout",keyFile,"-out",certFile],{windowsHide:true,stdio:"ignore"});
   await fs.writeFile(tokenFile,token,{flag:"wx"});await fs.writeFile(config,JSON.stringify({profile,downloadPath:out,keyFile,certFile,tokenFile}));
   const cert=await fs.readFile(certFile);
   await launch();

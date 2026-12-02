@@ -25,9 +25,13 @@ async function verifyReleaseAssets(release, directory, { tag, source, allowDraft
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
   assert.ok(names.length > 0, "Release directory is empty");
+  const version = tag === "downbound"
+    ? /^Build version:\s*(\d+\.\d+\.\d+)\s*$/m.exec(String(release.body || ""))?.[1]
+    : /^v(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
+  assert.ok(version, "Release must declare a valid build version");
   assert.equal(
     await fs.readFile(path.join(directory, updateMetadataName), "utf8"),
-    await updateMetadata(directory, tag.slice(1)),
+    await updateMetadata(directory, version),
     "Update metadata must match the release version and installer bytes",
   );
   assert.equal(

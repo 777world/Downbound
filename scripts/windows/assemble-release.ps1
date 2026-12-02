@@ -41,12 +41,8 @@ if (-not $retention.retained -or -not $retention.nativeCleanupVerified -or
 $cases = $junit.SelectNodes('//testcase').Count
 $failures = $junit.SelectNodes('//failure').Count
 $skipped = $junit.SelectNodes('//skipped').Count
-$unexpectedSkips = @($junit.SelectNodes('//testcase[skipped]') | Where-Object {
-  $skipReason = [string]$_.SelectSingleNode('skipped').message
-  $skipReason -notmatch '^(Pinned media tools are unavailable|Media binaries unavailable\. Run npm run prepare:tools\.)$'
-})
-if ($cases -eq 0 -or $failures -ne 0 -or $unexpectedSkips.Count -ne 0) {
-  throw 'EXE core test evidence is missing, failed or has skips outside the optional media-tool tests.'
+if ($cases -eq 0 -or $failures -ne 0 -or $skipped -ne 0) {
+  throw 'EXE core test evidence is missing, failed or skipped.'
 }
 [xml]$browserJUnit = Get-Content "$evidenceRoot/browser-junit.xml" -Raw
 $browserCases = $browserJUnit.SelectNodes('//testcase').Count
@@ -57,7 +53,7 @@ $measured = [System.Collections.Generic.List[string]]::new()
 $measured.Add("# Downbound $version - measured branded Windows Setup EXE checks")
 $measured.Add('')
 $passedCases = $cases - $failures - $skipped
-$measured.Add(('Desktop source tests: **{0} passed, 0 failed, {1} optional media-tool tests skipped** (yt-dlp is not bundled unless selected).' -f $passedCases,$skipped))
+$measured.Add(('Desktop source tests: **{0} passed, 0 failed, {1} skipped** (pinned media tools were prepared for tests only).' -f $passedCases,$skipped))
 $measured.Add(('Browser handoff and bridge source tests: **{0} passed, 0 failed, 0 skipped**.' -f $browserCases))
 foreach ($name in @('exe-first-install','exe-upgrade-restart','exe-actual-default-profile','exe-desktop-lifecycle')) {
   $record = Get-Content "$evidenceRoot/$name.json" -Raw | ConvertFrom-Json
@@ -79,6 +75,10 @@ if (-not $tray.passed -or -not $tray.trayLifecycle.passed -or
 }
 $measured.Add(('- Packaged tray idle 10s: **{0} CPU microseconds; {1} MiB working set**.' -f
   $tray.trayLifecycle.idleCpuMicrosOver10Seconds,$tray.trayLifecycle.reportedWorkingSetMiB))
+$portable = Get-Content "$evidenceRoot/portable-release-report.json" -Raw | ConvertFrom-Json
+$portableExe = 'dist/Downbound Portable.exe'
+if (-not $portable.passed -or $portable.sourceCommit -ne $env:GITHUB_SHA -or $portable.version -ne $version -or $portable.checks -lt 13 -or $portable.sha256 -ne (Get-FileHash -LiteralPath $portableExe -Algorithm SHA256).Hash) { throw 'Verified portable release evidence is missing or belongs to another binary.' }
+$measured.Add(('- Portable launcher: **{0} checks passed**, isolated profile and tray wake; Authenticode {1}.' -f $portable.checks,$portable.signature))
 $measured.Add('')
 $measured.Add('The branded WPF Setup EXE, containing the NSIS x64 installation engine, was installed, reinstalled, self-tested, and uninstalled. Shortcuts, user-data retention, completed output and registration cleanup were checked.')
 $measured.Add('The installed real-browser matrix and cross-version upgrade are separate from these checks. Cloud-provider compatibility is not certified here.')
@@ -89,12 +89,13 @@ New-Item release-assets -ItemType Directory -Force | Out-Null
 Get-ChildItem release-assets -File -ErrorAction SilentlyContinue | Remove-Item -Force
 $measured | Set-Content 'release-assets/MEASURED_RESULTS.md'
 Copy-Item 'dist/Downbound Setup.exe' 'release-assets/Downbound.Setup.exe'
+Copy-Item $portableExe 'release-assets/Downbound.Portable.exe'
 if (Test-Path -LiteralPath 'dist/Downbound Setup.exe.blockmap') {
   Copy-Item 'dist/Downbound Setup.exe.blockmap' 'release-assets/Downbound.Setup.exe.blockmap'
 }
 Copy-Item 'docs/INSTALL_WINDOWS.md' 'release-assets/INSTALL_WINDOWS.md'
 Copy-Item 'docs/PERFORMANCE_BENCHMARKS.md' 'release-assets/PERFORMANCE_BENCHMARKS.md'
-Compress-Archive -Path test-results/windows/* -DestinationPath release-assets/Windows-test-evidence.zip -Force
+# Raw logs and test profiles are not public release assets.
 node scripts/write-update-metadata.js release-assets
 if ($LASTEXITCODE -ne 0) { throw 'Update metadata generation failed.' }
 node scripts/checksums.js
