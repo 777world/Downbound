@@ -31,8 +31,8 @@ public static class UiCapture
             {
                 shell.Navigate(page);
                 await Settle();
-                if (name == "install-welcome")
-                    await CaptureAnimationAsync(window, directory);
+                if (name == "install-welcome" || name == "uninstall-progress")
+                    await CaptureAnimationAsync(window, directory, name);
                 foreach (var scale in Scales)
                     Render(window, Path.Combine(directory, $"{name}-{(int)(scale * 100)}.png"), scale);
             }
@@ -44,13 +44,14 @@ public static class UiCapture
         SetupLog.Info($"captured {Pages(shell, payload).Count() * Scales.Length} images to {directory}");
     }
 
-    private static async Task CaptureAnimationAsync(Window window, string directory)
+    private static async Task CaptureAnimationAsync(Window window, string directory, string pageName)
     {
         var animation = FindAnimation(window) ?? throw new InvalidOperationException("The welcome animation control is missing.");
-        var frames = Directory.CreateDirectory(Path.Combine(directory, "animation")).FullName;
-        Render(window, Path.Combine(frames, "before.png"), 1);
+        var frames = Directory.CreateDirectory(Path.Combine(directory, pageName, "animation")).FullName;
         animation.StartCapturePreview();
-        await Task.Delay(1200);
+        await Task.Delay(220);
+        Render(window, Path.Combine(frames, "before.png"), 1);
+        await Task.Delay(1000);
         Render(window, Path.Combine(frames, "during.png"), 1);
     }
 
@@ -64,7 +65,12 @@ public static class UiCapture
 
     private static IEnumerable<(string Name, ObservableObject Page)> Pages(ShellViewModel shell, Payload? payload)
     {
-        yield return ("install-welcome", new WelcomeViewModel(shell));
+        var welcome = new WelcomeViewModel(shell);
+        if (welcome.IsDowngrade &&
+            (welcome.InstallCommand.CanExecute(null) ||
+             welcome.PayloadError?.Contains("downgrade", StringComparison.OrdinalIgnoreCase) != true))
+            throw new InvalidOperationException("The installer did not block a downgrade over the existing newer Downbound version.");
+        yield return ("install-welcome", welcome);
         yield return ("install-options", new OptionsViewModel(shell));
 
         var installProgress = new ProgressViewModel(shell, "Installing Downbound", "This usually takes less than a minute.", InstallStages.All, (_, _) => new TaskCompletionSource().Task, () => { });

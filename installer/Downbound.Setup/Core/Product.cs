@@ -50,6 +50,33 @@ public static class Product
     /// <summary>Version baked in at build time from package.json (Directory.Build.props).</summary>
     public static string Version { get; } = ReadVersion();
 
+    /// <summary>Compares a registered numeric product version with this package version.</summary>
+    public static bool IsNewerThanPackageVersion(string? installedVersion)
+    {
+        var installed = ParseNumericVersion(installedVersion);
+        var package = ParseNumericVersion(Version);
+        return installed is not null && package is not null && installed.CompareTo(package) > 0;
+    }
+
+    public static bool IsSamePackageVersion(string? installedVersion)
+    {
+        var installed = ParseNumericVersion(installedVersion);
+        var package = ParseNumericVersion(Version);
+        return installed is not null && package is not null && installed.Equals(package);
+    }
+
+    private static System.Version? ParseNumericVersion(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var core = value.Trim();
+        var suffix = core.IndexOfAny(new[] { '-', '+' });
+        if (suffix >= 0) core = core[..suffix];
+        if (!System.Version.TryParse(core, out var parsed)) return null;
+        // Treat 1.2.3 and 1.2.3.0 as the same product version.
+        return new System.Version(parsed.Major, parsed.Minor,
+            Math.Max(0, parsed.Build), Math.Max(0, parsed.Revision));
+    }
+
     public static string DefaultInstallDirectory =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", ProductName);
 

@@ -310,6 +310,19 @@ public sealed class AnimatedGifImage : Image
     internal void StartCapturePreview()
     {
         _capturePreview = true;
+        if (_frames.Count > 1 && _canvas is not null && _bitmap is not null)
+        {
+            _timer.Stop();
+            _nextFrame = 0;
+            _playsCompleted = 0;
+            _previous = null;
+            _restoreCanvas = null;
+            FillBackground(_canvas, 0, 0, _bitmap.PixelWidth, _bitmap.PixelHeight,
+                _bitmap.PixelWidth, _bitmap.PixelHeight, _backgroundColor);
+            PresentFrame(_frames[0]);
+            _nextFrame = 1;
+            ScheduleNext(_frames[0]);
+        }
         UpdatePlayback();
     }
 

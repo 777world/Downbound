@@ -1,5 +1,10 @@
 # Downbound
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/lockup-horizontal-white.png">
+  <img src="assets/brand/lockup-horizontal-black.png" alt="Downbound" width="360">
+</picture>
+
 ![Downbound — Everything you download. One place.](docs/visuals/overview.png)
 
 A Windows download manager for files, media and torrents. Resume transfers, organize queues and send downloads directly from your browser.
@@ -16,7 +21,7 @@ Official Windows downloads are listed on [GitHub Releases](https://github.com/77
 
 ![Actual Downbound download workflow, from adding a link to completion](docs/visuals/live-demo.gif)
 
-Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is deliberately rate-limited to make progress visible; the click indicator is added for clarity.
+Three real 4 MiB local HTTP fixture transfers, all SHA-256 verified, captured in the isolated renderer with the new identity. This edited sequence is not a public internet speed benchmark. Local paths are redacted.
 
 [More desktop interactions (MP4)](docs/visuals/demo.mp4?raw=true) · [Full product gallery](docs/SHOWCASE.md)
 
@@ -29,17 +34,17 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 <strong>Download workspace</strong><br>Resume transfers, manage queues and organize files.
 </td>
 <td width="50%" valign="top">
-<a href="docs/visuals/media-studio.png"><img src="docs/visuals/media-studio.png" alt="Actual Media Studio format and metadata views" width="100%"></a>
+<a href="docs/visuals/media-studio.png"><img src="docs/visuals/media-studio.png" alt="Media Studio workspace" width="100%"></a>
 <strong>Media Studio</strong><br>Inspect available formats, thumbnails and subtitles.
 </td>
 </tr>
 <tr>
 <td width="50%" valign="top">
-<a href="docs/visuals/torrents.png"><img src="docs/visuals/torrents.png" alt="Actual torrent file selection" width="100%"></a>
+<a href="docs/visuals/torrents.png"><img src="docs/visuals/torrents.png" alt="Torrent workspace" width="100%"></a>
 <strong>Torrents</strong><br>Choose individual files and download priorities.
 </td>
 <td width="50%" valign="top">
-<a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-assistant.png" alt="Actual connected browser capture and image selection controls" width="100%"></a>
+<a href="docs/visuals/browser-assistant.png"><img src="docs/visuals/browser-assistant.png" alt="Actual authenticated Chromium extension" width="100%"></a>
 <strong>Browser Assistant</strong><br>Send files, discover media and save image batches with explicit consent.
 </td>
 </tr>
@@ -53,7 +58,7 @@ Real 4 MiB local HTTP transfer with byte-for-byte verification. The source is de
 
 Media discovery and browser-assisted transfers across recognized video, audio and live-stream sources.
 
-[![Four measured public-video transfers and actual completed downloads](docs/visuals/social-performance.png)](docs/visuals/social-performance.png)
+[![Four historical measured public-media transfers](docs/visuals/social-performance.png)](docs/visuals/social-performance.png)
 
 Four completed transfers from the November 29, 2026 browser acceptance run. Timings exclude analysis; file sizes and source conditions differ.
 
@@ -63,9 +68,9 @@ Availability varies by content and browser session. Download only authorized con
 
 ## Collect images. Save them together.
 
-[![Actual Browser Assistant image selection and measured local image batch](docs/visuals/browser-gallery.png)](docs/visuals/browser-gallery.png)
+[![Historical measured local image batch](docs/visuals/browser-gallery.png)](docs/visuals/browser-gallery.png)
 
-50 small SVG fixtures saved in 2.737 seconds; all 52 unique files across two batches matched their source SHA-256 checksums. Historical local acceptance test; the capture shows the three-image selection stage, not the timed batch.
+50 small SVG fixtures saved in 2.737 seconds; all 52 unique files across two batches matched their source SHA-256 checksums. Historical local acceptance test; the original evidence is linked in the product gallery.
 
 [Batch test evidence](docs/SHOWCASE.md#browser-image-collection) · [Recorded results](docs/benchmarks/browser-image-gallery.json)
 
@@ -85,7 +90,7 @@ Twelve built-in themes and seven interface languages.
 
 [![Obsidian and Porcelain on the same real Downbound workspace](docs/visuals/appearance.png)](docs/visuals/appearance.png)
 
-Actual packaged desktop captures in dark and light mode.
+Actual isolated renderer captures in dark and light mode, with local paths redacted.
 
 ## Privacy and integrity
 

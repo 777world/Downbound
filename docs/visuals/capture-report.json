@@ -1,0 +1,8 @@
+{
+  "passed": true,
+  "scope": "Real renderer and isolated real download backend; local deterministic HTTP fixtures. No platform claims.",
+  "files": 3,
+  "bytesEach": 4194304,
+  "sha256": "a58789e910e5f939afc433a00fef5930702927dc192cb237fd9e7449bd6ffe1d",
+  "frames": 23
+}
