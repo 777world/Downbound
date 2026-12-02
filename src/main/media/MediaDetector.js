@@ -103,8 +103,8 @@ class MediaDetector {
         throw new Error("Open this Vimeo video in a connected browser. Open its Download menu, then choose an offered file in the Downbound extension.");
       throw new Error("Downbound has no media provider for this URL. Use a supported media page.");
     }
+    await this.providers.initialize(provider);
     try {
-      await this.providers.initialize(provider);
       if (typeof provider.getPlayback === "function") {
         const result = await this.runAnalysis(options, async (request) => {
           const capture = await provider.getPlayback(url, {
@@ -115,7 +115,7 @@ class MediaDetector {
           });
           return this.capturedFormats(url, capture);
         });
-        this.providers.recordSuccess(provider.id);
+        this.providers.recordAnalysisSuccess(provider.id);
         return result;
       }
       const { result, tools } = await this.runAnalysis(options, (request) =>
@@ -132,10 +132,10 @@ class MediaDetector {
       });
       while (this.analyses.size > 20)
         this.analyses.delete(this.analyses.keys().next().value);
-      this.providers.recordSuccess(provider.id);
+      this.providers.recordAnalysisSuccess(provider.id);
       return { ...result, formats: result.formats.map(({ transfer, ...format }) => format), analysisId, tools };
     } catch (error) {
-      this.providers.recordFailure(provider.id, error);
+      this.providers.recordAnalysisFailure(provider.id, error);
       throw error;
     }
   }
@@ -284,15 +284,15 @@ class MediaDetector {
     const provider = this.providers.resolve(url);
     if (provider?.id !== "youtube")
       throw new Error("Playlist extraction is available for YouTube only.");
+    await this.providers.initialize(provider);
     try {
-      await this.providers.initialize(provider);
       const result = await this.runAnalysis(options, (request) =>
         provider.getPlaylist(url, request),
       );
-      this.providers.recordSuccess(provider.id);
+      this.providers.recordAnalysisSuccess(provider.id);
       return result;
     } catch (error) {
-      this.providers.recordFailure(provider.id, error);
+      this.providers.recordAnalysisFailure(provider.id, error);
       throw error;
     }
   }

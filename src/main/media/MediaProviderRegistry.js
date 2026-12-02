@@ -1,3 +1,4 @@
+const { ProviderHealthMonitor, isCancellation } = require("./ProviderHealthMonitor");
 const { socialSite, postLink } = require("../../extension/social-links");
 
 const PROVIDER_CONTRACT_VERSION = 1;
@@ -215,7 +216,7 @@ function diagnosticState(error) {
   return {
     state: "temporarily-unavailable",
     code:
-      typeof error?.code === "string"
+      typeof error?.code === "string" && /^[A-Z][A-Z0-9_]{0,63}$/.test(error.code)
         ? error.code.slice(0, 64)
         : "PROVIDER_FAILED",
   };
@@ -234,6 +235,7 @@ class MediaProviderRegistry {
     this.byId = new Map();
     this.initializations = new Map();
     this.health = new Map();
+    this.observations = new ProviderHealthMonitor({ now });
     for (const provider of [youtube, ...socialProviders].filter(Boolean))
       this.register(provider);
   }
@@ -342,6 +344,16 @@ class MediaProviderRegistry {
       lastCheckedAt: this.now(),
     });
   }
+  recordAnalysisSuccess(id) {
+    if (!this.byId.has(id)) return;
+    this.observations.success(id);
+    this.recordSuccess(id);
+  }
+  recordAnalysisFailure(id, error) {
+    if (!this.byId.has(id) || isCancellation(error)) return;
+    this.observations.failure(id, error);
+    this.recordFailure(id, error);
+  }
   setHealth(id, state) {
     if (!this.byId.has(id)) return false;
     this.health.set(id, Object.freeze({ ...state }));
@@ -351,6 +363,7 @@ class MediaProviderRegistry {
     return this.providers.map((provider) => ({
       ...provider.manifest,
       health: { ...this.health.get(provider.id) },
+      observation: this.observations.status(provider.id),
     }));
   }
   async shutdown() {

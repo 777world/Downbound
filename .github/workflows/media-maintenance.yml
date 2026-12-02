@@ -21,6 +21,6 @@ jobs:
           node-version: '24'
           package-manager-cache: false
       - name: Browser-provider attribution and capture regression tests
-        run: node --test --test-concurrency=1 tests/social-links.test.js tests/extension-detection.test.js tests/extension-bridge.test.js src/main/media/SignedMediaToolUpdates.test.js
+        run: node --test --test-concurrency=1 tests/social-links.test.js tests/extension-detection.test.js tests/extension-bridge.test.js src/main/media/SignedMediaToolUpdates.test.js src/main/media/ProviderHealthMonitor.test.js
       - name: Check upstream stable yt-dlp release and signed catalog
         run: node scripts/media/check-upstream.js

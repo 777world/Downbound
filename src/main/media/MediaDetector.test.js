@@ -402,3 +402,33 @@ test("provider readiness checks tools and live browser status without fabricatin
     assert.equal(find(current, "youtube").health.state, "not-checked");
   } finally { detector.captures.close(); }
 });
+
+test("detector reports repeated analysis failures and clears them after verified capture", async () => {
+  const detector = new MediaDetector({ captureWaitMs: 5 });
+  const url = "https://www.tiktok.com/@creator/video/7234567890123456789";
+  const status = () =>
+    detector.providerStatus().find((p) => p.id === "tiktok").observation;
+  const provider = detector.providers.resolve(url);
+  const original = provider.getPlayback.bind(provider);
+  provider.getPlayback = async () => {
+    throw new Error("simulated extraction regression");
+  };
+  for (let i = 0; i < 3; i++)
+    await assert.rejects(detector.getFormats(url), /simulated/);
+  assert.equal(status().state, "investigate");
+  assert.equal(detector.providers.resolve(url), provider);
+  provider.getPlayback = original;
+  await assert.rejects(detector.getFormats(url), /No active browser capture/);
+  assert.equal(status().recentFailures, 3);
+  detector.capture({
+    captureBinding: "tiktok-post-v1",
+    pageUrl: url,
+    url: "https://v16.tiktokcdn.com/clip.mp4?signature=private",
+    mimeType: "video/mp4",
+    source: "chrome",
+  });
+  await detector.getFormats(url);
+  assert.equal(status().state, "observed-success");
+  assert.equal(status().recentFailures, 0);
+  detector.captures.close();
+});
