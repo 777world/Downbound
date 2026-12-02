@@ -60,6 +60,10 @@ jobs:
         run: npm run prepare:tools
       - name: Prepare pinned media extractor for real integration tests (not redistributed)
         run: npm run download-ytdlp
+      - name: Install the locked Playwright Chromium revision
+        run: node node_modules/playwright/cli.js install chromium
+      - name: Prepare the locked Electron runtime
+        run: node node_modules/electron/install.js
       - name: Verify test prerequisites before running integration tests
         run: node scripts/verify-test-prerequisites.js
       - name: Compile network guard

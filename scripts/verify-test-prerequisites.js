@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const { resolveOpenSSL } = require("../tests/helpers");
 const manifest = require("../src/shared/tools-manifest.json");
 
-function verifyTestPrerequisites() {
+async function verifyTestPrerequisites() {
   const key = process.platform + "-" + process.arch;
   const extractor = manifest.ytDlp.assets[key];
   const ffmpeg = manifest.ffmpeg.assets[key];
@@ -24,9 +24,18 @@ function verifyTestPrerequisites() {
   }
   const version = execFileSync(resolveOpenSSL(), ["version"], { encoding: "utf8", windowsHide: true, timeout: 5000 }).trim();
   console.log("Verified TLS fixture prerequisite: " + version);
+  const electron = require("electron");
+  if (!fs.statSync(electron).isFile()) throw new Error("Electron runtime is missing");
+  const { chromium } = require("@playwright/test");
+  const browser = await chromium.launch({ channel: "chromium", headless: true, timeout: 30000 });
+  try {
+    const page = await browser.newPage();
+    await page.setContent("<title>Downbound prerequisite</title>");
+    if (await page.title() !== "Downbound prerequisite") throw new Error("Chromium smoke check failed");
+    console.log("Verified Playwright Chromium: " + browser.version());
+  } finally { await browser.close(); }
 }
 if (require.main === module) {
-  try { verifyTestPrerequisites(); }
-  catch (error) { console.error(error.message); process.exitCode = 1; }
+  verifyTestPrerequisites().catch(error => { console.error(error.message); process.exitCode = 1; });
 }
 module.exports = { verifyTestPrerequisites };
