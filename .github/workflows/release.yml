@@ -131,9 +131,11 @@ jobs:
           if ($captureProcess.ExitCode -ne 0) { throw "Branded setup UI capture failed with exit code $($captureProcess.ExitCode)." }
           $images = @(Get-ChildItem $capture -Filter '*.png' -File)
           if ($images.Count -ne 28) { throw "Expected 28 installer/uninstaller screenshots at four DPI scales; found $($images.Count)." }
-          $before = (Get-FileHash -LiteralPath (Join-Path $capture 'animation/before.png')).Hash
-          $during = (Get-FileHash -LiteralPath (Join-Path $capture 'animation/during.png')).Hash
-          if ($before -eq $during) { throw 'The installer welcome animation did not advance.' }
+          foreach ($page in @('install-welcome','uninstall-progress')) {
+            $before = (Get-FileHash -LiteralPath (Join-Path $capture "$page/animation/before.png")).Hash
+            $during = (Get-FileHash -LiteralPath (Join-Path $capture "$page/animation/during.png")).Hash
+            if ($before -eq $during) { throw "The $page animation did not advance." }
+          }
           foreach ($name in @('install-welcome-100.png','install-options-100.png','install-progress-100.png','install-complete-100.png','uninstall-confirm-100.png','uninstall-progress-100.png','uninstall-complete-100.png')) {
             if (-not (Test-Path (Join-Path $capture $name))) { throw "Missing branded UI capture: $name" }
           }
@@ -145,7 +147,7 @@ jobs:
         with:
           name: Downbound-branded-installer-ui
           path: |
-            test-results/windows/setup-ui/*.png
+            test-results/windows/setup-ui/**/*.png
             test-results/windows/installer-wrapper.json
           if-no-files-found: error
           retention-days: 1
