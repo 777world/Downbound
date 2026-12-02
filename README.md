@@ -32,7 +32,7 @@ The expected free address is https://777world.github.io/Downbound/.
 - The 1 GiB comparison is a source-engine loopback test against the MDM command-line client, not the graphical MDM app or a packaged Downbound release.
 - The public-media timings are individual historical transfers with different file sizes, not a comparative platform ranking.
 - No unverified compatibility, speed, user-count, award or release claims are made.
-- The official Windows installer is not yet published.
+- Official installer and portable availability are determined by the GitHub Releases page.
 
 ## Project
 
