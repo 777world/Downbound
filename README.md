@@ -67,7 +67,13 @@ Use the installer for desktop shortcuts and browser integration, or choose the p
 
 ## Performance
 
-Measured transfer results, including workloads where other tools completed faster, are available in the [benchmark dashboard](https://777world.github.io/Downbound/performance.html) and [methodology](docs/PERFORMANCE_BENCHMARKS.md). Results depend on workload and network conditions.
+<p align="center">
+  <a href="docs/PERFORMANCE_BENCHMARKS.md"><img src="docs/benchmarks/performance-panel.gif" alt="December 1 source-engine retests: Downbound had lower median completion time in six of seven workloads. Python ZIP: 0.850 vs 1.161 s; curl archive: 0.638 vs 1.129 s; local single stream with latency: 1.718 vs 1.607 s, favoring MDM." width="960"></a>
+</p>
+
+50 checksum-verified source-engine runs and 102 historical packaged transfers are documented, including results favoring MDM. These are not benchmarks of the released v1.0.2 installer or guarantees of internet speed.
+
+[Full benchmarks and methodology](docs/PERFORMANCE_BENCHMARKS.md) &middot; [Interactive dashboard](https://777world.github.io/Downbound/performance.html)
 
 ## Privacy and security
 
