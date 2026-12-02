@@ -50,3 +50,30 @@ test("privileged IPC requires the exact registered top-level renderer document a
  current=page;destroyed=true;assert.equal(isTrustedRendererSender(event,win),false);
  assert.equal(isTrustedRendererSender(null,win),false);
 });
+
+test("portable Windows 8.3 file URL encoding preserves strict document identity",()=>{
+  const expected="file:///C:/Users/RUNNER%7E1/AppData/Local/Temp/Downbound/resources/app.asar/dist-renderer/index.html";
+  const actual=expected.replace("%7E","~");
+  assert.equal(trustedDocument(actual,expected),true);
+  assert.equal(trustedDocument(expected,actual),true);
+  assert.equal(trustedDocument(expected.replace("%7E","%7e"),expected),true);
+  for(const different of [
+    actual.replace("RUNNER~1","RUNNER~2"),
+    actual.replace("RUNNER~1","RUNNER%257E1"),
+    actual.replace("RUNNER~1/AppData","RUNNER~1%2FAppData"),
+    actual.replace("RUNNER~1/AppData","RUNNER~1%5CAppData"),
+    actual.replace("index.html","other.html"),
+    actual.replace("index.html","INDEX.html"),
+    actual+"?other=1",
+    actual.replace("file:///","file://remote-host/"),
+    actual.replace("file:///","https://example.invalid/")
+  ])assert.equal(trustedDocument(different,expected),false,different);
+  const frame={url:actual},wc={mainFrame:frame,getURL:()=>actual,isDestroyed:()=>false,session:{
+    setPermissionRequestHandler(){},setPermissionCheckHandler(){},setDevicePermissionHandler(){},setDisplayMediaRequestHandler(){}
+  },on(){},setWindowOpenHandler(){}};
+  const win={isDestroyed:()=>false,webContents:wc};
+  const {isTrustedRendererSender}=require("../src/main/renderer-security");
+  installRendererSecurity(wc,expected);
+  assert.equal(isTrustedRendererSender({sender:wc,senderFrame:frame},win),true);
+  assert.equal(isTrustedRendererSender({sender:wc,senderFrame:{url:actual}},win),false);
+});

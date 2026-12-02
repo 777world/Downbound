@@ -188,8 +188,11 @@ async function runSelfTest({ services: s, win, app, binPath, userDataPath, isola
         await until(
           () =>
             win.webContents.executeJavaScript(
-              "!!document.querySelector('.sidebar')",
-            ),
+              "({ready:!!document.querySelector('.sidebar'),error:document.querySelector('.startup-screen .error-text')?.textContent||''})",
+            ).then(state => {
+              if (state.error) throw new Error("Renderer bootstrap rejected: " + state.error.slice(0, 300));
+              return state.ready;
+            }),
           "renderer bootstrap",
         );
         const result = await win.webContents.executeJavaScript(
