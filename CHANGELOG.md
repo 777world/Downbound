@@ -1,6 +1,22 @@
 # Changelog
 
-## First public release preparation — December 1, 2026
+## 1.0.2 - December 2, 2026
+
+- Adopt the falcon identity across Windows icons, tray, installer, uninstaller and browser extensions.
+- Restore the staged installer animation and refresh the product gallery.
+- Block accidental downgrades and synchronize app and extension versions.
+- Complete hosted Windows verification and publish the verified binaries.
+
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.2)
+
+## 1.0.1 - December 2, 2026
+
+- Add independently signed media-tool updates and provider maintenance.
+- Publish verified Windows installer and portable binaries.
+
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.1)
+
+## 1.0.0 - Public release preparation — December 1, 2026
 
 - Prepare the inaugural Downbound release (internal version 1.0.0); earlier versions below are development history, not public releases.
 - Keep the browser bridge available in tray, safely release idle resources, retain active and paused transfers, and preserve browser quality selections.

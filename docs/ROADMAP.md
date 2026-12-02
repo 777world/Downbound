@@ -4,8 +4,8 @@ Priorities, not release dates or guaranteed features.
 
 ## Current focus
 
-- Validate the final Windows installer, upgrade and uninstall lifecycle.
-- Publish approved installers and matching checksums only after acceptance.
+- Maintain installer, portable runtime and upgrade coverage for future releases.
+- Continue publishing only approved installers with matching checksums.
 - Continue real-browser compatibility and sustained resource-use measurement on identified builds.
 - Maintain accessibility, seven-language coverage and consistent themes.
 
