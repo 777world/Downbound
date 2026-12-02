@@ -158,10 +158,20 @@ function Assert-Uninstalled([string] $InstalledExe, $Shortcuts, [string] $Data, 
   foreach($directory in @('Downbound Browser Bridge','native-messaging','extensions')) {if(Test-Path (Join-Path $Data $directory)){throw "Uninstall left owned prepared directory $directory"}}
   $after=Profile-Snapshot $Data
   foreach($entry in $NativeEntries) {
-    $output=& reg.exe query $entry.key /ve "/reg:$($entry.view)" 2>$null
-    if($LASTEXITCODE -eq 0 -and (($output -join "`n") -match [regex]::Escape($entry.value))) {
-      throw "Owned native registry entry survived uninstall: $($entry.key) ($($entry.view)-bit view)"
-    }
+    # Missing keys are expected after uninstall. Read the registry directly.
+    $view = if ([string]$entry.view -eq '64') { [Microsoft.Win32.RegistryView]::Registry64 } else { [Microsoft.Win32.RegistryView]::Registry32 }
+    if (-not $entry.key.StartsWith('HKCU\')) { throw 'Unexpected native registry hive.' }
+    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::CurrentUser, $view)
+    try {
+      $key = $base.OpenSubKey($entry.key.Substring(5), $false)
+      if ($null -ne $key) {
+        try {
+          if ([string]$key.GetValue('') -ieq [string]$entry.value) {
+            throw "Owned native registry entry survived uninstall: $($entry.key) ($($entry.view)-bit view)"
+          }
+        } finally { $key.Dispose() }
+      }
+    } finally { $base.Dispose() }
   }
   if($after.missingCompletedFiles -gt $Before.missingCompletedFiles) {throw 'Uninstallation removed a real completed output from the default profile.'}
   if ($after.history -lt 1 -or $Before.sha256 -cne $after.sha256) { throw 'Uninstallation changed or removed actual default-profile history/settings.' }

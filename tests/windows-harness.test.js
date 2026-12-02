@@ -262,3 +262,19 @@ test("setup repair delegates product replacement to NSIS and verifies all curren
   assert.match(verification, /Product\.ShellUninstallerFileName/);
   assert.doesNotMatch(verification, /File\.(?:Delete|Move|Copy|WriteAllBytes)/);
 });
+
+
+test("release verification exercises both logo animations and safely reads absent registry keys", async () => {
+  const workflow = await fs.readFile(".github/workflows/release.yml", "utf8");
+  const capture = await fs.readFile("installer/Downbound.Setup/Views/UiCapture.cs", "utf8");
+  assert.ok(workflow.includes("@('install-welcome','uninstall-progress')"));
+  assert.ok(workflow.includes("$page/animation/before.png"));
+  assert.ok(workflow.includes("$page/animation/during.png"));
+  assert.ok(capture.includes('Path.Combine(directory, pageName, "animation")'));
+  const script = await fs.readFile("scripts/windows/test-installers.ps1", "utf8");
+  const cleanup = script.slice(script.indexOf("function Assert-Uninstalled"), script.indexOf("if (-not (Test-Path $exePackage))"));
+  assert.ok(cleanup.includes("OpenSubKey"));
+  assert.ok(cleanup.includes("$null -ne $key"));
+  assert.ok(cleanup.includes("Owned native registry entry survived uninstall"));
+  assert.ok(!cleanup.includes("reg.exe query"));
+});
