@@ -100,6 +100,17 @@
     } catch { return null; }
   }
 
+  // A quick quality request is bound to the precise current Vimeo document.
+  // Preserve privacy hashes and query parameters; never infer a different post.
+  function vimeoOverlaySource(value, page) {
+    try {
+      const source = new URL(value), current = new URL(page);
+      if (source.href !== current.href || publicMediaSite(source.href) !== "vimeo") return null;
+      if (source.pathname.startsWith("/manage/")) return null;
+      return source.href;
+    } catch { return null; }
+  }
+
   function vimeoDownloadLink(value, page) {
     const id = vimeoPageId(page);
     if (!id) return null;
@@ -279,7 +290,7 @@
     if(!manifests.length||new Set(manifests.map(x=>x.id)).size!==1)return null;
     return (manifests.find(x=>x.type==="dash")||manifests[0]).url;
   }
-  const adapters = { redditVideoManifest, publicMediaInput, publicExtractorArgs, publicMediaSite, redditVideoPost, providerFor, classifyOutput, vimeoPageId, vimeoDownloadLink, visibleVimeoOptions, verifyVimeoSelection, redditPostId, redditManifest, redditPostManifest };
+  const adapters = { redditVideoManifest, publicMediaInput, publicExtractorArgs, publicMediaSite, redditVideoPost, providerFor, classifyOutput, vimeoPageId, vimeoOverlaySource, vimeoDownloadLink, visibleVimeoOptions, verifyVimeoSelection, redditPostId, redditManifest, redditPostManifest };
   globalThis.DownboundSiteDownloads = adapters;
   if (typeof module === "object" && module.exports) module.exports = adapters;
 })();

@@ -1,0 +1,10 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const {completionAlertPolicy} = require("../src/shared/completion-alert.mjs");
+const base = {notifications:true, completionSound:true, completionSoundVolume:50, rendererReady:true, focused:true, nativeSupported:true};
+test("focused renderer shows one clean toast and custom chime",()=>assert.deepEqual(completionAlertPolicy(base),{toast:true,native:false,sound:true,silent:true}));
+test("visible unfocused renderer uses native toast with custom chime only",()=>assert.deepEqual(completionAlertPolicy({...base,focused:false}),{toast:false,native:true,sound:true,silent:true}));
+test("tray-only completion uses native notification and system sound",()=>assert.deepEqual(completionAlertPolicy({...base,rendererReady:false,focused:false}),{toast:false,native:true,sound:false,silent:false}));
+test("tray respects muted sound and zero volume",()=>{for(const change of [{completionSound:false},{completionSoundVolume:0}])assert.deepEqual(completionAlertPolicy({...base,rendererReady:false,focused:false,...change}),{toast:false,native:true,sound:false,silent:true})});
+test("disabled notifications preserve foreground sound without a toast",()=>assert.deepEqual(completionAlertPolicy({...base,notifications:false}),{toast:false,native:false,sound:true,silent:true}));
+test("no native support falls back to visible in-app toast",()=>assert.deepEqual(completionAlertPolicy({...base,focused:false,nativeSupported:false}),{toast:true,native:false,sound:true,silent:true}));

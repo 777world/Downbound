@@ -279,6 +279,7 @@
   "media.segment.liveUnavailable": "Die Segmentauswahl ist für Live-Streams nicht verfügbar.",
   "media.segment.durationUnavailable": "Eine zuverlässige Videodauer ist nicht verfügbar, so dass die Segmentauswahl ausgeblendet wird.",
   "media.originalFileOnly": "Originaldatei herunterladen. Konvertierung und Zuschnitt sind für diese Quelle nicht verfügbar.",
+  "media.providerRecordingNotice": "Speichert automatisch nach der gewählten Dauer oder am Streamende. Abbrechen verwirft die unvollständige Aufnahme; Fortsetzen beginnt ein neues Live-Fenster.",
   "media.recordingDuration": "Aufnahmedauer",
   "media.recordingNotice": "Aufnahme ab Live-Position bis zur gewählten Dauer oder zum Streamende. Fehlende Segmente stoppen die Aufnahme; Pausen können das Live-Fenster überschreiten.",
   "media.finishRecording": "Aufnahme beenden",

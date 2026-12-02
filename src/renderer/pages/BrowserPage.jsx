@@ -26,6 +26,7 @@ import {
   ErrorBanner,
   IconButton,
   PageHeader,
+  Select,
 } from "../components/ui";
 import useUIStore from "../stores/useUIStore";
 import useSettingsStore from "../stores/useSettingsStore";
@@ -42,7 +43,7 @@ const browserIcons = {
   comet: CometIcon,
 };
 export default function BrowserPage({ active = true }) {
-  const { t } = useI18n();
+  const { t, languages } = useI18n();
   const settings = useSettingsStore((state) => state.settings),
     save = useSettingsStore((state) => state.save);
   const [info, setInfo] = useState(null),
@@ -159,6 +160,13 @@ export default function BrowserPage({ active = true }) {
   return (
     <div className="page browser-page">
       <PageHeader title={t("browser.title")}>
+        <label className="browser-setup-language">
+          <LuGlobe aria-hidden="true" />
+          <Select aria-label={t("enhance.language")} value={settings.language || "en"}
+            disabled={busy} onChange={event => run(() => save("language", event.target.value))}>
+            {languages.map(language => <option key={language.code} value={language.code}>{language.nativeName || language.name}</option>)}
+          </Select>
+        </label>
         <Button
           icon={LuRefreshCw}
           busy={refreshing}

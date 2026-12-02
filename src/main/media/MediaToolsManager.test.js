@@ -154,3 +154,50 @@ test("a checksum mismatch preserves the previous managed binary", async (t) => {
     false,
   );
 });
+
+async function installedFixture(t) {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),"downbound-installed-tools-"));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const appData=path.join(root,"roaming"), localAppData=path.join(root,"local");
+  const userDataPath=path.join(appData,"downbound"), appPath=path.join(localAppData,"Programs","Downbound","Downbound.exe");
+  const binPath=path.join(path.dirname(appPath),"resources","bin");
+  await fs.mkdir(binPath,{recursive:true});
+  await fs.writeFile(path.join(path.dirname(binPath),"downbound-github-updates"),"nsis-github");
+  const bytes=Buffer.from("verified media dependency");
+  const digest=createHash("sha256").update(bytes).digest("hex");
+  const toolManifest={ytDlp:{version:"fixture",repository:"test/repository",assets:{"win32-x64":{name:"yt-dlp.exe",sha256:digest}}}};
+  const options={userDataPath,appPath,binPath,appData,localAppData,isPackaged:true,platform:"win32",arch:"x64",toolManifest,
+    responseFactory:async()=>Object.assign(Readable.from([bytes]),{headers:{"content-length":String(bytes.length)}})};
+  const legacy=path.join(userDataPath,"tools","yt-dlp.exe"), installed=path.join(binPath,"yt-dlp.exe");
+  return {options,bytes,digest,legacy,installed};
+}
+test("default per-user NSIS installs optional media tool inside application resources",async t=>{
+  const f=await installedFixture(t),m=new MediaToolsManager(f.options);
+  assert.equal((await m.initialize()).available,false);
+  assert.equal((await m.install()).available,true);
+  assert.equal(m.executable(),f.installed);
+  assert.deepEqual(await fs.readFile(f.installed),f.bytes);
+  await assert.rejects(fs.access(f.legacy),/ENOENT/);
+  const portable=new MediaToolsManager({...f.options,isPackaged:false});
+  assert.equal(portable.managedPath,f.legacy);
+  const custom=new MediaToolsManager({...f.options,localAppData:path.join(f.options.localAppData,"other")});
+  assert.equal(custom.managedPath,f.legacy);
+});
+test("verified legacy tool migrates into app and unrelated profile files remain",async t=>{
+  const f=await installedFixture(t),m=new MediaToolsManager(f.options);
+  await fs.mkdir(path.dirname(f.legacy),{recursive:true});await fs.writeFile(f.legacy,f.bytes);
+  const keep=path.join(path.dirname(f.legacy),"keep.txt");await fs.writeFile(keep,"keep");
+  assert.equal((await m.initialize()).available,true);assert.equal(m.executable(),f.installed);
+  assert.deepEqual(await fs.readFile(f.installed),f.bytes);
+  await assert.rejects(fs.access(f.legacy),/ENOENT/);assert.equal(await fs.readFile(keep,"utf8"),"keep");
+});
+test("upgrade recovery uses pinned digest and never executes unverified prior tool",async t=>{
+  const f=await installedFixture(t),m=new MediaToolsManager(f.options);
+  await fs.mkdir(path.dirname(f.legacy),{recursive:true});await fs.writeFile(f.legacy,"stale");
+  const recovery=f.legacy+".upgrade-"+f.digest;await fs.writeFile(recovery,"wrong");
+  assert.equal((await m.initialize()).available,false);assert.equal(m.status().updateAvailable,true);
+  assert.equal(m.executable(),null);
+  await fs.writeFile(recovery,f.bytes);
+  assert.equal((await m.initialize()).available,true);assert.equal(m.executable(),f.installed);
+  await assert.rejects(fs.access(recovery),/ENOENT/);await assert.rejects(fs.access(f.legacy),/ENOENT/);
+});

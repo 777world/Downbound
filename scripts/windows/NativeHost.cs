@@ -27,7 +27,24 @@ internal static class NativeHost {
         try {
             var folder = AppDomain.CurrentDomain.BaseDirectory;
             var file = Path.Combine(folder, "bridge-config.json");
+            // Installed launchers use the standard per-user profile without
+            // placing credentials in the application installation directory.
+            // Copied development/custom-profile launchers retain adjacent config.
+            bool installed = String.Equals(new DirectoryInfo(folder).Name, "bin", StringComparison.OrdinalIgnoreCase)
+                && String.Equals(new DirectoryInfo(folder).Parent.Name, "resources", StringComparison.OrdinalIgnoreCase);
+            if (installed) {
+                file = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "downbound", "Downbound Browser Bridge", "bridge-config.json");
+            }
             var config = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
+            if (installed) {
+                var resources = new DirectoryInfo(folder).Parent.FullName;
+                var expectedExe = Path.Combine(Directory.GetParent(resources).FullName, "Downbound.exe");
+                var expectedScript = Path.Combine(resources, "native-host", "native-host.js");
+                if (!String.Equals(Path.GetFullPath((string)config["executable"]), expectedExe, StringComparison.OrdinalIgnoreCase)
+                    || !String.Equals(Path.GetFullPath((string)config["script"]), expectedScript, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidOperationException("Installed bridge configuration does not match this application.");
+            }
             var start = new ProcessStartInfo((string)config["executable"], Quote((string)config["script"]) + " --config " + Quote(file));
             start.UseShellExecute = false;
             start.CreateNoWindow = true;

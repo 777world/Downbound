@@ -64,6 +64,7 @@ public sealed class InstallService
                     if (!await AppProcesses.CloseAsync(existing.InstallLocation ?? targetDir, TimeSpan.FromSeconds(8), ct))
                         throw new OperationFailedException("Downbound is still running and could not be closed. Close it and try again.");
                 }
+                StageInstalledMediaTool(existing.InstallLocation ?? targetDir);
                 progress.Report(new StageUpdate(InstallStages.Detect, StageState.Done, what));
             }
             else
@@ -123,8 +124,10 @@ public sealed class InstallService
             InstallVerification.RequireInstalledFiles(targetDir);
             if (!InstallationState.UninstallKeyExists())
                 throw new OperationFailedException("Installation finished but the Add/Remove Programs entry is missing.");
-            if (InstallationState.CountEntries() > 1)
-                SetupLog.Warn("more than one Downbound uninstall entry is registered for this user");
+            var relatedEntries = InstallationState.FindRelatedEntries(targetDir);
+            if (relatedEntries.Count != 1)
+                SetupLog.Warn("unexpected Downbound uninstall entries for this user: " +
+                    string.Join("; ", relatedEntries.Select(e => $"{e.KeyName} ({e.DisplayName})")));
             if (!File.Exists(markerPath))
                 SetupLog.Warn("downbound-github-updates marker missing — auto-updates will be unavailable for this install");
 
@@ -200,6 +203,51 @@ public sealed class InstallService
             await NsisEngine.RunAsync(temp, CommandLine.BuildEngineArguments(new[] { "/S", "/currentuser" }, "_?=", targetDir), Path.GetTempPath(), CancellationToken.None, TimeSpan.FromMinutes(5));
         }
         finally { try { File.Delete(temp); } catch (IOException) { } }
+    }
+
+    // Persist the optional dependency before the old NSIS engine replaces
+    // the installation directory. The new app validates its pinned digest
+    // before migration/execution. This also survives an interrupted upgrade.
+    private static void StageInstalledMediaTool(string directory)
+    {
+        var source = Path.Combine(directory, "resources", "bin", "yt-dlp.exe");
+        if (!File.Exists(source) || !File.Exists(Path.Combine(directory, Product.UpdateMarkerRelativePath)))
+            return;
+        if ((File.GetAttributes(source) & FileAttributes.ReparsePoint) != 0)
+            throw new OperationFailedException("The installed media tool is a link. Repair it before upgrading.");
+        var folder = Path.Combine(Product.UserDataDirectory, "tools");
+        Directory.CreateDirectory(folder);
+        if ((File.GetAttributes(folder) & FileAttributes.ReparsePoint) != 0)
+            throw new OperationFailedException("The media recovery directory is a link.");
+        string Digest(string file) {
+            using var stream = File.OpenRead(file);
+            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant();
+        }
+        var digest = Digest(source);
+        var destination = Path.Combine(folder, "yt-dlp.exe");
+        if (File.Exists(destination))
+        {
+            if ((File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0)
+                throw new OperationFailedException("The media recovery file is a link.");
+            if (Digest(destination) == digest) return;
+            destination += ".upgrade-" + digest;
+            if (File.Exists(destination))
+            {
+                if ((File.GetAttributes(destination) & FileAttributes.ReparsePoint) != 0 || Digest(destination) != digest)
+                    throw new OperationFailedException("Conflicting media recovery file; repair it before upgrading.");
+                return;
+            }
+        }
+        var stage = destination + ".stage-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            File.Copy(source, stage, false);
+            if (Digest(stage) != digest)
+                throw new OperationFailedException("Could not verify the preserved media tool.");
+            File.Move(stage, destination, false);
+            SetupLog.Info("Preserved optional media tool for checksum-verified migration after upgrade");
+        }
+        finally { try { File.Delete(stage); } catch (IOException) { } }
     }
 
     private static void TryDeleteDirectory(string dir)

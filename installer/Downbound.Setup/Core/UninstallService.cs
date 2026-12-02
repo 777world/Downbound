@@ -141,6 +141,15 @@ public sealed class UninstallService
         var engine = Product.FindEngineUninstaller(dir);
         if (engine is null) { SetupLog.Error("pass-through: engine missing in " + dir); return 2; }
 
+        // Silent removal must close the same owned processes as the UI path.
+        // This includes the now-installed native bridge, whose EXE may be
+        // held open by a browser even when the main window is closed.
+        if (AppProcesses.IsRunning(dir) &&
+            !await AppProcesses.CloseAsync(dir, TimeSpan.FromSeconds(8), CancellationToken.None))
+        {
+            SetupLog.Error("silent uninstall: Downbound processes are still running");
+            return 2;
+        }
         var switches = cl.Switches.ToList();
         if (!cl.IsSilent) switches.Insert(0, "/S");
         if (!cl.IsCurrentUser && !cl.IsAllUsers) switches.Add("/currentuser");

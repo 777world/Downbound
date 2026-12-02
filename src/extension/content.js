@@ -819,18 +819,13 @@
     }
   };
   function activeTikTokPost() {
-    const visible = [...document.querySelectorAll("video")].filter(
-      (video) => visibleVideoArea(video) > 0,
+    const video = cardLinks.activeSocialFeedVideo(
+      document.querySelectorAll("video"),
+      location.href,
+      { width: innerWidth, height: innerHeight, allowPaused: true },
     );
-    if (!visible.length)
-      return cardLinks.postLink(location.href, location.href);
-    const playing = visible.filter(
-      (video) => !video.paused && !video.ended && video.readyState >= 2,
-    );
-    const candidates = playing.length ? playing : visible;
-    return candidates.length === 1
-      ? cardLinks.postForMediaElement(candidates[0], location.href)
-      : null;
+    return (video && cardLinks.postForMediaElement(video, location.href)) ||
+      cardLinks.postLink(location.href, location.href);
   }
   const visibleVideoArea = (video) => {
     const rect = video.getBoundingClientRect();
@@ -848,6 +843,7 @@
   };
   const playbackSessionByVideo = new WeakMap();
   const playbackReports = new Map();
+  const playbackReportAttempts = new WeakMap();
   function adaptiveType(url, hint) {
     if (hint === "hls" || hint === "dash") return hint;
     try {
@@ -861,6 +857,8 @@
     sourceUrl,
     {
       allowPausedTikTokMetadata = false,
+      allowPausedSocialMetadata = false,
+      inspectWorkerMetadata = false,
       targetVideo,
       sourceType: sourceTypeHint,
       mimeType: responseMimeType,
@@ -874,12 +872,15 @@
     const videos = targetVideo
       ? [targetVideo]
       : [...document.querySelectorAll("video")];
+    const playerArea = site === "tiktok"
+      ? video => cardLinks.socialPlayerVisibleArea(video, location.href, { width: innerWidth, height: innerHeight })
+      : visibleVideoArea;
     const playing = videos.filter(
       (video) =>
         !video.paused &&
         !video.ended &&
         video.readyState >= 2 &&
-        visibleVideoArea(video) > 0,
+        playerArea(video) > 0,
     );
     const requestedAdaptive =
       (responseSource &&
@@ -902,14 +903,21 @@
           !video.ended &&
           video.readyState >= 2 &&
           (video.currentSrc || video.src).startsWith("blob:") &&
-          visibleVideoArea(video) > 0,
+          playerArea(video) > 0,
       );
     if (!candidates.length && allowPausedTikTokMetadata && site === "tiktok") {
       candidates = videos.filter(
         (video) =>
-          visibleVideoArea(video) > 0 &&
+          playerArea(video) > 0 &&
           (!sourceUrl || (video.currentSrc || video.src) === sourceUrl),
       );
+    }
+    if (!candidates.length && allowPausedSocialMetadata && site !== "tiktok") {
+      const selected = cardLinks.activeSocialFeedVideo(videos, location.href, {
+        width: innerWidth, height: innerHeight, allowPaused: true,
+      });
+      if (selected && (!sourceUrl || (selected.currentSrc || selected.src) === sourceUrl))
+        candidates = [selected];
     }
     if (!candidates.length && site !== "tiktok") {
       candidates = videos.filter((video) => {
@@ -918,15 +926,35 @@
           video.readyState >= 1 &&
           /^https:\/\//i.test(source) &&
           (!sourceUrl || sourceUrl === source) &&
-          visibleVideoArea(video) > 0
+          playerArea(video) > 0
         );
       });
     }
     if (candidates.length !== 1) return null;
     const video = candidates[0];
     const postUrl = cardLinks.postForMediaElement(video, location.href);
-    if (!postUrl) return null;
-    const playerSource = video.currentSrc || video.src;
+    if (!postUrl || video.mediaKeys || video.ended) return null;
+    const playerSource = video.currentSrc || video.src || "";
+    // A worker-owned Facebook MediaSourceHandle is an identity, not a URL.
+    // Resolve only complete, independently post-bound renditions. Preserve
+    // the paired audio track and use a stable per-player capture identity.
+    if (site === "facebook" && !playerSource &&
+        typeof cardLinks.socialPlayerSourceIdentity(video, location.href) === "object" &&
+        cardLinks.socialPlayerSourceIdentity(video, location.href)) {
+      const cached = hydratedPlaybackByPost.get(postUrl);
+      const sources = [
+        ...(cached?.expiresAt > Date.now() ? cached.sources : []),
+        ...(inspectWorkerMetadata ? cardLinks.metaEmbeddedPlaybackSources(postUrl, document) : []),
+        ...(inspectWorkerMetadata ? cardLinks.metaPlaybackSources(postUrl, location.href, document) : []),
+      ];
+      const choice = cardLinks.browserPlaybackChoices(postUrl, null, sources)[0];
+      if (!choice) return null;
+      const key = `${postUrl}\n${choice.streamUrl}\n${choice.audioStreamUrl || ""}`;
+      const previous = playbackSessionByVideo.get(video);
+      const session = previous?.key === key ? previous : {key, captureId: crypto.randomUUID()};
+      playbackSessionByVideo.set(video, session);
+      return {...choice, captureId:session.captureId};
+    }
     const previous = playbackSessionByVideo.get(video);
     let streamUrl = playerSource;
     let sourceType = null;
@@ -1036,6 +1064,8 @@
     return cardLinks.validatePlaybackSelection(
       activeSocialPlayback(video.currentSrc || video.src, {
         allowPausedTikTokMetadata: site === "tiktok",
+        allowPausedSocialMetadata: true,
+        inspectWorkerMetadata: true,
         targetVideo: video,
       }),
       location.href,
@@ -1046,9 +1076,19 @@
     globalThis.DownboundResolveSocialPlayback;
   function reportPlayback(video) {
     if (!(video instanceof HTMLVideoElement)) return;
+    if (!extensionEnabled) return;
+    const facebook = cardLinks.socialSite(location.href) === "facebook";
+    if (facebook) {
+      const now = Date.now();
+      if (now - (playbackReportAttempts.get(video) || 0) < 1000) return;
+      playbackReportAttempts.set(video, now);
+    }
+    if (facebook && cardLinks.activeSocialFeedVideo(document.querySelectorAll("video"), location.href,
+        {width:innerWidth,height:innerHeight,allowPaused:true}) !== video) return;
     const playback = activeSocialPlayback(video.currentSrc || video.src, {
       allowPausedTikTokMetadata: true,
-      targetVideo: isTikTok ? video : undefined,
+      allowPausedSocialMetadata: facebook,
+      targetVideo: isTikTok || facebook ? video : undefined,
     });
     if (!playback) return;
     const previous = playbackReports.get(playback.captureId) || 0;
@@ -1058,8 +1098,8 @@
     playbackReports.set(playback.captureId, reportedAt);
     while (playbackReports.size > 100)
       playbackReports.delete(playbackReports.keys().next().value);
-    api.runtime
-      .sendMessage({ type: "downbound:playback-captured", playback })
+    Promise.resolve()
+      .then(() => api.runtime.sendMessage({ type: "downbound:playback-captured", playback }))
       .then((result) => {
         if (
           !result?.success &&
@@ -1067,13 +1107,21 @@
         )
           playbackReports.set(playback.captureId, 0);
       })
-      .catch(() => {
+      .catch((error) => {
+        if (/extension context invalidated/i.test(error?.message || "")) extensionEnabled = false;
         if (playbackReports.get(playback.captureId) === reportedAt)
           playbackReports.set(playback.captureId, 0);
       });
   }
   function activeTikTokPlayback() {
-    const playback = activeSocialPlayback();
+    const video = cardLinks.activeSocialFeedVideo(
+      document.querySelectorAll("video"),
+      location.href,
+      { width: innerWidth, height: innerHeight, allowPaused: true },
+    );
+    const playback = video
+      ? activeSocialPlayback(video.currentSrc || video.src, { allowPausedTikTokMetadata: true, targetVideo: video })
+      : null;
     return playback && cardLinks.socialSite(location.href) === "tiktok"
       ? { ...playback, captureBinding: "social-playback-v1" }
       : null;
@@ -1108,7 +1156,7 @@
     }
   }
   let lastWebsiteFrameRegistration=0;
-  function registerWebsiteFrame(){if(!extensionEnabled||!/^https?:$/.test(location.protocol)||Date.now()-lastWebsiteFrameRegistration<15000)return;lastWebsiteFrameRegistration=Date.now();Promise.resolve(api.runtime.sendMessage({type:"website-frame-ready"})).catch(()=>{})}
+  function registerWebsiteFrame(){if(!extensionEnabled||!/^https?:$/.test(location.protocol)||Date.now()-lastWebsiteFrameRegistration<15000)return;lastWebsiteFrameRegistration=Date.now();Promise.resolve().then(()=>api.runtime.sendMessage({type:"website-frame-ready"})).catch(error=>{if(/extension context invalidated/i.test(error?.message||""))extensionEnabled=false})}
   window.addEventListener?.("pageshow",registerWebsiteFrame);document.addEventListener("visibilitychange",()=>{if(!document.hidden)registerWebsiteFrame()});
   function scan(root = document) {
     if (!extensionEnabled) return;
@@ -1327,6 +1375,7 @@
       const playback = activeSocialPlayback(message.sourceUrl, {
         allowPausedTikTokMetadata:
           cardLinks.socialSite(location.href) === "tiktok",
+        allowPausedSocialMetadata: true,
         sourceType: message.sourceType,
         mimeType: message.mimeType,
       });
@@ -1361,7 +1410,7 @@
     childList: true,
     subtree: true,
   });
-  for (const type of ["play", "playing", "loadedmetadata", "timeupdate"])
+  for (const type of ["play", "playing", "pause", "loadedmetadata", "timeupdate"])
     document.addEventListener(
       type,
       (event) => {

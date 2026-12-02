@@ -99,7 +99,7 @@ Actual packaged desktop captures in dark and light mode.
 
 ## Getting started
 
-See [Releases](https://github.com/777world/Downbound/releases) for published installers when available. Verify the published SHA-256 checksum before running an installer. For source builds, follow the [Windows installation and development guide](docs/INSTALL_WINDOWS.md).
+The inaugural public release is named **Downbound**. See [Releases](https://github.com/777world/Downbound/releases) for published installers when available. Numeric build metadata is retained for Windows and update compatibility; earlier QA builds are not public releases. Verify the published SHA-256 checksum before running an installer. For source builds, follow the [Windows installation and development guide](docs/INSTALL_WINDOWS.md).
 
 Downbound supports HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans, batch intake, named queues, scheduling, transfer limits, checksum verification and non-overwriting file publication.
 

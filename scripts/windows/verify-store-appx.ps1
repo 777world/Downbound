@@ -26,7 +26,7 @@ try {
   $version = [string] $identity.GetAttribute('Version')
   Check 'Exact Partner Center identity declared' ($identityName -ceq 'AcevAppsCo.DownboundMediaDownloader') $identityName
   Check 'Exact publisher declared' ($publisher -ceq 'CN=44221EAF-7759-44DD-9DA8-F00E45DF7108') $publisher
-  Check 'Correct Microsoft Store package version' ($version -ceq '2.7.3.0') $version
+  Check 'Correct Microsoft Store package version' ($version -ceq '1.0.0.0') $version
   $capabilities = @($xml.SelectNodes('//*[local-name()="Capability"]') | ForEach-Object { $_.GetAttribute('Name') })
   Check 'Full trust desktop capability present' ($capabilities -contains 'runFullTrust') ($capabilities -join ', ')
   $app = $xml.SelectSingleNode('//*[local-name()="Applications"]/*[local-name()="Application"]')

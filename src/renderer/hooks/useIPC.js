@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { createCompletionBatch } from "../../shared/completion-batch.mjs";
+import { playCompletionSound } from "../utils/completion-sounds";
 import { api } from "../api";
 import useDownloadStore from "../stores/useDownloadStore";
 import useSettingsStore from "../stores/useSettingsStore";
@@ -8,11 +8,13 @@ import { translate } from "../i18n";
 import { isTorrentAddress } from "../utils/torrent-file-action.mjs";
 export function useIPC() {
   useEffect(() => {
-    const completionBatch = createCompletionBatch(({ count, latest }) => {
-      if (["all", "active", "completed"].includes(useUIStore.getState().activeTab)) return;
-      const language = useSettingsStore.getState().settings.language;
-      useUIStore.getState().notify(translate(language, count === 1 ? "workflow.downloaded" : "notifications.completedBatch", { name: latest, count }));
-    });
+    const onCompletionAlert = ({ count, latest, toast, sound }) => {
+      const settings = useSettingsStore.getState().settings;
+      if (toast && settings.notifications)
+        useUIStore.getState().notify(translate(settings.language, count === 1 ? "workflow.downloaded" : "notifications.completedBatch", { name: latest, count }));
+      if (sound && settings.completionSound)
+        playCompletionSound(settings.completionSoundStyle || "classic", settings.completionSoundVolume);
+    };
     const cleanups = [
       api.on("downloads:changed", (downloads) =>
         useDownloadStore.getState().setDownloads(downloads),
@@ -20,7 +22,7 @@ export function useIPC() {
       api.on("download:progress", ({ id, ...data }) =>
         useDownloadStore.getState().update(id, data),
       ),
-      api.on("download:complete", (data) => completionBatch.add(data.filename)),
+      api.on("download:completion-alert", onCompletionAlert),
       api.on("download:error", (data) => {
         const requiresAuthentication =
           data.code === "AUTH_REQUIRED" ||
@@ -59,6 +61,6 @@ export function useIPC() {
       ),
       api.on("menu:add-download", () => useUIStore.getState().setAddModal({})),
     ];
-    return () => { completionBatch.clear(); cleanups.forEach((cleanup) => cleanup()); };
+    return () => { cleanups.forEach((cleanup) => cleanup()); };
   }, []);
 }

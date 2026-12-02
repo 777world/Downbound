@@ -804,6 +804,7 @@
   "media.segment.liveUnavailable": "La sélection de segments n'est pas disponible pour les flux en direct.",
   "media.segment.durationUnavailable": "Une durée vidéo fiable n'est pas disponible, donc la sélection de segment est cachée.",
   "media.originalFileOnly": "Téléchargez le fichier original. La conversion et le découpage ne sont pas disponibles pour cette source.",
+  "media.providerRecordingNotice": "Enregistre automatiquement à la fin de la durée choisie ou du flux. L’annulation supprime l’enregistrement inachevé ; une reprise démarre une nouvelle fenêtre en direct.",
   "media.recordingDuration": "Durée d’enregistrement",
   "media.recordingNotice": "Enregistre depuis le direct jusqu’à la durée choisie ou la fin du flux. Un segment manquant arrête l’enregistrement ; une pause peut faire perdre la fenêtre du direct.",
   "media.finishRecording": "Terminer l’enregistrement",

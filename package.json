@@ -1,6 +1,6 @@
 {
   "name": "downbound",
-  "version": "2.7.3",
+  "version": "1.0.0",
   "description": "Downbound for Windows: manage file, media, torrent and browser downloads.",
   "main": "src/main/main.js",
   "author": "Downbound Team",
@@ -24,7 +24,7 @@
     "dist": "npm run build:win",
     "test": "node --test --test-concurrency=1 tests/*.test.js src/main/**/*.test.js src/renderer/**/*.test.mjs",
     "test:ui": "node scripts/test-ui.js",
-    "test:social-scroll": "node --test --test-concurrency=1 tests/browser/social-scroll-browser.test.js tests/browser/tiktok-static-feed.test.js tests/browser/tiktok-passive-feed.test.js",
+    "test:social-scroll": "node --test --test-concurrency=1 tests/browser/social-scroll-browser.test.js tests/browser/tiktok-static-feed.test.js tests/browser/tiktok-passive-feed.test.js tests/browser/vimeo-overlay-browser.test.js",
     "test:ui:local": "node scripts/run-local-ui.js full",
     "test:queue-ui": "node scripts/run-local-ui.js queue",
     "test:selection-ui": "node scripts/test-download-selection.js",

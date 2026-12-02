@@ -62,6 +62,20 @@ export default function WelcomeSetup() {
       fixedActions
     >
       <div className="dialog-body welcome-setup">
+        <label>
+          {t("enhance.language")}
+          <Select
+            value={settings.language}
+            disabled={busy}
+            onChange={(e) => run(() => save("language", e.target.value))}
+          >
+            {languages.map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.nativeName || l.name}
+              </option>
+            ))}
+          </Select>
+        </label>
         <div className="welcome-motion" aria-label="Animated Downbound logo">
           <video
             ref={videoRef}
@@ -81,20 +95,6 @@ export default function WelcomeSetup() {
             />
           </video>
         </div>
-        <label>
-          {t("enhance.language")}
-          <Select
-            value={settings.language}
-            disabled={busy}
-            onChange={(e) => run(() => save("language", e.target.value))}
-          >
-            {languages.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.nativeName || l.name}
-              </option>
-            ))}
-          </Select>
-        </label>
         <label>
           {t("settings.theme.title")}
           <Select

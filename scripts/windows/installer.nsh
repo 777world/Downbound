@@ -17,6 +17,20 @@
   ${EndIf}
 !macroend
 !macro customInstall
+  ; Give inventory tools an explicit, authoritative product location.
+  ; Do not infer ownership from old product names or shared publisher metadata.
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" "DisplayName" "Downbound"
+  ; The updater downloads verified complete wrapped installers. Its inner
+  ; NSIS copy is not a matching differential base and need not be retained.
+  ${If} $installMode == "all"
+    SetShellVarContext current
+  ${EndIf}
+  Delete "$LOCALAPPDATA\downbound-updater\installer.exe"
+  RMDir "$LOCALAPPDATA\downbound-updater"
+  ${If} $installMode == "all"
+    SetShellVarContext all
+  ${EndIf}
   ; Only the installed NSIS Setup EXE participates in the GitHub updater.
   ; MSI, portable and Store installs intentionally have no marker.
   FileOpen $0 "$INSTDIR\resources\downbound-github-updates" w
@@ -65,6 +79,14 @@
 !macroend
 !macro customUnInstall
   ${IfNot} ${isUpdated}
+    ${If} $installMode == "all"
+      SetShellVarContext current
+    ${EndIf}
+    Delete "$LOCALAPPDATA\downbound-updater\installer.exe"
+    RMDir "$LOCALAPPDATA\downbound-updater"
+    ${If} $installMode == "all"
+      SetShellVarContext all
+    ${EndIf}
     ; The interactive WPF uninstaller already handled this as a visible stage.
     ClearErrors
     ${GetParameters} $R0

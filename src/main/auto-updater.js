@@ -55,6 +55,10 @@ function configureAutoUpdater({
   updater ||= require("electron-updater").autoUpdater;
   updater.autoDownload = false;
   updater.autoInstallOnAppQuit = false;
+  // Published releases use a WPF wrapper around NSIS. The inner NSIS engine
+  // cached by electron-builder is not the published wrapper's delta base.
+  // Use verified full updates rather than retaining an unusable duplicate EXE.
+  updater.disableDifferentialDownload = true;
   let state = { status: "idle" };
   let releasePage = null;
   let availabilityPromise = Promise.resolve();
@@ -192,4 +196,16 @@ function configureAutoUpdater({
     install: () => updater.quitAndInstall(),
   };
 }
-module.exports = { compareVersions, configureAutoUpdater };
+// The full updater dependency graph is unnecessary until a check or update
+// is requested. A status read must not load it.
+function configureLazyAutoUpdater(options, factory=configureAutoUpdater) {
+  let instance;
+  const get=()=>instance ||= factory(options);
+  return {
+    getState:()=>instance?.getState() || {status:"idle"},
+    check:()=>get().check(),
+    download:()=>get().download(),
+    install:()=>get().install(),
+  };
+}
+module.exports = { compareVersions, configureAutoUpdater, configureLazyAutoUpdater };

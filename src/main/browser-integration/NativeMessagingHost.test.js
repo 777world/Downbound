@@ -168,3 +168,48 @@ test("Windows bridge cleanup removes legacy helper files while preserving unrela
     "keep",
   );
 });
+
+test("installed NSIS bridge uses the packaged launcher, migrates duplicate only after both manifests, and preserves credentials", async t => {
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),"downbound-installed-native-"));
+  t.after(()=>fs.rm(root,{recursive:true,force:true}));
+  const appData=path.join(root,"roaming"), userDataPath=path.join(appData,"downbound");
+  const appPath=path.join(root,"install","Downbound.exe");
+  const binPath=path.join(path.dirname(appPath),"resources","bin");
+  await fs.mkdir(binPath,{recursive:true});
+  await fs.writeFile(path.join(path.dirname(binPath),"downbound-github-updates"),"nsis-github");
+  const packaged=path.join(binPath,"Downbound.NativeHost.exe");
+  await fs.writeFile(packaged,"packaged helper");
+  const token="f".repeat(64);
+  const registry=new Map();
+  const host=new NativeMessagingHost({appData,userDataPath,appPath,binPath,isPackaged:true,platform:"win32",token,registryViews:["64"],
+    run:async(_,args)=>{
+      const key=args[1]+args.at(-1);
+      if(args[0]==="add") registry.set(key,args[args.indexOf("/d")+1]);
+      else if(args[0]==="query"){if(!registry.has(key))throw Error("absent");return {stdout:"REG_SZ "+registry.get(key)};}
+      else if(args[0]==="delete") registry.delete(key);
+      return {stdout:""};
+    }});
+  host.sourceHost=path.join(root,"native-host.js");await fs.writeFile(host.sourceHost,"");
+  await fs.mkdir(host.base,{recursive:true});
+  const duplicate=path.join(host.base,"Downbound.NativeHost.exe");
+  await fs.writeFile(duplicate,"old copy");
+  await fs.writeFile(path.join(host.base,"unrelated.txt"),"keep");
+  const chrome=await host.register("chrome");
+  assert.equal(chrome.hostPath,packaged);
+  await assert.rejects(host.removeRedundantWindowsLauncher(),/ENOENT/);
+  assert.equal(await fs.readFile(duplicate,"utf8"),"old copy");
+  await host.register("firefox");
+  assert.equal((await host.check("chrome")).registered,true);
+  await host.removeRedundantWindowsLauncher();
+  await assert.rejects(fs.access(duplicate),/ENOENT/);
+  assert.equal(await fs.readFile(packaged,"utf8"),"packaged helper");
+  assert.equal(await fs.readFile(path.join(host.base,"unrelated.txt"),"utf8"),"keep");
+  assert.equal(JSON.parse(await fs.readFile(path.join(host.base,"bridge-config.json"),"utf8")).token,token);
+  const portable=new NativeMessagingHost({appData,userDataPath,appPath,binPath,isPackaged:false,platform:"win32",token});
+  assert.equal(portable.installedLauncher,null);
+  const migrated=new NativeMessagingHost({appData,userDataPath:path.join(appData,"previous-profile"),appPath,binPath,isPackaged:true,platform:"win32",token});
+  assert.equal(migrated.installedLauncher,null);
+  assert.equal((await host.unregisterAll()).removed,true);
+  assert.equal(registry.size,0);
+  assert.equal(await fs.readFile(packaged,"utf8"),"packaged helper");
+});

@@ -279,6 +279,7 @@
   "media.segment.liveUnavailable": "ライブストリームのセグメント選択は利用できません。",
   "media.segment.durationUnavailable": "信頼できるビデオの持続期間が利用できなくなったので、セグメントの選択は隠されます。",
   "media.originalFileOnly": "元のファイルをダウンロードします。このソースでは変換とトリミングは利用できません。",
+  "media.providerRecordingNotice": "指定時間または配信終了時に自動保存します。キャンセルすると未完了の録画は破棄され、再開すると新しいライブ区間から開始します。",
   "media.recordingDuration": "録画時間",
   "media.recordingNotice": "ライブ位置から指定時間または配信終了まで録画します。欠落したセグメントで録画を停止し、一時停止するとライブウィンドウを失う場合があります。",
   "media.finishRecording": "録画を終了",

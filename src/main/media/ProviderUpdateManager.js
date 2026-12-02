@@ -1,7 +1,6 @@
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { randomUUID, createHash } = require("node:crypto");
-const { Updater } = require("tuf-js");
 const { compareVersions, isValidVersion } = require("./MediaProviderRegistry");
 
 const MAX_MANIFEST_BYTES = 32 * 1024;
@@ -206,7 +205,7 @@ class ProviderUpdateManager {
     coreVersion,
     extensionProtocol = 2,
     allowHttpForTests = false,
-    updaterFactory = (options) => new Updater(options),
+    updaterFactory = (options) => new (require("tuf-js").Updater)(options),
     now = () => Date.now(),
   } = {}) {
     this.registry = registry;

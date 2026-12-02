@@ -44,7 +44,7 @@ const { validateUrl } = require("./engine/utils");
 const { BrowserPayloads } = require("./browser-integration/BrowserPayloads");
 const themes = require("../shared/themes.json");
 const { postLink, socialSite } = require("../extension/social-links");
-const {publicMediaSite,redditPostId,redditManifest}=require("../extension/site-downloads");
+const {publicMediaSite,redditPostId,redditManifest,vimeoOverlaySource}=require("../extension/site-downloads");
 
 // The browser extension mirrors the desktop palette, so the bridge sends the
 // resolved tokens rather than a theme name the extension cannot resolve.
@@ -115,7 +115,7 @@ async function createServices({
   // The transport is fixed for this service lifetime so changing a preference
   // cannot disrupt a shared client with active or paused torrents.
   const torrentTransport = settings.get("torrentTransport");
-  const mediaTools = new MediaToolsManager({ userDataPath, binPath });
+  const mediaTools = new MediaToolsManager({ userDataPath, binPath, appPath, isPackaged: isPackaged && !isPortable });
   const vpnGuard = new VpnKillSwitchService({binPath,userDataPath,isPackaged});
   await mediaTools.initialize();
   const mediaDetector = new MediaDetector({
@@ -286,8 +286,10 @@ async function createServices({
     if (request.overlayFormats || request.overlayAnalysisId) {
       const nativeReddit=redditManifest(request.url);
       const site=publicMediaSite(request.url);
-      const publicOverlay=(nativeReddit||(site==="reddit"&&redditPostId(request.url))) && (()=>{try{const page=new URL(request.page);return page.protocol==="https:" && ["www.reddit.com","reddit.com","old.reddit.com"].includes(page.hostname) && !page.username && !page.password && !page.port && (nativeReddit||!redditPostId(request.page)||redditPostId(request.page)===redditPostId(request.url));}catch{return false;}})();
-      const post = publicOverlay ? request.url : postLink(request.url, request.url);
+      const vimeoOverlay = vimeoOverlaySource(request.url, request.page);
+      const redditOverlay=(nativeReddit||(site==="reddit"&&redditPostId(request.url))) && (()=>{try{const page=new URL(request.page);return page.protocol==="https:" && ["www.reddit.com","reddit.com","old.reddit.com"].includes(page.hostname) && !page.username && !page.password && !page.port && (nativeReddit||!redditPostId(request.page)||redditPostId(request.page)===redditPostId(request.url));}catch{return false;}})();
+      const publicOverlay = Boolean(redditOverlay || vimeoOverlay);
+      const post = vimeoOverlay || (redditOverlay ? request.url : postLink(request.url, request.url));
       if (
         request.kind !== "media" ||
         !post ||
@@ -297,6 +299,7 @@ async function createServices({
         throw new Error("Open the social video post to choose its quality.");
       if (request.overlayFormats) {
         const info = await mediaDetector.getFormats(post);
+        if (vimeoOverlay && info.live) throw new Error("Use Media Studio to choose a recording duration for this live video.");
         const formats = info.formats
           .filter(
             (format) =>
@@ -322,6 +325,7 @@ async function createServices({
       const analysis = mediaDetector.analysis(request.overlayAnalysisId);
       if (
         analysis.originalUrl !== post ||
+        (vimeoOverlay && analysis.live) ||
         !analysis.formats.some(
           (format) =>
             format.formatId === request.overlayFormatId &&
@@ -949,6 +953,16 @@ async function createServices({
     prepareBrowser,
     setupInstalledBrowsers,
     clearTemporaryFiles,
+    async releaseIdleResources() {
+      if(manager.hasActiveTransfers()) return false;
+      // Worker ownership, not just the visible queue status, is authoritative:
+      // paused torrents or pending control commands must not be disconnected.
+      mediaDetector.releaseIdleMetadata();
+      if(debrid.preview && !debrid.busy && debrid.preview.expires<=Date.now())
+        debrid.preview=null;
+      await Promise.all([httpWorker.retireIfIdle(),torrentWorker.retireIfIdle()]);
+      return true;
+    },
     async close() {
       await phonePairing.stop();
       debrid.close();

@@ -88,7 +88,12 @@ async function run() {
       fileMustExist: true,
     });
     const fixture = await fixtureServer(t, { size: 1024 * 1024 });
-    native = spawn(path.join(base, "Downbound.NativeHost.exe"), [], {
+    const manifest = JSON.parse(await fs.readFile(path.join(base,"com.downbound.native.chromium.json"),"utf8"));
+    assert.equal(manifest.name,"com.downbound.native");
+    const installedLauncher = path.join(path.dirname(executable),"resources","bin","Downbound.NativeHost.exe");
+    const copiedLauncher = path.join(base,"Downbound.NativeHost.exe");
+    assert.ok([installedLauncher,copiedLauncher].some(p=>p.toLowerCase()===manifest.path.toLowerCase()));
+    native = spawn(manifest.path, [], {
       stdio: ["pipe", "pipe", "pipe"],
       windowsHide: true,
     });

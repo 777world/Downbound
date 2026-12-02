@@ -68,22 +68,61 @@ public static class InstallationState
         catch (IOException) { return null; }
     }
 
-    /// <summary>Count of HKCU uninstall entries that display as Downbound — must be 0 or 1.</summary>
-    public static int CountEntries()
+    /// <summary>Finds canonical and potentially conflicting registrations for diagnostics only.</summary>
+    public static IReadOnlyList<ExistingInstallation> FindRelatedEntries(string installDirectory)
     {
-        try
-        {
-            using var root = Registry.CurrentUser.OpenSubKey(UninstallRoot);
-            if (root is null) return 0;
-            return root.GetSubKeyNames().Count(n =>
-                Read(n)?.DisplayName is { } dn && IsProduct(dn));
-        }
-        catch (System.Security.SecurityException) { return 0; }
+        using var root = Registry.CurrentUser.OpenSubKey(UninstallRoot);
+        if (root is null) return Array.Empty<ExistingInstallation>();
+        return root.GetSubKeyNames().Select(Read)
+            .OfType<ExistingInstallation>()
+            .Where(entry => IsRelatedEntry(entry, installDirectory))
+            .ToArray();
     }
 
-    private static bool IsProduct(string name) =>
-        string.Equals(name, Product.ProductName, StringComparison.OrdinalIgnoreCase) ||
-        string.Equals(name, Product.LegacyProductName, StringComparison.OrdinalIgnoreCase);
+    internal static bool IsRelatedEntry(ExistingInstallation entry, string installDirectory)
+    {
+        if (string.Equals(entry.KeyName, Product.RegistryGuid, StringComparison.OrdinalIgnoreCase) ||
+            (entry.DisplayName is { } name && IsProduct(name)))
+            return true;
+
+        // A renamed or stale entry may refer to our actual uninstaller even
+        // though its display name differs. Match the exact executable path;
+        // never claim ownership solely from a shared publisher or directory.
+        foreach (var filename in new[] { Product.ShellUninstallerFileName, Product.EngineUninstallerFileName, Product.ExecutableName })
+        {
+            var expected = Path.Combine(installDirectory, filename);
+            if (CommandTargets(entry.UninstallString, expected) ||
+                CommandTargets(entry.QuietUninstallString, expected))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool CommandTargets(string? command, string expected)
+    {
+        if (string.IsNullOrWhiteSpace(command)) return false;
+        var text = command.TrimStart();
+        foreach (var prefix in new[] { "\"" + expected + "\"", expected })
+        {
+            if (text.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
+                (text.Length == prefix.Length || char.IsWhiteSpace(text[prefix.Length])))
+                return true;
+        }
+        return false;
+    }
+
+    private static bool IsProduct(string name)
+    {
+        if (string.Equals(name, Product.ProductName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(name, Product.LegacyProductName, StringComparison.OrdinalIgnoreCase))
+            return true;
+        // NSIS normally registers "Downbound 2.7.3", not just "Downbound".
+        return System.Text.RegularExpressions.Regex.IsMatch(name,
+            @"^" + System.Text.RegularExpressions.Regex.Escape(Product.ProductName) +
+            @"\s+\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]+)?$",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase |
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
 
     public static bool UninstallKeyExists()
     {

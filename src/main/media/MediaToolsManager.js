@@ -6,6 +6,18 @@ const { createHash, randomUUID } = require("node:crypto");
 const { Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const manifest = require("../../shared/tools-manifest.json");
+const { installedWindowsLauncher } = require("../browser-integration/NativeMessagingHost");
+
+function managedInstalledTool({userDataPath,binPath,appPath,isPackaged,platform,
+    appData=process.env.APPDATA,localAppData=process.env.LOCALAPPDATA}={}) {
+  if (!localAppData || !installedWindowsLauncher({userDataPath,binPath,appPath,isPackaged,platform,appData}))
+    return null;
+  // Only the normal per-user installation is known to be writable. Do not
+  // put mutable dependencies in Program Files, Store or portable packages.
+  const expected=path.join(localAppData,"Programs","Downbound","Downbound.exe");
+  return path.resolve(appPath).toLowerCase()===path.resolve(expected).toLowerCase()
+    ? path.join(binPath,"yt-dlp.exe") : null;
+}
 
 const assetFor = (platform = process.platform, arch = process.arch) => {
   const asset = manifest.ytDlp.assets[`${platform}-${arch}`];
@@ -73,6 +85,10 @@ class MediaToolsManager {
     arch = process.arch,
     toolManifest = manifest,
     responseFactory = openResponse,
+    appPath = process.execPath,
+    isPackaged = false,
+    appData = process.env.APPDATA,
+    localAppData = process.env.LOCALAPPDATA,
   } = {}) {
     this.platform = platform;
     this.arch = arch;
@@ -80,10 +96,11 @@ class MediaToolsManager {
     this.responseFactory = responseFactory;
     this.binPath = binPath || "";
     this.asset = this.manifest.ytDlp.assets[`${platform}-${arch}`] || null;
-    this.managedPath =
-      userDataPath && this.asset
-        ? path.join(userDataPath, "tools", this.asset.name)
-        : "";
+    this.legacyPath = userDataPath && this.asset
+      ? path.join(userDataPath,"tools",this.asset.name) : "";
+    this.installedPath = this.asset?.name === "yt-dlp.exe"
+      ? managedInstalledTool({userDataPath,binPath,appPath,isPackaged,platform,appData,localAppData}) : null;
+    this.managedPath = this.installedPath || this.legacyPath;
     this.activePath = null;
     this.updateAvailable = false;
     this.installController = null;
@@ -98,7 +115,33 @@ class MediaToolsManager {
       (await this.verified(this.managedPath, asset.sha256))
     ) {
       this.activePath = this.managedPath;
+      await this.cleanMigratedTools();
       return this.status();
+    }
+    // A verified tool from an older release or the installer upgrade staging
+    // area is migrated atomically; never execute a recovery file directly.
+    if (this.installedPath && this.legacyPath) {
+      for (const source of [this.legacyPath,`${this.legacyPath}.upgrade-${asset.sha256}`]) {
+        if (!(await this.regularFile(source)) || !(await this.verified(source,asset.sha256))) continue;
+        const stage=`${this.managedPath}.migration-${randomUUID()}`;
+        try {
+          await fsp.copyFile(source,stage,fs.constants.COPYFILE_EXCL);
+          if (!(await this.verified(stage,asset.sha256))) throw Error("Tool migration checksum mismatch");
+          await fsp.rename(stage,this.managedPath);
+          this.activePath=this.managedPath;
+          await this.cleanMigratedTools();
+          return this.status();
+        } catch {
+          await fsp.rm(stage,{force:true}).catch(()=>{});
+          // Preserve a valid legacy executable if permissions or a live
+          // process prevent moving it. The installed layout can retry later.
+          if (source===this.legacyPath) {
+            this.managedPath=this.legacyPath;
+            this.activePath=source;
+            return this.status();
+          }
+        }
+      }
     }
     const bundled = path.join(
       this.binPath,
@@ -114,10 +157,32 @@ class MediaToolsManager {
       : false;
     // Keep a prior managed install visible as installed and offer a verified
     // repair/update when its checksum no longer matches the app-approved build.
-    this.updateAvailable = managedFileExists && !this.activePath;
+    const legacyExists = this.installedPath && this.legacyPath &&
+      await this.regularFile(this.legacyPath);
+    const recoveryExists = this.installedPath && this.legacyPath &&
+      (await fsp.readdir(path.dirname(this.legacyPath)).catch(()=>[]))
+        .some(name=>/^yt-dlp\.exe\.upgrade-[a-f0-9]{64}$/i.test(name));
+    this.updateAvailable = Boolean((managedFileExists || legacyExists || recoveryExists) && !this.activePath);
     return this.status();
   }
 
+  async regularFile(file) {
+    return fsp.lstat(file).then(stat=>stat.isFile()&&!stat.isSymbolicLink(),()=>false);
+  }
+  async cleanMigratedTools() {
+    if (!this.installedPath || this.activePath !== this.installedPath || !this.legacyPath) return;
+    const folder=path.dirname(this.legacyPath);
+    const stat=await fsp.lstat(folder).catch(()=>null);
+    if (!stat?.isDirectory() || stat.isSymbolicLink()) return;
+    // The verified installed tool supersedes only Downbound's own previous
+    // tool and upgrade recovery copies. Leave unrelated user files alone.
+    for(const name of await fsp.readdir(folder).catch(()=>[])) {
+      if(name!=="yt-dlp.exe"&&!/^yt-dlp\.exe\.(?:upgrade-[a-f0-9]{64}|previous-\d+-[a-f0-9-]{36})$/i.test(name)) continue;
+      const candidate=path.join(folder,name);
+      if(await this.regularFile(candidate)) await fsp.rm(candidate,{force:true}).catch(()=>{});
+    }
+    await fsp.rmdir(folder).catch(()=>{});
+  }
   async verified(file, expected) {
     try {
       return (await sha256(file)) === expected;
@@ -196,6 +261,7 @@ class MediaToolsManager {
       // A prior yt-dlp process may still hold the backup executable open on
       // Windows. Installation is already complete; defer that harmless cleanup.
       if (oldMoved) await fsp.rm(backupPath, { force: true }).catch(() => {});
+      await this.cleanMigratedTools();
       return this.status();
     } catch (error) {
       await fsp.rm(tempPath, { force: true }).catch(() => {});
@@ -215,4 +281,4 @@ class MediaToolsManager {
   }
 }
 
-module.exports = { MediaToolsManager, assetFor, sha256 };
+module.exports = { MediaToolsManager, assetFor, sha256, managedInstalledTool };

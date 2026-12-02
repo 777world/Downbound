@@ -30,9 +30,24 @@ const {
 } = require("./settings/WindowsWakeSchedule");
 const { translate } = require("./translate");
 const { createCompletionBatch } = require("../shared/completion-batch.mjs");
+const { completionAlertPolicy } = require("../shared/completion-alert.mjs");
 const { Logger } = require("./utils/logger");
 const { ResponsivenessWatchdog } = require("./utils/responsiveness-watchdog");
-const { configureAutoUpdater } = require("./auto-updater");
+const { configureLazyAutoUpdater } = require("./auto-updater");
+const { DeepIdleController } = require("./deep-idle");
+let automaticUpdateTimer, startupUpdatePending = false;
+let updater;
+function scheduleForegroundUpdateCheck() {
+  if(!startupUpdatePending || !updater || automaticUpdateTimer || exiting ||
+      hiddenToTray || !win || win.isDestroyed() || !win.isVisible()) return;
+  automaticUpdateTimer=setTimeout(()=>{
+    automaticUpdateTimer=null;
+    if(exiting || hiddenToTray || !win || win.isDestroyed() || !win.isVisible()) return;
+    startupUpdatePending=false;
+    Promise.resolve().then(()=>updater.check()).catch(error=>log.warn("Update check:",error.message));
+  },5000);
+  automaticUpdateTimer.unref?.();
+}
 const { pathToFileURL } = require("node:url");
 const { installRendererSecurity } = require("./renderer-security");
 const {
@@ -100,6 +115,7 @@ function send(channel, data) {
 }
 function showWindow() {
   hiddenToTray = false;
+  deepIdle.update();
   if (!win || win.isDestroyed()) {
     if (services && !windowCreating) {
       windowCreating = createWindow({ forceShow: true })
@@ -181,15 +197,13 @@ function toggleWindow() {
   win.destroy();
 }
 
-function releaseUnusedMediaOnTrayIdle() {
-  // No renderer remains. Clear heavyweight analysis metadata only once
-  // the last transfer is inactive, including after pause/completion.
-  // Torrent seeding remains active and is never interrupted.
-  if (exiting || !hiddenToTray || !services || (win && !win.isDestroyed()))
-    return;
-  const busy = services.manager.hasActiveTransfers();
-  if (!busy) services.mediaDetector.releaseIdleMetadata();
-}
+const deepIdle = new DeepIdleController({
+  canIdle:()=>!exiting && hiddenToTray && !!services && !services.closing &&
+    (!win || win.isDestroyed()) && !services.manager.hasActiveTransfers(),
+  release:()=>services.releaseIdleResources(),
+  onError:error=>log.warn("Tray idle housekeeping:",error.message),
+});
+function releaseUnusedMediaOnTrayIdle() { deepIdle.update(); }
 async function createWindow({ forceShow = false } = {}) {
   win = new BrowserWindow({
     width: 1320,
@@ -237,6 +251,8 @@ async function createWindow({ forceShow = false } = {}) {
   });
   win.on("show", () => {
     hiddenToTray = false;
+    deepIdle.update();
+    scheduleForegroundUpdateCheck();
   });
   win.on("close", (event) => {
     if (
@@ -452,14 +468,23 @@ async function init() {
   services.events.on("event", send);
   let activeCompletionNotice;
   const completionBatch = createCompletionBatch(({ count, latest }) => {
-    if (exiting || !services.settings.get("notifications") || !Notification.isSupported()) return;
-    const language = services.settings.get("language");
+    if (exiting) return;
+    const preferences = services.settings.getAll();
+    const rendererReady = Boolean(win && !win.isDestroyed() && win.isVisible() &&
+      !win.isMinimized() && !win.webContents.isDestroyed() && !win.webContents.isLoadingMainFrame());
+    const alert = completionAlertPolicy({
+      ...preferences, rendererReady, focused: rendererReady && win.isFocused(),
+      nativeSupported: Notification.isSupported(),
+    });
+    if (alert.toast || alert.sound) send("download:completion-alert", {count, latest, toast: alert.toast, sound: alert.sound});
+    if (!alert.native) return;
+    const language = preferences.language;
     activeCompletionNotice?.close();
     const notice = new Notification({
       title: translate(language, "menu.downloadComplete"),
       body: count === 1 ? latest : translate(language, "notifications.completedBatch", { count }),
       icon: path.resolve(__dirname, "../../assets/icon.png"),
-      silent: true,
+      silent: alert.silent,
     });
     activeCompletionNotice = notice;
     notice.on("click", showWindow);
@@ -468,11 +493,12 @@ async function init() {
   });
   app.once("before-quit", () => completionBatch.clear());
   services.events.on("event", (channel, data) => {
-    if (channel === "download:complete" && testDataIndex < 0 && !selfTest && services.settings.get("notifications") && Notification.isSupported()) {
+    if (channel === "download:complete" && testDataIndex < 0 && !selfTest &&
+        (services.settings.get("notifications") || services.settings.get("completionSound"))) {
       completionBatch.add(data.filename || services.manager.requireItem(data.id).filename);
     }
   });
-  let updater = null;
+  updater = null;
   if (
     app.isPackaged &&
     !selfTest &&
@@ -482,7 +508,7 @@ async function init() {
       .then(() => true)
       .catch(() => false))
   ) {
-    updater = configureAutoUpdater({
+    updater = configureLazyAutoUpdater({
       mainWindow: () => win,
       currentVersion: app.getVersion(),
       fetchAsset: net.fetch.bind(net),
@@ -572,14 +598,9 @@ async function init() {
         log.warn("Browser integration auto-repair:", error.message),
       );
   }
-  if (updater && !selfTest)
-    setTimeout(
-      () =>
-        updater
-          .check()
-          .catch((error) => log.warn("Update check:", error.message)),
-      5000,
-    );
+  startupUpdatePending=Boolean(updater && !selfTest);
+  scheduleForegroundUpdateCheck();
+  deepIdle.update();
   if (selfTest) {
     const reportIndex = process.argv.indexOf("--report");
     const report = process.argv[reportIndex + 1];
@@ -795,6 +816,8 @@ else {
   app.on("before-quit", (event) => {
     exiting = true;
     responsivenessWatchdog.stop();
+    deepIdle.close();
+    clearTimeout(automaticUpdateTimer);
     clearTimeout(trayTooltipTimer);
     trayTooltipTimer = null;
     if (shutdownFinished || !services) return;

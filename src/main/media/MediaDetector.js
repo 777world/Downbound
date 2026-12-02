@@ -19,7 +19,7 @@ const { RedditManifestProvider } = require("./RedditManifestProvider");
 const {PublicMediaProvider}=require("./PublicMediaProvider");
 const {UniversalMediaProvider}=require("./UniversalMediaProvider");
 const {redditManifestIdentity}=require("../../shared/link-intake.mjs");
-const {redditPostId,vimeoPageId}=require("../../extension/site-downloads");
+const {redditPostId,vimeoPageId,publicMediaSite}=require("../../extension/site-downloads");
 
 const SOCIAL_CAPTURE_WAIT_MS = 1500;
 const SOCIAL_PLATFORMS = new Set(["tiktok", "instagram", "facebook"]);
@@ -79,9 +79,13 @@ class MediaDetector {
     return this.captures.resolve(url, captureId, source);
   }
   releaseIdleMetadata() {
-    // A new renderer must analyze its page again after tray teardown.
-    // Keep tiny short-lived playback captures for incoming browser requests.
-    this.analyses.clear();
+    // Browser quality menus may outlive the window. Retain every valid
+    // analysis ID and active capture until its original expiry, even in tray.
+    const cutoff=Date.now()-30*60*1000;
+    for(const [id,entry] of this.analyses)
+      if(entry.createdAt<cutoff)this.analyses.delete(id);
+    this.captures.sweep();
+    this.ytdlp.releaseExpiredMediaInfo?.();
   }
   async detect(url) {
     return this.getFormats(url);
@@ -384,6 +388,10 @@ class MediaDetector {
         ),
       };
     }
+    const providerRecording = format.providerLiveRecording === true;
+    if (providerRecording) {
+      if (!analysis.live || !["twitch","kick","bigo"].includes(publicMediaSite(analysis.originalUrl)) || ![60,300,900,1800,3600].includes(liveRecordingSeconds) || segment != null || audioFormatId || format.group !== "video" || !format.hasVideo || !format.hasAudio || format.mergeAudio) throw Error("Choose a supported recording duration and a combined video/audio format.");
+    } else if (liveRecordingSeconds !== undefined) throw Error("The selected format is not a bounded live recording.");
     let validatedSegment = null;
     if (segment != null) {
       if (format.group !== "video" || format.hasVideo === false)
@@ -470,6 +478,7 @@ class MediaDetector {
         formatHeight: Number(format.height) || null,
         mergeAudio: format.mergeAudio,
         live: analysis.live,
+        ...(providerRecording ? { recordingSeconds: liveRecordingSeconds } : {}),
         audioOnly: format.group === "audio",
         ext: format.ext,
         requestedContainer: validatedSegment ? container : requestedContainer,
