@@ -10,7 +10,7 @@ A Windows download manager for files, media and torrents. Resume transfers, orga
 
 [Installation & source builds](docs/INSTALL_WINDOWS.md) · [Releases](https://github.com/777world/Downbound/releases) · [Performance](#performance) · [Documentation](#documentation)
 
-Source available now. The first official Windows installer is pending final acceptance.
+Official Windows downloads are listed on [GitHub Releases](https://github.com/777world/Downbound/releases). The installer and portable edition are distributed with SHA-256 checksums.
 
 ## Downbound in action
 
@@ -99,7 +99,7 @@ Actual packaged desktop captures in dark and light mode.
 
 ## Getting started
 
-The inaugural public release is named **Downbound**. See [Releases](https://github.com/777world/Downbound/releases) for published installers when available. Numeric build metadata is retained for Windows and update compatibility; earlier QA builds are not public releases. Verify the published SHA-256 checksum before running an installer. For source builds, follow the [Windows installation and development guide](docs/INSTALL_WINDOWS.md).
+Download **Downbound.Setup.exe** or **Downbound.Portable.exe** from [Releases](https://github.com/777world/Downbound/releases). Verify the SHA-256 checksum before running either file. For source builds, see the [Windows installation and development guide](docs/INSTALL_WINDOWS.md).
 
 Downbound supports HTTP(S), FTP/FTPS, SFTP, MEGA, mirror plans, batch intake, named queues, scheduling, transfer limits, checksum verification and non-overwriting file publication.
 
@@ -117,7 +117,7 @@ npm run audit:locales -- --strict
 npm run build:win:candidate
 ```
 
-The candidate build stays local. Lightweight source checks run on main and pull requests. Full Windows installer and portable verification runs manually or for release pull requests; neither workflow publishes releases.
+The candidate build stays local. Lightweight source checks run on main and pull requests. Full Windows installer and portable verification runs manually or for release pull requests. Publication is separate and uses only approved, checksum-verified artifacts.
 
 ## Documentation
 

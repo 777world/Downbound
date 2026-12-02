@@ -2,7 +2,7 @@
 
 ## Install the desktop app
 
-This repository currently provides the Downbound source code; no installer has been published here yet. When an official release is approved, the Windows **Setup EXE** and its matching SHA-256 checksum file will be available from [GitHub Releases](https://github.com/777world/Downbound/releases).
+Use [GitHub Releases](https://github.com/777world/Downbound/releases) for official Windows downloads. The installer and portable launcher are supplied with SHA-256 checksums.
 
 1. Download `Downbound.Setup.exe` and the matching `SHA256SUMS.txt` from the same release.
 2. In PowerShell, run `Get-FileHash '.\Downbound.Setup.exe' -Algorithm SHA256` and compare the result with the published checksum. Do not run the file if it does not match.
@@ -12,7 +12,11 @@ This repository currently provides the Downbound source code; no installer has b
 
 The user-facing Setup EXE is the dark WPF shell with the supplied animated Downbound mark. It verifies and launches the original NSIS engine embedded inside it. NSIS remains responsible for installing application files, shortcuts, registration and the matching uninstaller shell.
 
-The installer is unsigned unless the release's Authenticode evidence says otherwise. A SmartScreen warning can therefore appear. A logo or icon is not a code signature.
+The inaugural Windows packages are unsigned. Windows SmartScreen may warn before launch. Verify the checksum and release source before proceeding.
+
+## Portable edition
+
+Download `Downbound.Portable.exe` and compare its SHA-256 hash against `SHA256SUMS.txt` from the same release. Run it directly without the installer. The portable launcher uses an isolated extraction directory; ordinary Windows user settings and browser integration are not guaranteed to be portable across computers. The installed edition is recommended for system integration.
 
 ## Browser integration
 
@@ -53,6 +57,10 @@ From the repository root:
 ```powershell
 npm ci --ignore-scripts
 npm run prepare:tools
+npm run download-ytdlp
+npx playwright install chromium
+node node_modules/electron/install.js
+node scripts/verify-test-prerequisites.js
 npm run build-extension
 npm test
 npm audit --audit-level=high
@@ -66,7 +74,7 @@ npm run build:renderer
 npm run build:setup-ui
 ```
 
-`npm test` is the complete Node test suite. The Windows Actions workflow runs it by manual dispatch only, in addition to the install/reinstall/uninstall harness and secret scan. A test definition is not evidence of a pass: inspect the exact Actions run and its retained logs/reports.
+`npm test` is the complete Node test suite. The Windows Actions workflow runs it on release pull requests and by manual dispatch, alongside the install/reinstall/uninstall harness, portable checks and secret scan. A test definition is not evidence of a pass: inspect the exact Actions run and its retained logs/reports.
 
 ## Build a local candidate
 
@@ -80,4 +88,4 @@ This produces a local candidate under `installer/artifacts/`. It is for developm
 
 The Windows verification workflow builds and tests candidate installers, assembles checksums and retains test artifacts. It does not publish GitHub Releases. Public release publication is a separate maintainer decision after review of the exact installer, update metadata and test evidence. See the [latest Windows workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) for current results.
 
-The current official workflow builds the NSIS Setup EXE. Do not infer that MSI or portable installers are available or tested.
+The verified Windows packages are the branded NSIS Setup EXE and the portable EXE. MSI is not part of the inaugural release.
