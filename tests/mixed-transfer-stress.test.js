@@ -97,8 +97,29 @@ test("mixed HTTP, torrent and live-HLS workloads overlap through Downbound engin
     const torrentOutput = path.join(root, "torrents");
     await fs.mkdir(output, { recursive: true });
     await fs.mkdir(torrentOutput, { recursive: true });
-    const httpFixture = await fixtureServer(t, { size: 16 * 1024 * 1024, delay: 20 });
+    // Gate the fixture responses, not the production engines: otherwise the
+    // short local HLS run can finish before torrent metadata is ready.
+    let releaseHttp, releaseLive;
+    const httpGate = new Promise(resolve => { releaseHttp = resolve; });
+    const liveGate = new Promise(resolve => { releaseLive = resolve; });
+    let liveSegmentResponses = 0;
+    const httpFixture = await fixtureServer(t, {
+      size: 16 * 1024 * 1024, delay: 40,
+      extra: async (req, _res, url) => {
+        if (url.pathname === "/file.bin" && req.method === "GET" && req.headers.range !== "bytes=0-0")
+          await httpGate;
+        return false;
+      },
+    });
     const liveFixture = await createLiveFixture(t, root, 12);
+    const gatedLiveRequest = async (url, options) => {
+      const response = await liveFixture.request(url, options);
+      if (/\.ts$/.test(new URL(url).pathname)) {
+        liveSegmentResponses++;
+        await liveGate;
+      }
+      return response;
+    };
     const { default: WebTorrent } = await import("webtorrent");
     const seeder = new WebTorrent({
       dht: false, tracker: false, lsd: false, utp: false,
@@ -174,7 +195,7 @@ test("mixed HTTP, torrent and live-HLS workloads overlap through Downbound engin
           filename: "mixed-live-" + index + ".mp4",
           tempPath: path.join(root, "live-work-" + index),
           binPath,
-        }, { request: liveFixture.request, pollDelay: async () => {} });
+        }, { request: gatedLiveRequest, pollDelay: async () => {} });
         engine.on("error", (_id, error) => { engine.testError = error; });
         liveEngines.push(engine);
       }
@@ -193,12 +214,14 @@ test("mixed HTTP, torrent and live-HLS workloads overlap through Downbound engin
           }
         }, 15000, "torrent metadata before peer injection");
       }
+      await waitFor(() => liveSegmentResponses > 0, 15000, "a real live segment response");
+      releaseHttp();
       let mixedOverlapObserved = false;
       const overlap = async () => {
         const active = (job) => ["connecting", "downloading", "processing", "seeding"].includes(
           services.manager.requireItem(job.id).status,
         );
-        const httpActive = httpJobs.some(active);
+        const httpActive = httpJobs.some(active) && httpFixture.state.active > 0;
         const torrentActive = torrentJobs.some(active);
         const liveActive = liveEngines.some((engine) =>
           ["connecting", "downloading", "processing"].includes(engine.status));
@@ -206,6 +229,7 @@ test("mixed HTTP, torrent and live-HLS workloads overlap through Downbound engin
         return mixedOverlapObserved;
       };
       await waitFor(overlap, 15000, "HTTP, torrent and live recording to overlap");
+      releaseLive();
       await Promise.all(liveTasks);
       await waitFor(
         () => [...httpJobs, ...torrentJobs].every((job) =>
@@ -258,6 +282,8 @@ test("mixed HTTP, torrent and live-HLS workloads overlap through Downbound engin
         },
       }));
     } finally {
+      releaseHttp();
+      releaseLive();
       clearInterval(sampler);
       await Promise.allSettled(liveEngines.map((engine) => engine.cancel?.()));
       await services?.close();

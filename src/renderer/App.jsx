@@ -68,8 +68,6 @@ import { BATCH_LIMIT, classifyLink, intakeLines, openLinkIntake } from "./utils/
 import DownloadDetails from "./components/DownloadDetails";
 import { Button, IconButton, Toasts } from "./components/ui";
 import { active, bytes } from "./utils/format";
-import { playCompletionSound } from "./utils/completion-sounds";
-import { createCompletionBatch } from "../shared/completion-batch.mjs";
 import { isTorrentAddress } from "./utils/torrent-file-action.mjs";
 import { startupTab } from "./utils/startup-route.mjs";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -242,7 +240,7 @@ function Sidebar({ version, platform, collapsed }) {
         <Nav id="themes" icon={LuPalette} label={t("nav.themes")} />
         <Nav id="settings" icon={LuSettings2} label={t("nav.settings")} />
         <div className="sidebar-version">
-          Downbound <span>{version}</span>
+          Downbound
         </div>
       </div>
     </aside>
@@ -428,7 +426,7 @@ function StatusBar({ version, bridge }) {
           {completed} {t("downloads.completedCount")}
         </span>
         <span className="statusbar-local">
-          {t("shell.storedLocally")} · {version}
+          {t("shell.storedLocally")}
         </span>
       </div>
     </footer>
@@ -733,21 +731,6 @@ export default function App() {
       clearTimeout(dismissTimer);
     };
   }, [settings.clipboardMonitoring]);
-  useEffect(() => {
-    if (!settings.completionSound) return;
-    const batch = createCompletionBatch(() => {
-      try {
-        playCompletionSound(
-          settings.completionSoundStyle || "classic",
-          settings.completionSoundVolume,
-        );
-      } catch {
-        /* audio is optional */
-      }
-    });
-    const unsubscribe = api.on("download:complete", (data) => batch.add(data));
-    return () => { batch.clear(); unsubscribe(); };
-  }, [settings.completionSound, settings.completionSoundStyle, settings.completionSoundVolume]);
   useEffect(() => {
     const handleDragEnter = (event) => {
       if (event.dataTransfer?.types?.includes("application/x-downbound-queue"))

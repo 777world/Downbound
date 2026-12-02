@@ -83,3 +83,30 @@ test("browser scroll fixture: 12 consecutive recycled player identities per plat
  console.log("Simulated scroll identity/bridge/router coverage: "+JSON.stringify(report));
  assert.equal(report.reduce((sum,r)=>sum+r.distinctPosts,0),36);
 });
+
+test("Facebook opaque worker player opens only its exact post quality and rejects recycled handles",{timeout:30000},async t=>{
+ const browser=await chromium.launch({channel:"chromium",headless:true});t.after(()=>browser.close());
+ const p=await browser.newPage({viewport:{width:900,height:600}});
+ const url="https://www.facebook.com/reel/2202394560311119/";
+ const post="https://www.facebook.com/watch/?v=2202394560311119";
+ await p.route("**/*",r=>r.request().isNavigationRequest()?r.fulfill({contentType:"text/html",body:'<!doctype html><article><video style="display:block;width:400px;height:480px"></video></article>'}):r.abort());
+ await p.goto(url);
+ await p.evaluate(post=>{
+  const attach=Element.prototype.attachShadow;Element.prototype.attachShadow=function(o){return attach.call(this,{...o,mode:"open"})};
+  const v=document.querySelector("video");let handle={[Symbol.toStringTag]:"MediaSourceHandle"},paused=false;
+  Object.defineProperties(v,{paused:{get:()=>paused},ended:{get:()=>false},readyState:{get:()=>4},currentSrc:{get:()=>""},srcObject:{get:()=>handle}});
+  window.pausePlayer=()=>{paused=true;v.dispatchEvent(new Event("pause",{bubbles:true}));};
+  window.requests=[];
+  window.chrome={storage:{local:{get:async()=>({}),set:async()=>{}},onChanged:{addListener:()=>{}}},runtime:{getURL:x=>x,sendMessage:async m=>{if(m.type==="download"){window.requests.push(m);return{success:true,id:"fixture"}}return null}}};
+  window.DownboundHydratedSocialPlaybackSources=p=>p===post?[{streamUrl:"https://video.fbcdn.net/exact-video.mp4",audioStreamUrl:"https://video.fbcdn.net/exact-audio.m4a",sourceType:"dash",mimeType:"application/dash+xml",height:480}]:[];
+  window.recycle=()=>{handle={[Symbol.toStringTag]:"MediaSourceHandle"};v.dispatchEvent(new Event("playing",{bubbles:true}));};
+ },post);
+ for(const f of ["social-links.js","overlay-preferences.js","injector.js"])await p.addScriptTag({path:path.resolve("src/extension",f)});
+ const button=p.getByRole("button",{name:"Send media to Downbound"});await button.waitFor({timeout:7000});
+ await p.evaluate(()=>window.pausePlayer());await button.waitFor({state:"visible",timeout:3000});await button.click();
+ const quality=p.getByRole("button",{name:/480p.*Video with audio/});await quality.waitFor({timeout:7000});await quality.click();
+ let requests=await p.evaluate(()=>window.requests);assert.equal(requests.length,1);assert.equal(requests[0].playback.postUrl,post);assert.equal(requests[0].playback.streamUrl,"https://video.fbcdn.net/exact-video.mp4");
+ await button.click();await quality.waitFor({timeout:7000});
+ await p.evaluate(()=>window.recycle());await quality.waitFor({state:"hidden",timeout:3000});
+ requests=await p.evaluate(()=>window.requests);assert.equal(requests.length,1);
+});

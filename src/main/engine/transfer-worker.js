@@ -260,6 +260,11 @@ class TransferWorker {
     this.idleTimer.unref?.();
   }
 
+  retireIfIdle() {
+    if (this.jobs.size !== 0 || !this.child) return Promise.resolve(false);
+    return this.close().then(()=>true);
+  }
+
   async close() {
     clearTimeout(this.idleTimer);
     const child = this.child;

@@ -3,7 +3,7 @@ const path = require("node:path");
 const { browsers } = require("./catalog");
 const { getBridgeIdentity, validIdentity } = require("./BridgeIdentity");
 const { ExtensionInstaller } = require("./ExtensionInstaller");
-const { NativeMessagingHost } = require("./NativeMessagingHost");
+const { NativeMessagingHost, installedWindowsLauncher } = require("./NativeMessagingHost");
 const {
   browserBridgeDirectory,
   desktopExitMarkerPath,
@@ -100,6 +100,9 @@ async function setupBrowserIntegration({
   );
   const nativeReady = results.every((result) => result.registered);
   if (nativeReady) {
+    await nativeHost.removeRedundantWindowsLauncher?.().catch(error =>
+      onProgress("redundant-launcher-cleanup", {error:error.message}),
+    );
     await nativeHost
       .removeLegacyWindowsBridge?.()
       .catch((error) =>
@@ -129,6 +132,7 @@ async function setupBrowserIntegration({
           version,
           appPath,
           protocol: 2,
+          launcherLayout: 1,
           provisionedAt: report.date,
           nativeReady,
         },
@@ -155,6 +159,7 @@ async function browserIntegrationNeedsRepair({
     );
     if (
       state.protocol !== 2 ||
+      state.launcherLayout !== 1 ||
       state.version !== version ||
       path.resolve(state.appPath) !== path.resolve(appPath)
     )
@@ -191,14 +196,21 @@ async function browserIntegrationNeedsRepair({
         path.resolve(nativeConfig.executable) !== path.resolve(appPath)
       )
         return true;
-      await fs.access(
-        path.join(
-          browserBridgeDirectory(userDataPath),
-          process.platform === "win32"
-            ? "Downbound.NativeHost.exe"
-            : "downbound-native-host",
-        ),
-      );
+      const binPath = path.join(path.dirname(appPath), "resources", "bin");
+      const installed = installedWindowsLauncher({userDataPath, appPath, binPath, isPackaged:true});
+      const expected = installed || path.join(browserBridgeDirectory(userDataPath),
+        process.platform === "win32" ? "Downbound.NativeHost.exe" : "downbound-native-host");
+      await fs.access(expected);
+      if (installed) {
+        for (const family of ["chromium","firefox"]) {
+          const manifest = JSON.parse(await fs.readFile(path.join(browserBridgeDirectory(userDataPath),
+            `com.downbound.native.${family}.json`), "utf8"));
+          if (path.resolve(manifest.path).toLowerCase() !== path.resolve(expected).toLowerCase()) return true;
+        }
+        // A previously locked redundant launcher must get another cleanup try.
+        if (await fs.lstat(path.join(browserBridgeDirectory(userDataPath),"Downbound.NativeHost.exe"))
+          .then(stat => stat.isFile() && !stat.isSymbolicLink(), () => false)) return true;
+      }
     }
     return false;
   } catch {

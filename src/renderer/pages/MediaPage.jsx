@@ -1282,7 +1282,7 @@ export default function MediaPage({
                   </dl>
                   {destinationField}
                   {audioTrackField}
-                  {format?.liveRecording && <label className="field">{t("media.recordingDuration")}<Select value={liveRecordingSeconds} onChange={event=>setLiveRecordingSeconds(Number(event.target.value))}>{[60,300,900,1800,3600].map(seconds=><option key={seconds} value={seconds}>{seconds/60} min</option>)}</Select><small>{t("media.recordingNotice")}</small></label>}
+                  {format?.liveRecording && <label className="field">{t("media.recordingDuration")}<Select value={liveRecordingSeconds} onChange={event=>setLiveRecordingSeconds(Number(event.target.value))}>{[60,300,900,1800,3600].map(seconds=><option key={seconds} value={seconds}>{seconds/60} min</option>)}</Select><small>{t(format.providerLiveRecording ? "media.providerRecordingNotice" : "media.recordingNotice")}</small></label>}
                   {canTrim && (
                     <Button
                       id="open-media-trim"

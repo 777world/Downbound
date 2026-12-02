@@ -40,6 +40,7 @@ function fixture(t, { result, response = { ok: true }, failure } = {}) {
     },
     logger: { warn() {}, error() {} },
   });
+  assert.equal(updater.disableDifferentialDownload, true);
   t.after(() => updater.removeAllListeners());
   return { client, published };
 }
@@ -93,6 +94,7 @@ test("an equal version is reported as current without probing an installer", asy
       assert.fail("same-version update must not probe an asset"),
     logger: { warn() {} },
   });
+  assert.equal(updater.disableDifferentialDownload, true);
   t.after(() => updater.removeAllListeners());
   assert.deepEqual(await client.check(), { status: "current" });
 });
@@ -118,6 +120,7 @@ test("a stable published Setup EXE remains discoverable without the updater feed
     openRelease: (url) => opened.push(url),
     logger: { warn() {} },
   });
+  assert.equal(updater.disableDifferentialDownload, true);
   t.after(() => updater.removeAllListeners());
   assert.deepEqual(await client.check(), { status: "available", version: "2.6.1", manual: true });
   await client.download();
@@ -137,6 +140,7 @@ test("the inaugural release supports an unnumbered tag with a validated build ve
     fetchAsset: async () => ({ ok: true, json: async () => release }),
     openRelease: (url) => opened.push(url), logger: { warn() {} },
   });
+  assert.equal(updater.disableDifferentialDownload, true);
   t.after(() => updater.removeAllListeners());
   assert.deepEqual(await client.check(), { status: "available", version: "2.7.3", manual: true });
   await client.download();

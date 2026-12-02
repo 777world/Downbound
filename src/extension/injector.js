@@ -312,6 +312,11 @@
         hideQualities();
         button.focus();
         if (isCurrent()) void onClick();
+        else {
+          shadowLabel("Video changed");
+          button.title = "The selected player changed. Open the quality menu again.";
+          setTimeout(() => shadowLabel("Downbound"), 2500);
+        }
       });
       qualityPanel.append(option);
     };
@@ -474,7 +479,7 @@
   }
   function activate(video) {
     if (!globallyEnabled || isDismissed()) return;
-    const source = video.currentSrc || video.src;
+    const source = globalThis.DownboundSocialLinks.socialPlayerSourceIdentity(video,location.href);
     const post=onReddit()?globalThis.DownboundSiteDownloads.redditVideoPost(video,location.href):globalThis.DownboundSocialLinks.postForMediaElement(video,location.href);
     if(onReddit()&&!post)return;
     const feedId = globalThis.DownboundSocialLinks.tiktokFeedPlayerId(video, location.href);
@@ -510,7 +515,44 @@
     return [...videos];
   }
   const onReddit=()=>/(^|\.)reddit\.com$/i.test(location.hostname);
+  // Vimeo may already be paused before document_idle, with the video covered by
+  // its own controls. Do not depend on pointer events reaching the video node.
+  // Only a unique, visible player with a media source on an exact Vimeo video page is
+  // eligible; never infer a player from a generic landing page or a poster.
+  function exactVisibleVimeoPlayer() {
+    const links=globalThis.DownboundSiteDownloads;
+    if(!links?.vimeoOverlaySource(location.href,location.href))return null;
+    // This is public page analysis, not capture of the player's media bytes.
+    // An exact Vimeo document with one visible attached player can expose
+    // qualities before playback metadata is ready. The desktop still checks
+    // the exact URL, availability, non-DRM formats and download selection.
+    // Count all visible players first so an unready second player is ambiguous.
+    const players=[...document.querySelectorAll("video")].filter(video=>{
+      const r=video.getBoundingClientRect(),style=getComputedStyle(video);
+      return video.isConnected&&r.width>=180&&r.height>=100&&
+        style.display!=="none"&&style.visibility!=="hidden"&&Number(style.opacity)>0&&
+        Math.min(r.right,innerWidth)>Math.max(r.left,0)&&Math.min(r.bottom,innerHeight)>Math.max(r.top,0);
+    });
+    if(players.length!==1)return null;
+    const player=players[0];
+    return !player.ended&&!player.mediaKeys&&!!(player.currentSrc||player.src)?player:null;
+  }
   function activateExistingPlayback() {
+    if(globalThis.DownboundSiteDownloads?.vimeoOverlaySource(location.href,location.href)){
+      const player=exactVisibleVimeoPlayer();
+      if(player)activate(player);
+      else if(current){current=null;hide();}
+      return;
+    }
+    const socialSite = globalThis.DownboundSocialLinks?.socialSite(location.href);
+    if (["tiktok", "instagram", "facebook"].includes(socialSite)) {
+      const player = globalThis.DownboundSocialLinks.activeSocialFeedVideo(
+        document.querySelectorAll("video"), location.href, { width: innerWidth, height: innerHeight, allowPaused: true },
+      );
+      if (player) activate(player);
+      else if (current) { current = null; hide(); }
+      return;
+    }
     const candidates = (onReddit()?redditVideos():[...document.querySelectorAll("video")]).filter(
       (video) => {
         if ((!onReddit() && video.paused) || video.ended || (!onReddit() && video.readyState < 2)) return false;
@@ -568,17 +610,28 @@
     "pointerover",
     (event) => {
       const video=event.composedPath?.().find(node=>node instanceof HTMLVideoElement||(onReddit()&&/^shreddit-player/.test(node?.localName||"")));
-      if(video)activate(video);
+      const social = globalThis.DownboundSocialLinks?.socialSite(location.href);
+      if(globalThis.DownboundSiteDownloads?.vimeoOverlaySource(location.href,location.href)) refreshVisiblePlayer();
+      else if(["tiktok","instagram","facebook"].includes(social)) {
+        const player=globalThis.DownboundSocialLinks.activeSocialFeedVideo(
+          document.querySelectorAll("video"),location.href,{width:innerWidth,height:innerHeight,allowPaused:true},
+        );
+        if(player)activate(player); else refreshVisiblePlayer();
+      }
+      else if(video)activate(video);
       else if(onReddit())refreshVisiblePlayer();
     },
     true,
   );
-  for (const eventName of ["play", "playing", "timeupdate", "loadedmetadata"])
+  for (const eventName of ["play", "playing", "pause", "timeupdate", "loadedmetadata", "loadeddata", "seeked"])
     document.addEventListener(
       eventName,
       (event) => {
         if (!(event.target instanceof HTMLVideoElement)) return;
-        if (eventName === "timeupdate" || eventName === "loadedmetadata")
+        const social = globalThis.DownboundSocialLinks?.socialSite(location.href);
+        if (globalThis.DownboundSiteDownloads?.vimeoOverlaySource(location.href,location.href) ||
+            ["tiktok","instagram","facebook"].includes(social) ||
+            eventName === "timeupdate" || eventName === "loadedmetadata")
           activateExistingPlayback();
         else activate(event.target);
       },
@@ -603,21 +656,34 @@
     if (!video) return;
     const page = location.href;
     if(onReddit()){await redditQualityPicker(video,page);return;}
+    if (globalThis.DownboundSiteDownloads?.publicMediaSite(page) === "vimeo") {
+      const source = globalThis.DownboundSiteDownloads.vimeoOverlaySource(page, page);
+      const initialSource = video.currentSrc || video.src;
+      const valid = () => Boolean(source && globallyEnabled && current === video && video.isConnected &&
+        location.href === page && (video.currentSrc || video.src) === initialSource && exactVisibleVimeoPlayer() === video);
+      if (!valid()) { shadowLabel("Unavailable"); return; }
+      await publicQualityPicker(source, valid);
+      return;
+    }
     const source = video.currentSrc || video.src;
     const links = globalThis.DownboundSocialLinks;
     const site = links.socialSite(page);
     const feedIdAtClick = links.tiktokFeedPlayerId(video, page);
     const postMatchesFeed = post => !feedIdAtClick || links.postLink(post, page)?.endsWith("/video/" + feedIdAtClick);
     let playerPost = links.postForMediaElement(video, page);
-    if (site === "tiktok" && video.mediaKeys) { shadowLabel("Protected video"); return; }
+    if (video.mediaKeys) { shadowLabel("Protected video"); return; }
+    const playerIdentity = links.socialPlayerSourceIdentity(video,page);
+    if (site === "facebook" && typeof playerIdentity === "object" && !playerPost) {
+      shadowLabel("Open video post"); return;
+    }
     const isCurrentPost = () =>
       globallyEnabled &&
       current === video &&
-      video.isConnected &&
+      video.isConnected && !video.mediaKeys &&
       location.href === page &&
       (links.postForMediaElement(video, page) === playerPost || (site === "tiktok" && feedIdAtClick && !playerPost && postMatchesFeed(links.postForMediaElement(video, page)))) &&
       links.tiktokFeedPlayerId(video, page) === feedIdAtClick;
-    const isCurrent = () => isCurrentPost() && (video.currentSrc || video.src) === source;
+    const isCurrent = () => isCurrentPost() && links.socialPlayerSourceIdentity(video,page) === playerIdentity;
     const isSupportedSocial = ["tiktok", "instagram", "facebook"].includes(
       site,
     );
@@ -656,9 +722,8 @@
             const feedId = links.tiktokFeedPlayerId(video,page);
             const sameFeedPlayer = () => {
               if(!isCurrent() || links.tiktokFeedPlayerId(video,page)!==feedId) return false;
-              const r=video.getBoundingClientRect(),style=getComputedStyle(video);
-              return !video.mediaKeys && !video.ended && style.display!=="none" && style.visibility!=="hidden" && Number(style.opacity)>0 &&
-                Math.min(r.right,innerWidth)>Math.max(r.left,0)&&Math.min(r.bottom,innerHeight)>Math.max(r.top,0);
+              return !video.mediaKeys && !video.ended &&
+                links.socialPlayerVisibleArea(video,page,{width:innerWidth,height:innerHeight})>0;
             };
             if (feedId) {
               shadowLabel("Checking video...");
@@ -667,11 +732,11 @@
               if (resolved?.id === feedId) {
                 const count=showQualities(null,resolved.post,site,video,sameFeedPlayer,resolved.sources,false,true);
                 if(count)return;
-                // The detail response has proven the exact post even if it
-                // contains no complete rendition. Use the existing analyzer.
+                // The exact post is proven, but the page has no complete local
+                // rendition. Ask the authenticated desktop for its captured
+                // formats without leaving the feed or guessing a stream.
                 if (sameFeedPlayer()) {
-                  hideQualities();
-                  await sendRequest({post:resolved.post,media:true});
+                  await publicQualityPicker(resolved.post, sameFeedPlayer, true);
                 }
                 return;
               }
@@ -692,21 +757,29 @@
           ...links.metaEmbeddedPlaybackSources(post, document),
           ...links.metaPlaybackSources(post, page, document),
         ];
-        const currentSource = video.currentSrc || video.src;
-        const isCurrentPlayer = () => isCurrentPost() && (video.currentSrc || video.src) === currentSource;
+        const isCurrentPlayer = isCurrent;
+        if (!isCurrentPlayer()) return;
         const count = showQualities(playback, post, site, video, isCurrentPlayer, localSources, true);
         if (!count) {
-          const sources = await links.fetchPostPlaybackSources(post, page);
-          if (isCurrentPost() && !qualityPanel.hidden) {
-            const resolvedSource = video.currentSrc || video.src;
+          const fetched = links.fetchPostPlaybackSources(post, page);
+          // Hydration is a message round trip, not a synchronous cache read.
+          // Wait briefly for exact-post renditions before falling back to desktop
+          // analysis. Never reuse another card's source on navigation.
+          let sources = await fetched;
+          if (site === "facebook" && !sources.length) {
+            for (let attempt = 0; attempt < 6 && isCurrentPlayer() && !qualityPanel.hidden; attempt++) {
+              const hydrated = globalThis.DownboundHydratedSocialPlaybackSources?.(post) || [];
+              if (hydrated.length) { sources = hydrated; break; }
+              await new Promise(resolve => setTimeout(resolve, 250));
+            }
+          }
+          if (isCurrentPlayer() && !qualityPanel.hidden) {
             showQualities(
               null,
               post,
               site,
               video,
-              () =>
-                isCurrentPost() &&
-                (video.currentSrc || video.src) === resolvedSource,
+              isCurrentPlayer,
               [
                 ...sources,
                 ...(globalThis.DownboundHydratedSocialPlaybackSources?.(post) ||
@@ -715,11 +788,12 @@
             );
           }
           else hideQualities();
-          // A canonical post is sufficient for the normal Media Studio route.
-          // No generic feed URL or guessed media URL is sent.
-          if (site === "tiktok" && isCurrentPlayer() && !qualityPanel.hidden && !qualityPanel.querySelector("button")) {
-            hideQualities();
-            await sendRequest({post,media:true});
+          // The browser may have already forwarded an exact active capture to
+          // the desktop even when the local rendition list was unavailable.
+          // Keep the user in the in-browser picker; never analyze a feed URL.
+          if (isCurrentPlayer() && !qualityPanel.hidden && !qualityPanel.querySelector("button") &&
+              links.postLink(post, post) === post && postMatchesFeed(post)) {
+            await publicQualityPicker(post, isCurrentPlayer, true);
           }
         }
         return;
@@ -739,6 +813,9 @@
     const manifest=links.redditVideoManifest(video,page),source=manifest||post;
     const valid=()=>globallyEnabled&&current===video&&video.isConnected&&location.href===page&&links.redditVideoPost(video,page)===post&&(!manifest||links.redditVideoManifest(video,page)===manifest);
     if(!post||!valid())return;
+    await publicQualityPicker(source, valid);
+  }
+  async function publicQualityPicker(source, valid, allowMediaStudio = false) {
     const status=document.createElement("p");status.className="quality-status";status.textContent="Checking available qualities...";
     qualityPanel.replaceChildren(status);qualityPanel.hidden=false;button.setAttribute("aria-expanded","true");button.disabled=true;
     try{
@@ -753,7 +830,23 @@
         option.addEventListener("click",event=>{if(!event.isTrusted||!valid()){hideQualities();return;}hideQualities();void sendRequest({post:source,media:true,overlayAnalysisId:result.analysisId,overlayFormatId:format.formatId});});
         qualityPanel.append(option);
       }
-    }catch(e){if(valid()&&!qualityPanel.hidden){status.textContent=e.message||"Quality analysis failed.";qualityPanel.replaceChildren(status);}}
+    }catch(e){
+      if(valid()&&!qualityPanel.hidden){
+        status.textContent=e.message||"Quality analysis failed.";
+        qualityPanel.replaceChildren(status);
+        if(allowMediaStudio){
+          const review=document.createElement("button");
+          review.type="button";
+          review.textContent="Open this post in Media Studio";
+          review.addEventListener("click",event=>{
+            if(!event.isTrusted||!valid()){hideQualities();return;}
+            hideQualities();
+            void sendRequest({post:source,media:true});
+          });
+          qualityPanel.append(review);
+        }
+      }
+    }
     finally{button.disabled=false;}
   }
   async function sendRequest({
@@ -778,7 +871,7 @@
         kind: media ? "media" : "file",
         ...(playback ? { playback } : {}),
         ...(overlaySelection ? { overlaySelection: true } : {}),
-        ...(overlayAnalysisId ? { overlayAnalysisId, overlayFormatId } : {}),
+        ...(overlayAnalysisId ? { overlayAnalysisId, overlayFormatId, includeSiteCookies: false } : {}),
       });
       shadowLabel(
         result?.success

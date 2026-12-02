@@ -27,6 +27,17 @@ function segmentStamp(seconds) {
     : `${String(minutes).padStart(2, "0")}m${String(remainder).padStart(2, "0")}${fraction}s`;
 }
 
+// Reserve space for yt-dlp sidecars, track identifiers, and fragment suffixes.
+function mediaWorkStem(workPath, title, suffix, id, platform = process.platform) {
+  const name = sanitizeFilename(title).slice(0, 140);
+  const tail = `${suffix} [${id}]`;
+  if (platform !== "win32") return name + tail;
+  const budget = 240 - path.win32.resolve(workPath).length - 1 - tail.length - 48;
+  if (budget < 1) throw new Error("The temporary download folder is too long. Choose a shorter temporary folder.");
+  let short = name.slice(0, budget).replace(/[\uD800-\uDBFF]$/, "").replace(/[. ]+$/, "");
+  return (short || "_") + tail;
+}
+
 class MediaEngine extends EventEmitter {
   constructor(
     options,
@@ -84,7 +95,7 @@ class MediaEngine extends EventEmitter {
       const segmentSuffix = media.segment
         ? `_${segmentStamp(media.segment.start)}-${segmentStamp(media.segment.end)}`
         : "";
-      const stem = `${sanitizeFilename(media.title).slice(0, 140)}${segmentSuffix} [${this.id}]`;
+      const stem = mediaWorkStem(this.workPath, media.title, segmentSuffix, this.id);
       const outputTemplate =
         path.join(this.workPath, stem).replaceAll("%", "%%") + ".%(ext)s";
       let filePath;
@@ -127,6 +138,7 @@ class MediaEngine extends EventEmitter {
             mergeAudio: media.mergeAudio,
             audioOnly: media.audioOnly,
             live: media.live,
+            recordingSeconds: media.recordingSeconds,
             audioFormatId: media.audioFormatId,
             segment: media.segment,
             section,
@@ -369,12 +381,17 @@ class MediaEngine extends EventEmitter {
           stage: "verifying",
           stageProgress: null,
         });
-        await this.validateOutput(filePath, {
+        const verified = await this.validateOutput(filePath, {
           binPath: this.wrapper.binPath,
           signal: this.controller.signal,
           audioOnly: media.audioOnly,
           mergeAudio: media.mergeAudio && media.exportOptions?.audio !== "none",
+          ...(media.recordingSeconds ? { requireVideoAudio: true } : {}),
         });
+        if (media.recordingSeconds) {
+          if (!verified?.hasVideo || !verified?.hasAudio || !Number.isFinite(verified.duration) || verified.duration > media.recordingSeconds + 2) throw Error("The saved recording exceeded its selected duration or lacks verified video and audio.");
+          if (verified.duration < media.recordingSeconds - 2) warning = "The stream ended before the requested recording duration; the verified shorter recording was saved.";
+        }
       }
       this.controller.signal.throwIfAborted();
       const cleanName = sanitizeFilename(
@@ -546,4 +563,4 @@ class MediaEngine extends EventEmitter {
     return this.stop("cancelled");
   }
 }
-module.exports = { MediaEngine, segmentStamp };
+module.exports = { MediaEngine, segmentStamp, mediaWorkStem };

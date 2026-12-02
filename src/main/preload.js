@@ -109,6 +109,7 @@ const events = [
   "download:progress",
   "download:status",
   "download:complete",
+  "download:completion-alert",
   "download:error",
   "download:added",
   "settings:changed",

@@ -120,9 +120,28 @@
         (candidate) =>
           !candidate.paused && !candidate.ended && candidate.readyState >= 2,
       );
-      return permalink && playing.length === 1 && playing[0] === video
-        ? permalink
-        : null;
+      if (permalink && playing.length === 1 && playing[0] === video)
+        return permalink;
+      // Facebook may pause its only foreground player or preload a neighbour.
+      // Bind a paused opaque player only to the exact route and an unambiguous
+      // attached player. Card evidence above remains authoritative.
+      if (site !== "facebook" || !permalink || video.mediaKeys || video.ended ||
+          !video.isConnected || video.readyState < 1 || !socialPlayerSourceIdentity(video, page))
+        return null;
+      const eligible = [...videos].filter(candidate => candidate.isConnected &&
+        !candidate.ended && !candidate.mediaKeys && candidate.readyState >= 1 &&
+        socialPlayerSourceIdentity(candidate, page));
+      const view = video.ownerDocument?.defaultView;
+      const width = view?.innerWidth ?? globalThis.innerWidth;
+      const height = view?.innerHeight ?? globalThis.innerHeight;
+      if (!(width > 0 && height > 0))
+        return eligible.length === 1 && eligible[0] === video ? permalink : null;
+      const visible = eligible.map(candidate => ({
+        video: candidate, area: socialPlayerVisibleArea(candidate, page, {width, height}),
+      })).filter(row => row.area > 0).sort((a,b) => b.area - a.area);
+      return visible[0]?.video === video && visible[0].area >= 10000 &&
+        (!visible[1] || visible[0].area > visible[1].area * 1.2)
+        ? permalink : null;
     }
     const link = video.closest("a[href]");
     const own = link && postLink(link.href, page);
@@ -1387,6 +1406,105 @@
     });
   }
 
+  // TikTok hides its HTMLVideoElement (opacity: 0) while its player paints the visible frame.
+  // Use the video rectangle but validate parent layers; xgplayer wrappers can be zero-height.
+  function socialPlayerVisibleArea(video, page, viewport = {}) {
+    if (!video?.isConnected) return 0;
+    const site = socialSite(page);
+    const tiktok = site === "tiktok";
+    const width = Number(viewport.width ?? globalThis.innerWidth) || 0;
+    const height = Number(viewport.height ?? globalThis.innerHeight) || 0;
+    if (width <= 0 || height <= 0) return 0;
+    // The TikTok video element is transparent, but its rectangle matches the
+    // canvas painted by tt-vod-sr-wrap. Its xgplayer wrapper may report height 0.
+    const ownStyle = globalThis.getComputedStyle?.(video) || video.style || {};
+    if (ownStyle.display === "none" || ownStyle.visibility === "hidden" || ownStyle.visibility === "collapse") return 0;
+    for (let node = tiktok ? video.parentElement : video, depth = 0; node && depth < 12; node = node.parentElement, depth++) {
+      const style = globalThis.getComputedStyle?.(node) || node.style || {};
+      if (style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse" ||
+          (style.opacity !== undefined && style.opacity !== "" && Number(style.opacity) <= 0)) return 0;
+    }
+    const rect = video.getBoundingClientRect?.();
+    if (!rect) return 0;
+    return Math.max(0, Math.min(rect.right, width) - Math.max(rect.left, 0)) *
+      Math.max(0, Math.min(rect.bottom, height) - Math.max(rect.top, 0));
+  }
+
+  // A worker-owned MediaSourceHandle has no currentSrc URL. It identifies
+  // the same attached player, never a downloadable resource. Facebook uses
+  // this path for reels; require independent exact-post evidence below.
+  function socialPlayerSourceIdentity(video, page) {
+    const source = video?.currentSrc || video?.src;
+    if (source) return source;
+    const handle = video?.srcObject;
+    return socialSite(page) === "facebook" && handle &&
+      Object.prototype.toString.call(handle) === "[object MediaSourceHandle]"
+      ? handle : null;
+  }
+
+  function activeSocialFeedVideo(videos, page, { width, height, allowPaused = false } = {}) {
+    const site = socialSite(page);
+    if (!["tiktok", "instagram", "facebook"].includes(site)) return null;
+    const viewport = { width: width ?? globalThis.innerWidth, height: height ?? globalThis.innerHeight };
+    const rows = [];
+    for (const video of Array.from(videos || [])) {
+      if (!video?.isConnected || video.ended || video.mediaKeys || video.readyState < 1) continue;
+      const identity = socialPlayerSourceIdentity(video, page);
+      if (!identity) continue;
+      if (typeof identity !== "string" && !postForMediaElement(video, page)) continue;
+      const wrapper = site === "tiktok"
+        ? video.closest?.("[id^='xgwrapper-'], .xgplayer-container") || video
+        : video;
+      const area = socialPlayerVisibleArea(video, page, viewport);
+      if (!wrapper || area <= 0) continue;
+      const tag = wrapper.getAttribute?.("tt-tag") || "";
+      rows.push({ video, area, hasTag: Boolean(tag), activeTag: /(?:^|_)active(?:_|$)/i.test(tag) && !/(?:^|_)backup(?:_|$)/i.test(tag) });
+    }
+    const playing = rows.filter(({ video }) => !video.paused && video.readyState >= 2);
+    const dominant = items => {
+      const ranked = [...items].sort((a, b) => b.area - a.area);
+      return ranked.length && ranked[0].area >= 10000 && (!ranked[1] || ranked[0].area > ranked[1].area * 1.2) ? ranked[0].video : null;
+    };
+    // Direct reel/watch routes are stronger than playback state. On Instagram
+    // a route can update before the previous player finishes pausing.
+    const route = postLink(page, page);
+    if (route && site !== "tiktok") {
+      const identities = rows.map(row => ({ ...row, post: postForMediaElement(row.video, page) }));
+      const matches = identities.filter(row => row.post === route);
+      if (identities.some(row => row.post && row.post !== route)) {
+        // Facebook's scroll feed keeps a sliver of the previous/next card
+        // visible. A route-matching dominant player wins only over smaller
+        // neighbours, never over an equally visible conflicting post.
+        if (site === "facebook" && matches.length === 1 &&
+            dominant(identities) === matches[0].video) return matches[0].video;
+        return null;
+      }
+      if (matches.length === 1) return matches[0].video;
+      if (matches.length > 1) return null;
+      if (allowPaused) return dominant(rows);
+    }
+    if (site === "tiktok") {
+      const active = rows.filter(row => row.activeTag);
+      if (active.length === 1) {
+        const video = active[0].video;
+        return (!video.paused && video.readyState >= 2) || allowPaused ? video : null;
+      }
+      if (active.length > 1) return null;
+      if (playing.length === 1) return playing[0].video;
+      if (playing.length > 1) return dominant(playing);
+      if (allowPaused && rows.length === 1 && !rows[0].hasTag) return rows[0].video;
+      return null;
+    }
+    if (site === "facebook" && allowPaused) {
+      const visible = rows.length === 1 ? rows[0].video : dominant(rows);
+      // Prefer the foreground post even while paused, not a playing preview
+      // in the next card. Unbound/ambiguous players still cannot be downloaded.
+      if (visible && postForMediaElement(visible, page)) return visible;
+    }
+    if (playing.length === 1) return playing[0].video;
+    if (playing.length > 1) return dominant(playing);
+    return allowPaused && rows.length === 1 ? rows[0].video : null;
+  }
   // A virtualized feed can reuse one element without navigating the page.
   // Never resolve one post while a different or ambiguous player is active.
   function activePostSnapshot(videos, page, post, visibleArea) {
@@ -1547,6 +1665,9 @@
     resolveTikTokFeedPost,
     activePostSnapshot,
     matchesActivePostSnapshot,
+    socialPlayerVisibleArea,
+    socialPlayerSourceIdentity,
+    activeSocialFeedVideo,
     resolveOpenPostPlayback,
     socialSite,
     allowedPlaybackHost,

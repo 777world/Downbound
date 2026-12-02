@@ -75,6 +75,7 @@ test("the NSIS release pipeline launches the dark WPF shell, not the raw wizard"
   assert.match(builder,/from: installer\/publish\/Downbound\.Setup\.exe/);
   assert.match(nsis,/Downbound Uninstall\.exe/);
   assert.match(nsis,/WriteRegStr SHELL_CONTEXT.*UninstallString/);
+  assert.match(nsis,/WriteRegStr SHELL_CONTEXT "\$\{UNINSTALL_REGISTRY_KEY\}" "InstallLocation" "\$INSTDIR"/);
   assert.match(project,/downbound-logo-animation\.gif/);
   assert.equal((pages.match(/AnimatedGifImage ResourceUri=/g)||[]).length,4);
   assert.match(pages,/IsUninstallerFlow/);

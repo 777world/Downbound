@@ -279,6 +279,7 @@
   "media.segment.liveUnavailable": "Segment selection is unavailable for live streams.",
   "media.segment.durationUnavailable": "A reliable video duration is unavailable, so segment selection is hidden.",
   "media.originalFileOnly": "Download the original file. Conversion and trimming are unavailable for this source.",
+  "media.providerRecordingNotice": "Saves automatically after the selected duration or when the stream ends. Cancel discards the unfinished recording; pause and resume start a new live window.",
   "media.recordingDuration": "Recording duration",
   "media.recordingNotice": "Records from the live edge until the selected duration or stream end. Missing segments stop recording; pause may lose access to the live window.",
   "media.finishRecording": "Finish recording",

@@ -804,6 +804,7 @@
   "media.segment.liveUnavailable": "La selección de segmentos no está disponible para los flujos en vivo.",
   "media.segment.durationUnavailable": "Una duración de vídeo confiable es indisponible, por lo que la selección de segmentos está oculta.",
   "media.originalFileOnly": "Descarga el archivo original. La conversión y el recorte no están disponibles para esta fuente.",
+  "media.providerRecordingNotice": "Guarda automáticamente al finalizar la duración seleccionada o la emisión. Cancelar descarta la grabación incompleta; reanudar inicia una nueva ventana en directo.",
   "media.recordingDuration": "Duración de grabación",
   "media.recordingNotice": "Graba desde el directo hasta la duración seleccionada o el fin de la emisión. Los segmentos perdidos detienen la grabación; una pausa puede hacer perder la ventana en directo.",
   "media.finishRecording": "Finalizar grabación",

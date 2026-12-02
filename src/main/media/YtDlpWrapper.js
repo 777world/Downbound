@@ -141,6 +141,7 @@ class YtDlpWrapper {
       onLine,
       signal,
       timeoutMs = 0,
+      timeoutMessage = "Media analysis timed out. Please try again.",
     } = {},
   ) {
     const tempPath = this.tempPath;
@@ -298,7 +299,7 @@ class YtDlpWrapper {
         buffer += decoder.end();
         if (buffer.trim()) line(buffer.trim());
         if (timedOut)
-          reject(new Error("Media analysis timed out. Please try again."));
+          reject(new Error(timeoutMessage));
         else if (killed || signal?.aborted)
           reject(new Error("Media operation stopped."));
         else if (code === 0) resolve(stdout.trim());
@@ -331,6 +332,10 @@ class YtDlpWrapper {
     const isYouTube = site === "youtube" || hostname === "youtu.be";
     const boundedMetadataSite =
       ["tiktok", "instagram", "facebook"].includes(site) || isYouTube;
+    // Vimeo can advertise a rendition which fails its own DRM/availability
+    // checks at download time. Probe offered formats before displaying them.
+    // Never enable this for live recorders or permit protected formats.
+    const checkVimeoFormats = publicMediaSite(validated) === "vimeo";
     const out = await this.run(
       [
         "--ignore-config",
@@ -343,6 +348,7 @@ class YtDlpWrapper {
         "--dump-single-json",
         "--no-warnings",
         "--no-playlist",
+        ...(checkVimeoFormats ? ["--check-all-formats", "--skip-download", "--retries", "0", "--extractor-retries", "0"] : []),
         // Keep the requested social/video analysis paths bounded. Other media
         // sites retain yt-dlp's regular network retry behavior.
         ...(boundedMetadataSite
@@ -354,7 +360,7 @@ class YtDlpWrapper {
             ]
           : []),
         "--socket-timeout",
-        tiktokPost ? "15" : boundedMetadataSite ? "20" : "30",
+        tiktokPost ? "15" : checkVimeoFormats ? "15" : boundedMetadataSite ? "20" : "30",
         // TikTok watch-page URLs are canonicalized, independent of the Explore
         // page. A TikTok referrer helps when its public CDN checks navigation
         // context; no browser cookies are collected or forwarded.
@@ -432,6 +438,12 @@ class YtDlpWrapper {
       );
       if (signal?.aborted) abort();
     });
+  }
+  releaseExpiredMediaInfo(now=Date.now()) {
+    // No cancellation or eviction of pending subscribers. An expired entry
+    // would already miss the cache on the next request.
+    for(const [key,entry] of this.mediaInfo)
+      if(now-entry.fetchedAt>=mediaInfoCacheTtl(key))this.mediaInfo.delete(key);
   }
   rememberMediaInfo(key, info) {
     if (!key || !info) return;
@@ -619,6 +631,7 @@ class YtDlpWrapper {
     segment,
     section,
     live = false,
+    recordingSeconds,
     timeout = 30,
     headers = {},
     onProgress,
@@ -631,6 +644,8 @@ class YtDlpWrapper {
       throw new Error("Invalid audio format.");
     const canonicalSource = publicMediaInput(validateUrl(url));
     const publicSite=publicMediaSite(canonicalSource);
+    const boundedRecording = recordingSeconds !== undefined;
+    if (boundedRecording && (!live || !["twitch","kick","bigo"].includes(publicSite) || ![60,300,900,1800,3600].includes(recordingSeconds) || mergeAudio || audioOnly || audioFormatId || segment || section)) throw Error("Invalid bounded provider recording.");
     const tiktokPost = canonicalTikTokPost(canonicalSource);
     const cacheKey = mediaInfoCacheKey(canonicalSource);
     const site = socialSite(canonicalSource);
@@ -650,6 +665,7 @@ class YtDlpWrapper {
         ? cached.info
         : null;
     const tools = await this.availability();
+    if (boundedRecording && !tools.ffmpeg) throw Error("FFmpeg is required to save live recordings.");
     if (mergeAudio && !tools.ffmpeg)
       throw new Error(
         "This video format needs FFmpeg to include audio. Reinstall the complete application, or choose a format that already includes sound.",
@@ -672,7 +688,7 @@ class YtDlpWrapper {
       "--newline",
       "--no-color",
       "--progress",
-      "--continue",
+      boundedRecording ? "--no-continue" : "--continue",
       "--no-overwrites",
       "--no-mtime",
       "--windows-filenames",
@@ -682,7 +698,8 @@ class YtDlpWrapper {
       String(tiktokPost ? Math.min(20, timeout) : timeout),
       "--retries",
       isYouTube ? "5" : tiktokPost ? "3" : "2",
-      ...(!cachedInfo ? ["--check-formats"] : []),
+      ...(!cachedInfo && !boundedRecording ? ["--check-formats"] : []),
+      ...(boundedRecording ? ["--match-filter", "is_live", "--downloader", "ffmpeg", "--downloader-args", "ffmpeg_o:-t " + recordingSeconds] : []),
       "--fragment-retries",
       isYouTube ? "10" : tiktokPost ? "4" : "2",
       ...(tiktokPost ? ["--extractor-retries", "2"] : []),
@@ -696,9 +713,9 @@ class YtDlpWrapper {
             "fragment:exp=1:8",
           ]
         : []),
-      // Fragment concurrency applies to HLS/DASH streams. Cap it for
-      // YouTube and short-form social sites; progressive MP4 downloads ignore it.
-      ...(isYouTube || isSocialMedia
+      // Vimeo VOD also uses segmented HLS. Keep a small, bounded request
+      // fan-out; live recording and progressive file behavior are unchanged.
+      ...(isYouTube || isSocialMedia || (publicSite === "vimeo" && !live)
         ? ["--concurrent-fragments", "4"]
         : []),
       ...(!live ? ["--abort-on-unavailable-fragments"] : []),
@@ -756,8 +773,9 @@ class YtDlpWrapper {
     if (tiktokPost)
       args.push("--add-header", "Referer: https://www.tiktok.com/");
     if (!infoFile) args.push("--", tiktokPost || canonicalSource);
+    const runOptions = { onProgress, onFile, signal, ...(boundedRecording ? { timeoutMs: (recordingSeconds + 90) * 1000, timeoutMessage: "Live recording timed out before a complete output was saved." } : {}) };
     try {
-      return await this.run(args, { onProgress, onFile, signal });
+      return await this.run(args, runOptions);
     } catch (error) {
       signal?.throwIfAborted();
       if (!infoFile) throw error;

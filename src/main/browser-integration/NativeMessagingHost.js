@@ -11,6 +11,24 @@ const {
   HOST_ID,
 } = require("./catalog");
 const { browserBridgeDirectory } = require("./DesktopExitMarker");
+const { existsSync } = require("node:fs");
+const NATIVE_EXE = "Downbound.NativeHost.exe";
+
+// The default installed Windows application already owns a native launcher.
+// Restrict consolidation to the standard profile and installed NSIS marker;
+// portable, Store, MSI, development and migrated profiles retain their
+// independently configured launcher.
+function installedWindowsLauncher({ userDataPath, appPath, binPath,
+    isPackaged, platform = process.platform, appData = process.env.APPDATA,
+    exists = existsSync } = {}) {
+  if (platform !== "win32" || !isPackaged || !appData || !appPath || !binPath ||
+      path.resolve(userDataPath || ".").toLowerCase() !== path.resolve(appData, "downbound").toLowerCase() ||
+      path.basename(appPath).toLowerCase() !== "downbound.exe") return null;
+  const resources = path.join(path.dirname(appPath), "resources");
+  if (path.resolve(binPath).toLowerCase() !== path.join(resources, "bin").toLowerCase() ||
+      !exists(path.join(resources, "downbound-github-updates"))) return null;
+  return path.join(binPath, NATIVE_EXE);
+}
 const exec = promisify(execFile);
 const shellQuote = (value) => `'${String(value).replaceAll("'", "'\\''")}'`;
 
@@ -26,6 +44,7 @@ class NativeMessagingHost {
     home = os.homedir(),
     run = exec,
     registryViews = process.arch === "x64" ? ["64", "32"] : ["32"],
+    appData = process.env.APPDATA,
   } = {}) {
     Object.assign(this, {
       userDataPath,
@@ -40,6 +59,7 @@ class NativeMessagingHost {
       registryViews,
     });
     this.base = browserBridgeDirectory(userDataPath, platform);
+    this.installedLauncher = installedWindowsLauncher({userDataPath, appPath, binPath, isPackaged, platform, appData});
     this.sourceHost = isPackaged
       ? path.join(
           process.resourcesPath ||
@@ -113,6 +133,7 @@ class NativeMessagingHost {
           "The Windows native-host executable is missing. Run scripts/windows/build-native-host.ps1 or reinstall Downbound.",
         );
       });
+      if (this.installedLauncher) return this.installedLauncher;
       // Do not replace a running host when identical; Windows locks active EXEs.
       const [newFile, oldFile] = await Promise.all([
         fs.readFile(source),
@@ -201,6 +222,9 @@ class NativeMessagingHost {
       const manifest = JSON.parse(await fs.readFile(file, "utf8"));
       await fs.access(manifest.path);
       if (this.platform === "win32") {
+        const expected = this.installedLauncher || path.join(this.base, NATIVE_EXE);
+        if (path.resolve(manifest.path).toLowerCase() !== path.resolve(expected).toLowerCase())
+          return { registered: false, path: file };
         const registrations = [];
         for (const vendor of browser.registry) {
           const key = `HKCU\\Software\\${vendor}\\NativeMessagingHosts\\${HOST_ID}`;
@@ -233,6 +257,22 @@ class NativeMessagingHost {
     } catch {
       return { registered: false, path: file };
     }
+  }
+  async removeRedundantWindowsLauncher() {
+    if (!this.installedLauncher) return;
+    // Both manifest families must reference the packaged executable before
+    // removing the former duplicate. Never delete a foreign or linked file.
+    for (const family of ["chromium", "firefox"]) {
+      const manifest = JSON.parse(await fs.readFile(path.join(this.base, `${HOST_ID}.${family}.json`), "utf8"));
+      if (path.resolve(manifest.path).toLowerCase() !== path.resolve(this.installedLauncher).toLowerCase())
+        return;
+    }
+    const duplicate = path.join(this.base, NATIVE_EXE);
+    const stat = await fs.lstat(duplicate).catch(error => {
+      if (error.code !== "ENOENT") throw error;
+      return null;
+    });
+    if (stat?.isFile() && !stat.isSymbolicLink()) await fs.rm(duplicate, {force:true});
   }
   async removeLegacyWindowsBridge() {
     if (this.platform !== "win32") return;
@@ -322,4 +362,4 @@ class NativeMessagingHost {
     return { removed: errors.length === 0, errors };
   }
 }
-module.exports = { NativeMessagingHost, shellQuote };
+module.exports = { NativeMessagingHost, shellQuote, installedWindowsLauncher };
