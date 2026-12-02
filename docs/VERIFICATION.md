@@ -21,11 +21,15 @@ On a prepared Windows development machine:
 
 See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 
+## Inaugural release verification
+
+The [December 2, 2026 Windows verification run](https://github.com/777world/Downbound/actions/runs/46791786562) and [source checks](https://github.com/777world/Downbound/actions/runs/46791786434) passed. They cover the exact source tree merged at `a81f7aa6`, the installer lifecycle, portable startup and tray wake, dependency audit, secret scan and release assembly. The published release checksums identify the verified binaries. These checks do not certify all real-world browser or provider combinations.
+
 ## Hosted verification
 
-The [Source checks workflow](https://github.com/777world/Downbound/actions/workflows/ci.yml) runs focused source tests, network guard compilation and the locale audit on main and pull requests, without dependency caches or uploaded artifacts. The [Windows verification workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) is manual only, with optional one-day artifact retention. It checks dependencies, packaging and installer lifecycle. Neither publishes releases automatically. Consult actual run results for status.
+The [Source checks workflow](https://github.com/777world/Downbound/actions/workflows/ci.yml) runs focused source tests, network guard compilation and the locale audit on main and pull requests, without dependency caches or uploaded artifacts. The [Windows verification workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) runs on release pull requests and by manual dispatch, with artifact retention. It checks dependencies, packaging, installer lifecycle and the portable launcher. Verification itself does not publish releases. Consult actual run results for status.
 
-Final installer acceptance, signing, checksum approval and the first official release are separate.
+Signing remains separate; the inaugural release is unsigned. Release publication requires approval and verification of the exact uploaded bytes.
 
 ## Release licensing gate
 
