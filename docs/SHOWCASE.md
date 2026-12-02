@@ -1,6 +1,6 @@
 # Product gallery
 
-Current branded gallery: genuine isolated renderer and Chromium extension captures. Local paths are redacted; historical performance results are re-presented as labeled measurement cards, not recaptured tests. The original screenshots and demonstration remain available at the [archived pre-rebrand revision](https://github.com/777world/Downbound/tree/7ed118a/docs/visuals).
+Gallery of the current falcon identity, captured using an isolated renderer and Chromium extension. Local paths are redacted. Historical measurements are labeled and were not rerun. The original screenshots and demonstration remain available at the [archived pre-rebrand revision](https://github.com/777world/Downbound/tree/7ed118a/docs/visuals).
 
 ## Download workspace
 
@@ -16,7 +16,7 @@ Current Media Studio workspace before analysis. The archived gallery contains hi
 
 ## Torrents
 
-![Torrent picker](visuals/torrents.png)
+![Torrent workspace](visuals/torrents.png)
 
 Current torrent workspace before a transfer. The archived gallery contains the historical multi-file selection evidence.
 
@@ -28,13 +28,13 @@ Historical packaged Helium extension acceptance test, November 29, 2026. The cur
 
 ## Browser Assistant controls
 
-![Connected capture and image selection](visuals/browser-assistant.png)
+![Connected browser extension, light and dark](visuals/browser-assistant.png)
 
 Two genuine current Chromium extension captures, dark and light, connected to the isolated preview bridge. Capture sends a direct file or opens media analysis; Images scans the current page and supports search, size, format, orientation and sorting filters. Media detects page resources and Settings controls capture and local pairing. The current artwork shows the Capture tab; see archived evidence for the prior image selection stage.
 
 ## Social media transfers
 
-![Measured public media transfers and genuine completed downloads](visuals/social-performance.png)
+![Historical public media transfer measurements](visuals/social-performance.png)
 
 Historical November 29, 2026 public-media acceptance test in a fresh Helium browser profile. Each of the four tested URLs completed a real transfer; the report records output size, download and analysis timing, SHA-256, stream codecs and duration. The output hashes are recorded fingerprints, not a claim of independently supplied source checksums. The current card reports these historical figures; the original desktop capture is available in the archived revision.
 
