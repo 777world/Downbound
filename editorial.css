@@ -327,3 +327,13 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 .benchmark-featured-figure{margin:0 0 24px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#101214;overflow:hidden}
 .benchmark-featured-figure img{width:100%;height:auto;display:block;border-radius:4px}
 .benchmark-featured-figure figcaption{padding:11px 8px 3px;color:#89959c;font-size:10px;line-height:1.7}
+
+/* Opt-in motion: closing the native disclosure hides the looping demo. */
+.product-demo{margin-top:22px;border-top:1px solid var(--line);padding-top:14px}
+.product-demo summary{font-size:13px;font-weight:550;line-height:1.6;cursor:pointer}
+.product-demo summary span{font-size:11px;font-weight:400;color:#859199;margin-left:10px}
+.product-demo summary:focus-visible{outline:2px solid currentColor;outline-offset:5px}
+.demo-frame{margin:16px 0 0;border:1px solid var(--line-strong);border-radius:5px;overflow:hidden;background:#0d0f11}
+.demo-frame img{display:block;width:100%;height:auto;aspect-ratio:1200/764;object-fit:contain}
+.product-demo p{font-size:11px;line-height:1.7;color:#a5afb5;margin:12px 0 0}
+@media(max-width:600px){.product-demo summary span{display:block;margin-left:0}}
