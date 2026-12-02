@@ -208,3 +208,40 @@ test("the 32-version storage limit is enforced before download", async (t) => {
   await assert.rejects(m.install(), /storage limit/);
   assert.equal(f.requested(), undefined);
 });
+
+test("canonical trusted profile aliases work but a redirected child tool directory is rejected", async (t) => {
+  const f = await fixture(t),
+    alias = path.join(f.root, "profile-alias"),
+    real = path.join(f.root, "real-profile");
+  await fsp.mkdir(real);
+  await fsp.symlink(
+    real,
+    alias,
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  const m = new SignedMediaToolUpdates({ ...f.options, userDataPath: alias });
+  await m.check();
+  await m.install();
+  assert.equal(
+    (
+      await new SignedMediaToolUpdates({
+        ...f.options,
+        userDataPath: alias,
+      }).initialize()
+    ).manifest.version,
+    "2026.11.23",
+  );
+  const other = path.join(f.root, "redirected-profile"),
+    outside = path.join(f.root, "outside");
+  await fsp.mkdir(other);
+  await fsp.mkdir(outside);
+  await fsp.symlink(
+    outside,
+    path.join(other, "tools"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
+  const bad = new SignedMediaToolUpdates({ ...f.options, userDataPath: other });
+  await bad.check();
+  await assert.rejects(bad.install(), /redirected/);
+  assert.deepEqual(await fsp.readdir(outside), []);
+});

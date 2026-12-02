@@ -169,7 +169,8 @@ class SignedMediaToolUpdates {
     responseFactory,
     smokeTest: validateExecutable = smokeTest,
   }) {
-    this.root = path.join(userDataPath, "tools", "signed-ytdlp");
+    this.userDataPath = path.resolve(userDataPath);
+    this.root = path.join(this.userDataPath, "tools", "signed-ytdlp");
     this.baseline = baseline;
     this.baselineHash = baselineHash;
     this.publicKey = publicKey;
@@ -192,18 +193,28 @@ class SignedMediaToolUpdates {
     return m.version + "-" + m.sha256;
   }
   async safeRoot(create = false) {
-    if (create) await fsp.mkdir(this.root, { recursive: true });
-    const s = await fsp.lstat(this.root);
-    if (!s.isDirectory() || s.isSymbolicLink())
-      throw Error("Invalid media update directory");
-    const expected = path.resolve(this.root),
-      actual = await fsp.realpath(this.root);
-    if (
-      process.platform === "win32"
-        ? actual.toLowerCase() !== expected.toLowerCase()
-        : actual !== expected
-    )
-      throw Error("Media update directory is redirected");
+    // Windows may spell the trusted profile using an 8.3 alias (e.g. RUNNER~1).
+    // Canonicalize that application-owned base, not an untrusted child directory.
+    let parent = await fsp.realpath(this.userDataPath);
+    if (!(await fsp.stat(parent)).isDirectory())
+      throw Error("Invalid media profile");
+    for (const name of ["tools", "signed-ytdlp"]) {
+      const expected = path.join(parent, name);
+      if (create)
+        await fsp.mkdir(expected).catch((error) => {
+          if (error.code !== "EEXIST") throw error;
+        });
+      const stat = await fsp.lstat(expected);
+      if (!stat.isDirectory() || stat.isSymbolicLink())
+        throw Error("Invalid or redirected media update directory");
+      const actual = await fsp.realpath(expected);
+      const same =
+        process.platform === "win32"
+          ? actual.toLowerCase() === expected.toLowerCase()
+          : actual === expected;
+      if (!same) throw Error("Media update directory is redirected");
+      parent = actual;
+    }
   }
   async verifyDirectory(dir) {
     const s = await fsp.lstat(dir);
