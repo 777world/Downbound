@@ -26,7 +26,7 @@ jobs:
       - name: Run focused source regression tests
         shell: pwsh
         run: |
-          node --test --test-concurrency=1 tests/renderer-security.test.js tests/locale-coverage.test.js tests/sensitive-headers.test.js tests/social-links.test.js tests/image-collection.test.js tests/extension-detection.test.js tests/extension-bridge.test.js tests/windows-harness.test.js tests/official-brand.test.js
+          node --test --test-concurrency=1 tests/renderer-security.test.js tests/locale-coverage.test.js tests/sensitive-headers.test.js tests/social-links.test.js tests/image-collection.test.js tests/extension-detection.test.js tests/extension-bridge.test.js tests/windows-harness.test.js tests/official-brand.test.js src/main/media/SignedMediaToolUpdates.test.js
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Compile and enumerate the network guard
         run: npm.cmd run build:network-guard

@@ -115,7 +115,7 @@ async function createServices({
   // The transport is fixed for this service lifetime so changing a preference
   // cannot disrupt a shared client with active or paused torrents.
   const torrentTransport = settings.get("torrentTransport");
-  const mediaTools = new MediaToolsManager({ userDataPath, binPath, appPath, isPackaged: isPackaged && !isPortable });
+  const mediaTools = new MediaToolsManager({ userDataPath, binPath, appPath, isPackaged: isPackaged && !isPortable, signedUpdates: isPackaged });
   const vpnGuard = new VpnKillSwitchService({binPath,userDataPath,isPackaged});
   await mediaTools.initialize();
   const mediaDetector = new MediaDetector({
