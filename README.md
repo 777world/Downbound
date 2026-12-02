@@ -25,7 +25,9 @@
   &nbsp;&middot;&nbsp;
   <a href="docs/INSTALL_WINDOWS.md">Installation guide</a>
   &nbsp;&middot;&nbsp;
-  <a href="#support">Support Downbound</a>
+  <a href="docs/VERIFICATION.md">Verification</a>
+  &nbsp;&middot;&nbsp;
+  <a href="#support">Support</a>
 </p>
 
 <p align="center">
@@ -59,9 +61,9 @@
 
 ## Getting started
 
-Choose the installer or portable edition from [GitHub Releases](https://github.com/777world/Downbound/releases/latest). Verify the published [SHA-256 checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt) before running either unsigned executable. Windows SmartScreen may warn.
+Use the installer for desktop shortcuts and browser integration, or choose the portable edition to run without installation. Verify the [SHA-256 checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt) before running either unsigned executable. Windows SmartScreen may warn.
 
-See the [Windows installation guide](docs/INSTALL_WINDOWS.md) for setup, upgrades, uninstall and source builds.
+[Installation and upgrades](docs/INSTALL_WINDOWS.md) · [Release verification](docs/VERIFICATION.md) · [Troubleshooting](docs/FAQ.md)
 
 ## Performance
 
@@ -77,17 +79,7 @@ Download only content you are authorized to save. No DRM bypass or platform affi
 
 ## Development
 
-For prerequisites and detailed build instructions, see the [Windows development guide](docs/INSTALL_WINDOWS.md).
-
-```powershell
-npm ci
-npm run prepare:tools
-npm run build:network-guard
-npm run build-extension
-npm test
-npm run audit:locales -- --strict
-npm run build:win:candidate
-```
+The [Windows development guide](docs/INSTALL_WINDOWS.md) is the canonical source for prerequisites, tool preparation, tests and local builds. Follow its complete setup sequence before running tests or packaging; a plain dependency install is not sufficient.
 
 [Verification](docs/VERIFICATION.md) · [Contributing](CONTRIBUTING.md) · [Brand assets](assets/brand)
 
