@@ -18,13 +18,13 @@
   <a href="https://github.com/777world/Downbound/actions/workflows/ci.yml"><img src="https://github.com/777world/Downbound/actions/workflows/ci.yml/badge.svg?branch=main" alt="Source checks on main"></a>
 </p>
 
-<p align="center"><sub>Windows 10/11 x64 ? GPL-3.0-only</sub></p>
+<p align="center"><sub>Windows 10/11 x64 &middot; GPL-3.0-only</sub></p>
 
 <p align="center">
   <a href="https://777world.github.io/Downbound/">Website</a>
-  &nbsp;?&nbsp;
+  &nbsp;&middot;&nbsp;
   <a href="docs/INSTALL_WINDOWS.md">Installation guide</a>
-  &nbsp;?&nbsp;
+  &nbsp;&middot;&nbsp;
   <a href="#support">Support Downbound</a>
 </p>
 
