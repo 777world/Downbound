@@ -97,6 +97,13 @@ function compact(data, relative) {
         history: marker.detail.history,
       };
   }
+  else if (Number.isSafeInteger(data.checks) && data.checks >= 0) {
+    // Portable release evidence intentionally stores a compact numeric count.
+    result.checks = {
+      total: data.checks,
+      passed: data.passed ? data.checks : 0,
+    };
+  }
   return result;
 }
 async function report(root) {
@@ -163,7 +170,7 @@ async function report(root) {
           ? "browsers"
           : "installed";
     groups[group].push(summary);
-    for (const check of data.checks || []) {
+    for (const check of Array.isArray(data.checks) ? data.checks : []) {
       const name = typeof check === "string" ? check : check.name;
       if (name && definitions[group]) definitions[group].add(name);
     }
