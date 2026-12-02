@@ -61,6 +61,7 @@ const channels = [
   "download:open-working-folder",
   "media:preview",
   "media:tools-status",
+  "media:tools-check",
   "media:tools-install",
   "media:tools-cancel",
   "media:captured",

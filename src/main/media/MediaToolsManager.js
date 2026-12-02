@@ -6,6 +6,7 @@ const { createHash, randomUUID } = require("node:crypto");
 const { Transform } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const manifest = require("../../shared/tools-manifest.json");
+const { SignedMediaToolUpdates } = require("./SignedMediaToolUpdates");
 const { installedWindowsLauncher } = require("../browser-integration/NativeMessagingHost");
 
 function managedInstalledTool({userDataPath,binPath,appPath,isPackaged,platform,
@@ -89,6 +90,7 @@ class MediaToolsManager {
     isPackaged = false,
     appData = process.env.APPDATA,
     localAppData = process.env.LOCALAPPDATA,
+    signedUpdates = false,
   } = {}) {
     this.platform = platform;
     this.arch = arch;
@@ -105,10 +107,16 @@ class MediaToolsManager {
     this.updateAvailable = false;
     this.installController = null;
     this.version = this.manifest.ytDlp.version;
+    this.signedUpdates = signedUpdates && userDataPath && platform === 'win32' && arch === 'x64' && toolManifest === manifest
+      ? new SignedMediaToolUpdates({userDataPath, baseline: this.version, baselineHash: this.asset.sha256, responseFactory}) : null;
   }
 
   async initialize() {
     if (!this.asset) return this.status();
+    if (this.signedUpdates) {
+      const active = await this.signedUpdates.initialize();
+      if (active) { this.activePath = active.executable; this.version = active.manifest.version; return this.status(); }
+    }
     const asset = this.asset;
     if (
       this.managedPath &&
@@ -196,8 +204,9 @@ class MediaToolsManager {
       installed: Boolean(this.activePath) || this.updateAvailable,
       available: Boolean(this.activePath),
       version: this.activePath ? this.version : null,
-      availableVersion: this.asset ? this.version : null,
-      updateAvailable: this.updateAvailable,
+      availableVersion: this.signedUpdates?.candidate?.manifest.version || (this.asset ? this.version : null),
+      updateAvailable: this.updateAvailable || Boolean(this.signedUpdates?.candidate),
+      independentUpdates: Boolean(this.signedUpdates),
       installing: Boolean(this.installController),
     };
   }
@@ -206,13 +215,30 @@ class MediaToolsManager {
     return this.activePath;
   }
 
+  async checkForUpdate() {
+    if (!this.signedUpdates) throw Error('Independent media updates are unavailable on this platform.');
+    if (this.installController) throw Error('Media tool installation is already running.');
+    await this.signedUpdates.check();
+    return this.status();
+  }
+
   async install({ onProgress = () => {} } = {}) {
-    if (this.installController)
-      throw new Error("yt-dlp installation is already running.");
+    if (this.installController || this.signedUpdates?.checkTask)
+      throw new Error("yt-dlp installation or update check is already running.");
     if (!this.asset)
       throw new Error("Media downloading is not available for this platform.");
     const controller = new AbortController();
     this.installController = controller;
+    if (this.signedUpdates?.candidate) {
+      try {
+        const active = await this.signedUpdates.install({signal: controller.signal, onProgress});
+        this.activePath = active.executable;
+        this.version = active.manifest.version;
+        this.updateAvailable = false;
+        return this.status();
+      } finally { this.installController = null; }
+    }
+    if (this.signedUpdates?.active) { this.installController = null; throw Error('The verified media tool is already installed.'); }
     const asset = this.asset;
     const url = `https://github.com/${this.manifest.ytDlp.repository}/releases/download/${this.manifest.ytDlp.version}/${asset.name}`;
     const finalPath = this.managedPath;

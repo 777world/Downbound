@@ -84,6 +84,7 @@ function createHandlers({ services: s, desktop }) {
       update: desktop?.updater?.getState() || { status: "unavailable" },
     }),
     "media:tools-status": () => mediaTools.status(),
+    "media:tools-check": () => { desktopOnly(); return mediaTools.checkForUpdate(); },
     "media:tools-install": async () =>
       mediaTools.install({
         onProgress: (progress) =>

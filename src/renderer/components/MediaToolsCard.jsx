@@ -16,6 +16,7 @@ export default function MediaToolsCard({ onInstalled, onBusyChange, autoInstall 
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
   const installedCallback = useRef(onInstalled);
   const busyCallback = useRef(onBusyChange);
   const autoStarted = useRef(false);
@@ -65,6 +66,13 @@ export default function MediaToolsCard({ onInstalled, onBusyChange, autoInstall 
     }
   };
 
+  const check = async () => {
+    setChecking(true);
+    setError('');
+    try { setStatus(await api.invoke('media:tools-check')); }
+    catch (cause) { setError(errorMessage(cause)); await api.invoke('media:tools-status').then(setStatus).catch(()=>{}); }
+    finally { setChecking(false); }
+  };
   const cancel = async () => {
     await api.invoke("media:tools-cancel").catch(() => {});
   };
@@ -94,7 +102,7 @@ export default function MediaToolsCard({ onInstalled, onBusyChange, autoInstall 
               ? t("media.toolsCard.preparing")
               : installed
               ? status.updateAvailable
-                ? t("media.toolsCard.repair", { version: status.availableVersion })
+                ? (status.available && status.independentUpdates ? t("providers.update", {version:status.availableVersion}) : t("media.toolsCard.repair", { version: status.availableVersion }))
                 : t("media.toolsCard.installed", { version: status.version })
               : t("media.toolsCard.missing", {
                   version: status?.availableVersion || "",
@@ -117,6 +125,11 @@ export default function MediaToolsCard({ onInstalled, onBusyChange, autoInstall 
           {error && <ErrorBanner>{error}</ErrorBanner>}
         </div>
         <div className="media-tools-actions">
+          {status?.independentUpdates && api.desktop && !busy && (
+            <Button icon={LuRefreshCw} variant="secondary" disabled={checking} onClick={check}>
+              {t(checking ? "updates.checking" : "updates.checkButton")}
+            </Button>
+          )}
           {busy ? (
             <Button icon={LuX} onClick={cancel}>
               {t("common.cancel")}
@@ -129,7 +142,7 @@ export default function MediaToolsCard({ onInstalled, onBusyChange, autoInstall 
               variant={installed ? "secondary" : "primary"}
               disabled={
                 !api.desktop ||
-                !status ||
+                !status || checking ||
                 (installed && !status.updateAvailable)
               }
               onClick={install}
