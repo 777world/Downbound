@@ -41,12 +41,8 @@ if (-not $retention.retained -or -not $retention.nativeCleanupVerified -or
 $cases = $junit.SelectNodes('//testcase').Count
 $failures = $junit.SelectNodes('//failure').Count
 $skipped = $junit.SelectNodes('//skipped').Count
-$unexpectedSkips = @($junit.SelectNodes('//testcase[skipped]') | Where-Object {
-  $skipReason = [string]$_.SelectSingleNode('skipped').message
-  $skipReason -notmatch '^(Pinned media tools are unavailable|Media binaries unavailable\. Run npm run prepare:tools\.)$'
-})
-if ($cases -eq 0 -or $failures -ne 0 -or $unexpectedSkips.Count -ne 0) {
-  throw 'EXE core test evidence is missing, failed or has skips outside the optional media-tool tests.'
+if ($cases -eq 0 -or $failures -ne 0 -or $skipped -ne 0) {
+  throw 'EXE core test evidence is missing, failed or skipped.'
 }
 [xml]$browserJUnit = Get-Content "$evidenceRoot/browser-junit.xml" -Raw
 $browserCases = $browserJUnit.SelectNodes('//testcase').Count
@@ -57,7 +53,7 @@ $measured = [System.Collections.Generic.List[string]]::new()
 $measured.Add("# Downbound $version - measured branded Windows Setup EXE checks")
 $measured.Add('')
 $passedCases = $cases - $failures - $skipped
-$measured.Add(('Desktop source tests: **{0} passed, 0 failed, {1} optional media-tool tests skipped** (yt-dlp is not bundled unless selected).' -f $passedCases,$skipped))
+$measured.Add(('Desktop source tests: **{0} passed, 0 failed, {1} skipped** (pinned media tools were prepared for tests only).' -f $passedCases,$skipped))
 $measured.Add(('Browser handoff and bridge source tests: **{0} passed, 0 failed, 0 skipped**.' -f $browserCases))
 foreach ($name in @('exe-first-install','exe-upgrade-restart','exe-actual-default-profile','exe-desktop-lifecycle')) {
   $record = Get-Content "$evidenceRoot/$name.json" -Raw | ConvertFrom-Json

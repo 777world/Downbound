@@ -58,6 +58,10 @@ jobs:
         run: npm rebuild node-datachannel
       - name: Fetch pinned, checksum-verified tools and compile Windows native host
         run: npm run prepare:tools
+      - name: Prepare pinned media extractor for real integration tests (not redistributed)
+        run: npm run download-ytdlp
+      - name: Verify test prerequisites before running integration tests
+        run: node scripts/verify-test-prerequisites.js
       - name: Compile network guard
         run: npm run build:network-guard
       - name: Verify official brand DPI assets and installer artwork

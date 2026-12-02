@@ -1,7 +1,7 @@
 "use strict";
 const {test}=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs/promises"),path=require("node:path"),os=require("node:os"),https=require("node:https"),{randomBytes}=require("node:crypto"),{execFileSync}=require("node:child_process");
 const lan=require("../src/main/remote/lan-policy");
-const makeCert=async(ip)=>{const dir=await fs.mkdtemp(path.join(os.tmpdir(),"db-phone-cert-"));const keyFile=path.join(dir,"key.pem"),certFile=path.join(dir,"cert.pem");execFileSync("C:\\Program Files\\Git\\mingw64\\bin\\openssl.exe",["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=Downbound Test","-addext","subjectAltName=IP:"+ip,"-keyout",keyFile,"-out",certFile],{stdio:"ignore",windowsHide:true});return{dir,key:await fs.readFile(keyFile),cert:await fs.readFile(certFile)}};
+const makeCert=async(ip)=>{const dir=await fs.mkdtemp(path.join(os.tmpdir(),"db-phone-cert-"));const keyFile=path.join(dir,"key.pem"),certFile=path.join(dir,"cert.pem");execFileSync(require("./helpers").resolveOpenSSL(),["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=Downbound Test","-addext","subjectAltName=IP:"+ip,"-keyout",keyFile,"-out",certFile],{stdio:"ignore",windowsHide:true});return{dir,key:await fs.readFile(keyFile),cert:await fs.readFile(certFile)}};
 test("LAN pairing verifies local interface, subnet, TLS SAN and rejects public or mismatched peers",async t=>{
  const cert=await makeCert("192.168.10.2");t.after(()=>fs.rm(cert.dir,{recursive:true,force:true}));
  const interfaces={WiFi:[{address:"192.168.10.2",netmask:"255.255.255.0",internal:false}]};
