@@ -92,14 +92,14 @@ test("Windows verification is read-only and cannot publish or delete releases", 
   const builder = await fs.readFile("electron-builder.yml", "utf8");
   assert.match(workflow, /permissions:\s*contents:\s*read\s+pull-requests:\s*read/);
   assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /electron-builder --win nsis --x64 --publish never/);
+  assert.match(workflow, /node scripts\/windows\/build-nsis\.js/);
   assert.match(workflow, /Install, exercise, reinstall and uninstall NSIS Setup EXE/);
   assert.match(workflow, /npm run build:network-guard/);
   assert.doesNotMatch(workflow, /contents:\s*write|gh release|gh api|cleanup-published-release|Downbound-Release-Approved/);
   assert.match(builder, /toolsets:\s*\n\s+nsis:\s*1\.2\.1/);
   assert.equal(pkg.scripts.dist, "npm run build:win");
   assert.match(pkg.scripts["build:win:store"], /disabled until the owner explicitly requests and approves a Store release/);
-  assert.match(pkg.scripts.build, /electron-builder --win nsis --x64 --publish never/);
+  assert.match(pkg.scripts.build, /node scripts\/windows\/build-nsis\.js/);
 });
 
 test("installed Chromium handoff waits for asynchronous native cleanup acknowledgement", async () => {

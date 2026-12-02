@@ -330,7 +330,9 @@ test("the release packages the NSIS Setup EXE and verifies the installed applica
   assert.match(installTest, /Wait-ProductRemoved \$installedExe/);
   assert.doesNotMatch(installTest, /portable-first-launch|Installing the actual MSI package/);
   const assembly = await fs.readFile("scripts/windows/assemble-release.ps1", "utf8");
-  assert.doesNotMatch(assembly, /portable-first-launch|Downbound Setup\.msi|Downbound Portable\.exe/);
+  assert.doesNotMatch(assembly, /Downbound Setup\.msi|Windows-test-evidence\.zip/);
+  assert.match(assembly, /portable-release-report\.json/);
+  assert.match(assembly, /release-assets\/Downbound\.Portable\.exe/);
   assert.match(assembly, /release-assets\/Downbound\.Setup\.exe/);
   assert.match(assembly, /node scripts\/write-update-metadata\.js release-assets/);
 });
@@ -371,6 +373,8 @@ test("update metadata names the public installer and uses its exact bytes", asyn
     assets: [asset(installerName, installer), asset("latest.yml", contents)],
   };
   assert.equal(await verifyReleaseAssets(release, dir, { source, tag }), 2);
+  assert.equal(await verifyReleaseAssets({ ...release, tag_name: "downbound", body: "Build version: 2.6.1" }, dir, { source, tag: "downbound" }), 2);
+  await assert.rejects(verifyReleaseAssets({ ...release, tag_name: "downbound", body: "No version" }, dir, { source, tag: "downbound" }), /valid build version/);
   release.assets[0].name = "Downbound-Setup.exe";
   await assert.rejects(verifyReleaseAssets(release, dir, { source, tag }), /public update path/);
   await assert.rejects(updateMetadata(dir, "2.6.1-beta.1"));

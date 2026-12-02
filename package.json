@@ -17,8 +17,8 @@
     "build:browser-bridge": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build-native-host.ps1",
     "build:setup-ui": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build-setup-ui.ps1",
     "build:win:candidate": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build-local-candidate.ps1",
-    "build": "npm run build:browser-bridge && npm run build:network-guard && npm run build-extension && npm run build:renderer && electron-builder --win nsis --x64 --publish never",
-    "build:win": "npm run build:browser-bridge && npm run build:network-guard && npm run verify:branding && npm run build-extension && npm run build:renderer && electron-builder --win nsis --x64 --publish never",
+    "build": "npm run build:browser-bridge && npm run build:network-guard && npm run build-extension && npm run build:renderer && node scripts/windows/build-nsis.js",
+    "build:win": "npm run build:browser-bridge && npm run build:network-guard && npm run verify:branding && npm run build-extension && npm run build:renderer && node scripts/windows/build-nsis.js",
     "build:win:store": "node -e \"console.error('Microsoft Store packaging remains disabled until the owner explicitly requests and approves a Store release.'); process.exit(1)\"",
     "build:linux": "npm run build-extension && npm run build:renderer && electron-builder --linux --publish never",
     "dist": "npm run build:win",
@@ -68,7 +68,10 @@
     "extends": "electron-builder.yml"
   },
   "overrides": {
-    "ip": "npm:@webpod/ip@^0.6.1"
+    "ip": "npm:@webpod/ip@^0.6.1",
+    "tar@7": "8.0.5",
+    "minimatch@9": "11.0.9",
+    "minimatch@10": "11.0.9"
   },
   "homepage": "https://github.com/777world/Downbound",
   "repository": {

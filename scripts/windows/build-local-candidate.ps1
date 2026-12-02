@@ -43,7 +43,7 @@ try {
   $priorCompressionLevel = $env:ELECTRON_BUILDER_COMPRESSION_LEVEL
   try {
     $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '5'
-    & .\node_modules\.bin\electron-builder.cmd --win nsis --x64 --publish never `
+    & node scripts/windows/build-nsis.js `
     --config.directories.output=installer/artifacts/raw "--config.electronDist=$electronDist"
     if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
   } finally {

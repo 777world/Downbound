@@ -1,5 +1,8 @@
 name: Windows verification
 on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       retain_artifacts:
@@ -14,6 +17,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   secret-scan:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
     name: Scan committed files for secrets
     runs-on: ubuntu-latest
     permissions:
@@ -84,7 +88,7 @@ jobs:
           & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/browser-junit.xml @targets 2>&1 | Tee-Object test-results/windows/browser-tests.log
           exit $LASTEXITCODE
       - name: Dependency security audit
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
       - name: Build renderer
         run: npm run build:renderer
       - uses: actions/setup-dotnet@v4
@@ -97,10 +101,10 @@ jobs:
         run: |
           npm test 2>&1 | Tee-Object test-results/windows/full-npm-test.log
           exit $LASTEXITCODE
-      - name: Build NSIS Setup EXE
+      - name: Build NSIS Setup and portable EXEs
         shell: pwsh
         run: |
-          npx electron-builder --win nsis --x64 --publish never 2>&1 | Tee-Object test-results/windows/build.log
+          node scripts/windows/build-nsis.js 2>&1 | Tee-Object test-results/windows/build.log
           exit $LASTEXITCODE
       # Never publish the raw white NSIS wizard: the dark WPF shell is the user-facing installer.
       - name: Wrap NSIS engine with the original dark Downbound setup shell
@@ -141,6 +145,9 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/windows/test-installers.ps1 *>&1 | Tee-Object test-results/windows/installed-tests.log
+      - name: Exercise the actual portable launcher in an isolated profile
+        shell: pwsh
+        run: ./scripts/windows/test-portable.ps1
       - name: Report actual failures through check annotations
         if: failure()
         shell: pwsh
@@ -180,8 +187,7 @@ jobs:
         run: |
           ./scripts/windows/assemble-release.ps1
       - name: Retain tested distributables
-        if: inputs.retain_artifacts
-        continue-on-error: true
+        if: inputs.retain_artifacts || github.event_name == 'pull_request'
         uses: actions/upload-artifact@v7
         with:
           name: Downbound-tested-windows-release
