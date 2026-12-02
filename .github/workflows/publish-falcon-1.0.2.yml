@@ -1,0 +1,138 @@
+name: Publish verified Downbound 1.0.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-falcon-1.0.2.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: falcon-release-1.0.2
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == '777world/Downbound' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: 777world/Downbound
+      VERIFIED_HEAD: fe22cb746129eb2c0fc9a803b40f314d304fae5b
+      SOURCE: b1f4d6bcbc32ca82eb5b9bd10e575d3262b3ca8e
+      TREE: 3b59eb9f381cf08af86b63edb876bce627377cb7
+      RUN_ID: '46959123333'
+      ARTIFACT_ID: '15650095844'
+    steps:
+      - name: Verify approved source and successful workflow provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GH_REPO/git/commits/$SOURCE" --jq .tree.sha)" = "$TREE"
+          test "$(gh api "repos/$GH_REPO/git/commits/$VERIFIED_HEAD" --jq .tree.sha)" = "$TREE"
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" > run.json
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/jobs" > jobs.json
+          jq -e '.jobs | any(.name == "Build, install, exercise and uninstall NSIS Setup EXE" and .conclusion == "success" and (.steps | any(.name == "Assemble release assets and checksums" and .conclusion == "success")) and (.steps | any(.name == "Retain tested distributables" and .conclusion == "success")))' jobs.json
+          jq -e --arg sha "$VERIFIED_HEAD" '.status == "completed" and .conclusion == "success" and .head_sha == $sha' run.json
+          gh api "repos/$GH_REPO/actions/runs/46959123227" > source-check.json
+          jq -e --arg sha "$VERIFIED_HEAD" '.status == "completed" and .conclusion == "success" and .head_sha == $sha' source-check.json
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" > artifacts.json
+          jq -e --argjson id "$ARTIFACT_ID" '.artifacts | any(.id == $id and .name == "Downbound-tested-windows-release" and .expired == false and .digest == "sha256:e10d7833be9257d4f07e151c685c6489325614a7ae69d586aa7ae6b2de7e5991")' artifacts.json
+          gh api "repos/$GH_REPO/releases" --paginate --slurp > existing.json
+          jq -e 'flatten | all(.tag_name != "v1.0.2" and .name != "Downbound v1.0.2")' existing.json
+          gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.2" > tags.json
+          jq -e 'length == 0' tags.json
+      - name: Download and verify only approved distributables
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          echo 'e10d7833be9257d4f07e151c685c6489325614a7ae69d586aa7ae6b2de7e5991  artifact.zip' | sha256sum -c -
+          mkdir public-assets
+          python - <<'PY'
+          import zipfile, pathlib, hashlib, base64, shutil
+          root = pathlib.Path("public-assets")
+          required = {"Downbound.Setup.exe", "Downbound.Portable.exe", "latest.yml", "MEASURED_RESULTS.md", "SHA256SUMS.txt", "INSTALL_WINDOWS.md", "PERFORMANCE_BENCHMARKS.md"}
+          optional = {"Downbound.Setup.exe.blockmap"}
+          with zipfile.ZipFile("artifact.zip") as z:
+              names = z.namelist()
+              assert len(names) == len(set(names)) and required <= set(names) <= required | optional, names
+              for name in names:
+                  with z.open(name) as src, (root/name).open("wb") as dst:
+                      shutil.copyfileobj(src, dst, 1024*1024)
+          import re
+          expected = {}
+          for line in (root/"SHA256SUMS.txt").read_text(encoding="utf-8-sig").splitlines():
+              h,n = line.split("  ",1)
+              assert re.fullmatch("[0-9a-f]{64}", h) and n not in expected, line
+              expected[n] = h
+          assert set(expected) == set(names) - {"SHA256SUMS.txt"}
+          for n,h in expected.items():
+              with (root/n).open("rb") as f:
+                  assert hashlib.file_digest(f,"sha256").hexdigest() == h,n
+          for n in ("Downbound.Setup.exe","Downbound.Portable.exe"):
+              with (root/n).open("rb") as f: assert f.read(2) == b"MZ",n
+              assert (root/n).stat().st_size > 10000000
+          with (root/"Downbound.Setup.exe").open("rb") as f:
+              sha512 = base64.b64encode(hashlib.file_digest(f,"sha512").digest()).decode()
+          size = (root/"Downbound.Setup.exe").stat().st_size
+          assert (root/"latest.yml").read_text() == (
+              f"version: 1.0.2\nfiles:\n  - url: Downbound.Setup.exe\n"
+              f"    sha512: {sha512}\n    size: {size}\npath: Downbound.Setup.exe\nsha512: {sha512}\n"
+          )
+          print("All tested artifact files, checksums, and updater metadata verified.")
+          PY
+      - name: Create draft and verify uploaded asset digests before publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > notes.md <<'NOTES'
+          Downbound's approved falcon identity is now available in the official Windows release.
+
+          Build version: 1.0.2
+
+          ### What's new
+          - New falcon artwork across the Windows application, tray, installer, uninstaller and browser extensions.
+          - Classic animated installer logo and updated product gallery.
+          - Version-aware downgrade protection and synchronized extension versions.
+          - Existing download functionality and signed media-tool update infrastructure retained.
+
+          ### Downloads
+          - **Downbound.Setup.exe** — Windows x64 installer.
+          - **Downbound.Portable.exe** — Windows x64 portable launcher.
+          - **SHA256SUMS.txt** — verify the exact release files.
+          - **MEASURED_RESULTS.md** — measured verification results.
+
+          ### Verification and limitations
+          [Windows verification](https://github.com/777world/Downbound/actions/runs/46959123333) passed 899 tests, zero failed or skipped, plus installer lifecycle, branding, and portable runtime checks. [Source checks](https://github.com/777world/Downbound/actions/runs/46959123227) passed. The packages remain unsigned and SmartScreen may warn. These checks do not certify every live provider or browser. The real-browser matrix and cross-version upgrade are separate from the CI checks. Use only authorized media sources.
+
+          ### Source and licenses
+          [Corresponding Downbound source and build scripts](https://github.com/777world/Downbound/tree/b1f4d6bcbc32ca82eb5b9bd10e575d3262b3ca8e) are available under GPL-3.0-only. See [LICENSE](https://github.com/777world/Downbound/blob/b1f4d6bcbc32ca82eb5b9bd10e575d3262b3ca8e/LICENSE) and [NOTICE](https://github.com/777world/Downbound/blob/b1f4d6bcbc32ca82eb5b9bd10e575d3262b3ca8e/NOTICE). Bundled FFmpeg/ffprobe 6.1.1 Gyan essentials build includes its license and build information in resources/bin: [distribution](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1), [FFmpeg source revision](https://github.com/FFmpeg/FFmpeg/commit/e38092ef93), [original Windows build](https://github.com/GyanD/codexffmpeg/releases/tag/6.1.1). Third-party components retain their licenses.
+          NOTES
+          gh release create v1.0.2 public-assets/* --draft --target "$SOURCE" --title 'Downbound v1.0.2' --notes-file notes.md
+          gh api "repos/$GH_REPO/releases" --paginate --slurp > drafts.json
+          jq -e --arg source "$SOURCE" '[flatten[] | select(.name == "Downbound v1.0.2" and .draft == true and .target_commitish == $source)] | if length == 1 then .[0] else error("Expected exactly one approved draft") end' drafts.json > draft.json
+          id="$(jq -r .id draft.json)"
+          gh api "repos/$GH_REPO/releases/$id" > release.json
+          python - <<'PY'
+          import pathlib,json,hashlib,os
+          r=json.load(open("release.json"))
+          assert r["draft"] and not r["prerelease"] and r["target_commitish"] == os.environ["SOURCE"]
+          assert r["name"] == "Downbound v1.0.2" and "Build version: 1.0.2" in r["body"]
+          assert r["tag_name"] == "v1.0.2" or r["tag_name"].startswith("untagged-")
+          files={p.name:p for p in pathlib.Path("public-assets").iterdir()}
+          assert len(r["assets"]) == len(files)
+          for a in r["assets"]:
+              p=files.pop(a["name"])
+              with p.open("rb") as f:
+                  digest=hashlib.file_digest(f,"sha256").hexdigest()
+              assert a["state"]=="uploaded" and a["size"]==p.stat().st_size and a["digest"]=="sha256:"+digest, a["name"]
+          assert not files
+          print("All draft asset digests match verified files.")
+          PY
+          gh api --method PATCH "repos/$GH_REPO/releases/$id" -f tag_name=v1.0.2 -f target_commitish="$SOURCE" -F draft=false -F prerelease=false -f make_latest=true > published.json
+          jq -e '.draft == false and .prerelease == false and .name == "Downbound v1.0.2" and .tag_name == "v1.0.2"' published.json
+          gh api "repos/$GH_REPO/git/ref/tags/v1.0.2" > tag.json
+          test "$(jq -r .object.type tag.json)" = commit
+          test "$(jq -r .object.sha tag.json)" = "$SOURCE"
+          gh api "repos/$GH_REPO/releases/latest" --jq '.html_url'
