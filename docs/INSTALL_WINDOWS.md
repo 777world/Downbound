@@ -12,7 +12,7 @@ Use [GitHub Releases](https://github.com/777world/Downbound/releases) for offici
 
 The user-facing Setup EXE is the dark WPF shell with the supplied animated Downbound mark. It verifies and launches the original NSIS engine embedded inside it. NSIS remains responsible for installing application files, shortcuts, registration and the matching uninstaller shell.
 
-The inaugural Windows packages are unsigned. Windows SmartScreen may warn before launch. Verify the checksum and release source before proceeding.
+The published Windows packages are unsigned. Windows SmartScreen may warn before launch. Verify the checksum and release source before proceeding.
 
 ## Portable edition
 
@@ -28,7 +28,7 @@ Follow [Browser integration and native messaging](NATIVE_MESSAGING.md) for the e
 
 ## Upgrade, repair and uninstall
 
-- Use the same Setup EXE installation channel and choose the existing install directory when upgrading.
+- Use the same Setup EXE installation channel and choose the existing install directory when upgrading. The installer blocks recognized newer installed versions from being overwritten by older packages.
 - Settings and download history are stored in the current Windows user's Downbound profile. They are preserved across normal upgrades and uninstalls unless you select **Also remove application data**.
 - The optional yt-dlp tool is managed by Downbound and removed on uninstall, even when you keep settings and history. It does not need separate configuration or management.
 - Downloaded files are stored in the destination you selected; uninstall does not delete them.
@@ -88,4 +88,4 @@ This produces a local candidate under `installer/artifacts/`. It is for developm
 
 The Windows verification workflow builds and tests candidate installers, assembles checksums and retains test artifacts. It does not publish GitHub Releases. Public release publication is a separate maintainer decision after review of the exact installer, update metadata and test evidence. See the [latest Windows workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) for current results.
 
-The verified Windows packages are the branded NSIS Setup EXE and the portable EXE. MSI is not part of the inaugural release.
+The verified Windows packages are the branded Setup EXE and portable EXE. MSI is not currently distributed.

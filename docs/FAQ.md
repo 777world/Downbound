@@ -2,7 +2,7 @@
 
 ## Where can I install Downbound?
 
-Source is public; the first official Windows installer is pending final acceptance. Follow the [Windows development guide](INSTALL_WINDOWS.md) for local builds and [Releases](https://github.com/777world/Downbound/releases) for approved installers. Verify the accompanying checksum before execution.
+Download the official installer or portable launcher from the [latest GitHub release](https://github.com/777world/Downbound/releases/latest). Verify the matching SHA-256 checksum before execution. See the [Windows installation guide](INSTALL_WINDOWS.md) for setup and source builds. The Windows packages are unsigned, so SmartScreen may warn.
 
 ## Which systems are supported?
 
