@@ -17,6 +17,8 @@ A Windows download manager for files, media and torrents. Resume transfers, orga
 
 Official Windows downloads are listed on [GitHub Releases](https://github.com/777world/Downbound/releases). The installer and portable edition are distributed with SHA-256 checksums.
 
+The current product gallery shows the refreshed falcon identity. Previously published Windows binaries retain their original artwork until a new verified release is published.
+
 ## Downbound in action
 
 ![Actual Downbound download workflow, from adding a link to completion](docs/visuals/live-demo.gif)
