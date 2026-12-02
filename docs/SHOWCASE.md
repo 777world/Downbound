@@ -1,12 +1,12 @@
 # Product gallery
 
-Genuine Downbound desktop and browser extension captures, composited using the official logo. The visuals show historical version 2.7.3 sessions. Screens may be cropped for presentation; no application UI or measured values are invented.
+Genuine Downbound desktop and browser extension captures, composited using the official logo. The gallery includes historical 2.7.3 sessions and a new 1.0.0 download and Media Studio demonstration. Screens may be cropped for presentation; no application UI or measured values are invented.
 
 ## Download workspace
 
 ![Download workspace](visuals/downloads.png)
 
-Four real sample transfers completed with matching source bytes. [Looping local download demonstration](visuals/live-demo.gif) shows a new 4 MiB transfer, paced by the fixture server at 64 KiB every 125 ms. The output was verified byte-for-byte, SHA-256 `90b722777c1ac7ab91a86dae7ec635027aabf75ee59cf22ecc65fbbca10da011`. A cursor indicator is a presentation overlay. This is not a speed benchmark.
+[Looping download and Media Studio demonstration](visuals/live-demo.gif) is captured in an isolated Downbound 1.0.0 Windows session. Four real ZIP fixtures (4, 64, 128 and 192 MiB) completed with matching SHA-256 hashes; the three larger files transferred concurrently. The 4 MiB fixture completed in 267 ms, and the concurrent batch completed in 23.8 s using a controlled local HTTP server. The Media Studio then analyzed and downloaded the original public-domain NASA [Landsat 8 flyover animation](https://commons.wikimedia.org/wiki/File:Landsat_8_flyover_animation_2.webm) from Wikimedia Commons (12,383,499 bytes; video stream verified with FFprobe). The GIF uses chronological excerpts with waiting periods omitted, not simulated UI or a public internet speed benchmark.
 
 ## Media Studio
 
