@@ -8,14 +8,25 @@
 <p align="center">A Windows download manager for files, media and torrents.</p>
 
 <p align="center">
-  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Setup.exe"><strong>Download for Windows</strong></a>
-  &nbsp;·&nbsp;
-  <a href="https://github.com/777world/Downbound/releases/latest">Latest release</a>
-  &nbsp;·&nbsp;
-  <a href="https://777world.github.io/Downbound/">Website</a>
+  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Setup.exe"><img src="docs/visuals/buttons/download.svg" alt="Download Downbound installer for Windows" width="192" height="42"></a>
+  &nbsp;
+  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><img src="docs/visuals/buttons/portable.svg" alt="Download Downbound portable edition" width="192" height="42"></a>
 </p>
 
-<p align="center"><sub>Windows 10/11 x64 · GPL-3.0-only</sub></p>
+<p align="center">
+  <a href="https://github.com/777world/Downbound/releases/latest"><img src="https://img.shields.io/github/v/release/777world/Downbound?label=release&amp;color=1a7f37&amp;style=flat" alt="Latest GitHub release"></a>
+  <a href="https://github.com/777world/Downbound/actions/workflows/ci.yml"><img src="https://github.com/777world/Downbound/actions/workflows/ci.yml/badge.svg?branch=main" alt="Source checks on main"></a>
+</p>
+
+<p align="center"><sub>Windows 10/11 x64 &middot; GPL-3.0-only</sub></p>
+
+<p align="center">
+  <a href="https://777world.github.io/Downbound/">Website</a>
+  &nbsp;&middot;&nbsp;
+  <a href="docs/INSTALL_WINDOWS.md">Installation guide</a>
+  &nbsp;&middot;&nbsp;
+  <a href="#support">Support Downbound</a>
+</p>
 
 <p align="center">
   <a href="docs/SHOWCASE.md"><img src="docs/visuals/live-demo.gif" alt="Downbound download workspace: three verified local transfers and interface navigation" width="960"></a>
@@ -89,6 +100,16 @@ npm run build:win:candidate
 | [Browser setup](docs/NATIVE_MESSAGING.md) | [Media maintenance](docs/MEDIA_MAINTENANCE.md) |
 | [FAQ](docs/FAQ.md) | [Headless operation](docs/HEADLESS.md) |
 | [Changelog](CHANGELOG.md) | [Roadmap](docs/ROADMAP.md) |
+
+## Support
+
+Downbound is free and open source. If it is useful to you, a voluntary contribution helps support its continued development. Donations are optional and do not unlock features.
+
+<p align="center">
+  <a href="https://www.paypal.com/paypalme/aceevisuals"><img src="docs/visuals/buttons/support.svg" alt="Support Downbound via PayPal" width="192" height="42"></a>
+</p>
+
+You can also help by reporting reproducible bugs, contributing improvements, or starring the repository.
 
 ## License
 
