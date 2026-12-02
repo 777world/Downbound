@@ -14,21 +14,30 @@ public sealed class WelcomeViewModel : ObservableObject
     public WelcomeViewModel(ShellViewModel shell)
     {
         _shell = shell;
-        InstallCommand = new RelayCommand(() => _shell.Navigate(new OptionsViewModel(_shell)), () => _shell.Payload is not null);
-        CancelCommand = new RelayCommand(() => _shell.Exit(1));
         Existing = InstallationState.FindExisting();
+        IsDowngrade = Product.IsNewerThanPackageVersion(Existing?.DisplayVersion);
+        InstallCommand = new RelayCommand(() => _shell.Navigate(new OptionsViewModel(_shell)),
+            () => _shell.Payload is not null && !IsDowngrade);
+        CancelCommand = new RelayCommand(() => _shell.Exit(1));
     }
 
     public string Title => "Install Downbound";
     public string Description => Product.Tagline;
     public string Version => "Version " + Product.Version;
     public ExistingInstallation? Existing { get; }
+    public bool IsDowngrade { get; }
     public bool HasPayload => _shell.Payload is not null;
-    public string? ExistingNote => Existing is null ? null :
-        string.Equals(Existing.DisplayVersion, Product.Version, StringComparison.OrdinalIgnoreCase)
+    public string? ExistingNote => Existing is null || IsDowngrade ? null :
+        Product.IsSamePackageVersion(Existing.DisplayVersion)
             ? $"Version {Existing.DisplayVersion} is already installed. Setup will repair it in place."
-            : $"Version {Existing.DisplayVersion ?? "unknown"} is installed. Setup will upgrade it in place; your downloads and settings are kept.";
-    public string? PayloadError => HasPayload ? null : "This copy of Setup does not contain the installation package. Download “Downbound Setup.exe” again from the official release page.";
+            : !string.IsNullOrWhiteSpace(Existing.DisplayVersion)
+                ? $"Version {Existing.DisplayVersion} is installed. Setup will update it in place; your downloads and settings are kept."
+                : "An existing Downbound installation was detected. Setup will replace its application files in place; your downloads and settings are kept.";
+    public string? PayloadError => !HasPayload
+        ? "This copy of Setup does not contain the installation package. Download “Downbound Setup.exe” again from the official release page."
+        : IsDowngrade
+            ? $"A newer Downbound version ({Existing?.DisplayVersion}) is already installed. This setup is {Product.Version}; installation is blocked to prevent a downgrade. Use a matching or newer release."
+            : null;
 
     public RelayCommand InstallCommand { get; }
     public RelayCommand CancelCommand { get; }

@@ -51,10 +51,12 @@ public sealed class InstallService
             // 2 — Detect
             progress.Report(new StageUpdate(InstallStages.Detect, StageState.Active));
             var existing = InstallationState.FindExisting();
+            if (Product.IsNewerThanPackageVersion(existing?.DisplayVersion))
+                throw new OperationFailedException($"A newer Downbound version ({existing?.DisplayVersion}) is already installed. This {Product.Version} package cannot downgrade it.");
             var wasUpgrade = existing is not null;
             if (existing is not null)
             {
-                var sameVersion = string.Equals(existing.DisplayVersion, Product.Version, StringComparison.OrdinalIgnoreCase);
+                var sameVersion = Product.IsSamePackageVersion(existing.DisplayVersion);
                 var what = sameVersion ? "Repairing" : $"Upgrading from {existing.DisplayVersion ?? "an earlier version"}";
                 SetupLog.Info($"existing installation: {existing}");
                 // If the app is running from the target folder, close it so the engine does not fail on locked files.
