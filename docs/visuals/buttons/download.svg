@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="42" viewBox="0 0 192 42" role="img" aria-labelledby="title">
+  <title id="title">Download installer</title>
+  <rect x=".5" y=".5" width="191" height="41" rx="7" fill="#1a7f37" stroke="#2da44e"/>
+  <g fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" transform="translate(15 12)"><path d="M9 1v11m-5-5 5 5 5-5M1 12v5h16v-5"/></g>
+  <text x="42" y="26" fill="#ffffff" font-family="Segoe UI, Verdana, Arial, sans-serif" font-size="13" font-weight="600">Download installer</text>
+</svg>
