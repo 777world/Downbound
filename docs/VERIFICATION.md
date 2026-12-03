@@ -31,6 +31,10 @@ The [publication run](https://github.com/777world/Downbound/actions/runs/4696474
 
 The [December 2, 2026 Windows verification run](https://github.com/777world/Downbound/actions/runs/46791786562) and [source checks](https://github.com/777world/Downbound/actions/runs/46791786434) passed. They cover the exact source tree merged at `a81f7aa6`, the installer lifecycle, portable startup and tray wake, dependency audit, secret scan and release assembly. The published release checksums identify the verified binaries. These checks do not certify all real-world browser or provider combinations.
 
+## Media maintenance release verification
+
+Downbound v1.0.1 was published on December 2, 2026 from source commit `c4da557`. The [Windows verification run](https://github.com/777world/Downbound/actions/runs/46802430499) and [source checks](https://github.com/777world/Downbound/actions/runs/46802430434) passed. The [release](https://github.com/777world/Downbound/releases/tag/v1.0.1) records 898 regression tests, installer lifecycle and portable runtime checks, plus separate maintainer verification of a signed yt-dlp upgrade and restart. Published asset SHA-256 digests match the approved artifact manifest. This is not Authenticode signing or live-provider certification.
+
 ## Hosted verification
 
 The [Source checks workflow](https://github.com/777world/Downbound/actions/workflows/ci.yml) runs focused source tests, network guard compilation and the locale audit on main and pull requests, without dependency caches or uploaded artifacts. The [Windows verification workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) runs on release pull requests and by manual dispatch, with artifact retention. It checks dependencies, packaging, installer lifecycle and the portable launcher. Verification itself does not publish releases. One-time publication workflows are preserved in release history rather than kept active on main. Consult actual run results for status.

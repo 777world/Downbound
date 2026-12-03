@@ -7,6 +7,9 @@ const {
   CATALOG,
 } = require("../../src/main/media/SignedMediaToolUpdates");
 const baseline = require("../../src/shared/tools-manifest.json").ytDlp;
+const DAY = 86400000;
+const RENEWAL_WINDOW = 14 * DAY;
+
 async function json(url, max) {
   const r = await fetch(url, {
     redirect: "error",
@@ -26,16 +29,42 @@ async function json(url, max) {
   }
   return Buffer.concat(chunks);
 }
-(async () => {
+
+function catalogHealth(m, now) {
+  const remaining = m.expiresAt - now;
+  return {
+    expires: new Date(m.expiresAt).toISOString(),
+    daysRemaining: Math.max(0, Math.ceil(remaining / DAY)),
+    renewalDue: remaining <= RENEWAL_WINDOW,
+  };
+}
+
+function upstreamMessage(version, approvedVersion, baselineVersion) {
+  const reference = approvedVersion || baselineVersion;
+  const newer = compare(version, reference) > 0;
+  return {
+    newer,
+    text: approvedVersion
+      ? newer
+        ? " — review and test a new candidate."
+        : " — no newer version than the approved catalog."
+      : newer
+        ? " — newer than the bundled baseline; restore catalog verification before approving a candidate."
+        : " — no newer version than the bundled baseline; catalog status remains unknown.",
+  };
+}
+
+async function main() {
   const lines = [
     "## Media maintenance",
     "",
     "Browser-provider tests exercise deterministic fixtures, not live TikTok/Facebook accounts. A passing test is not a live-site certification.",
     "",
   ];
-  let approved = baseline.version;
+  let approved = null;
   try {
-    const m = parseCatalog(await json(CATALOG, 8192));
+    const now = Date.now();
+    const m = parseCatalog(await json(CATALOG, 8192), { now });
     if (compare(m.version, baseline.version) < 0)
       throw Error("Catalog older than bundled baseline");
     if (
@@ -44,12 +73,24 @@ async function json(url, max) {
     )
       throw Error("Catalog digest conflicts with baseline");
     approved = m.version;
+    const health = catalogHealth(m, now);
     lines.push(
       "- Signed Windows catalog: " +
         approved +
         " (signature and expiry valid).",
+      "- Catalog expires: " +
+        health.expires +
+        " (" +
+        health.daysRemaining +
+        " days remaining).",
     );
-  } catch (e) {
+    if (health.renewalDue) {
+      lines.push(
+        "- Renewal due: review and refresh the catalog before expiry.",
+      );
+      console.log("::warning::Signed media catalog expires within 14 days.");
+    }
+  } catch {
     lines.push(
       "- Signed catalog unavailable or invalid. Existing verified tools remain usable.",
     );
@@ -69,15 +110,9 @@ async function json(url, max) {
     const asset = r.assets.find((a) => a.name === "yt-dlp.exe");
     if (!asset || !/^sha256:[a-f0-9]{64}$/.test(asset.digest || ""))
       throw Error("No upstream SHA-256 digest");
-    const newer = compare(r.tag_name, approved) > 0;
-    lines.push(
-      "- Upstream stable yt-dlp: " +
-        r.tag_name +
-        (newer
-          ? " — review and test a new candidate."
-          : " — no newer version than the approved catalog."),
-    );
-    if (newer)
+    const status = upstreamMessage(r.tag_name, approved, baseline.version);
+    lines.push("- Upstream stable yt-dlp: " + r.tag_name + status.text);
+    if (status.newer && approved)
       console.log(
         "::notice::New yt-dlp candidate requires maintainer review and tests.",
       );
@@ -93,7 +128,10 @@ async function json(url, max) {
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY)
     await fs.appendFile(process.env.GITHUB_STEP_SUMMARY, summary);
-})().catch((e) => {
-  console.error(e.message);
-  process.exitCode = 1;
-});
+}
+module.exports = { catalogHealth, upstreamMessage };
+if (require.main === module)
+  main().catch((e) => {
+    console.error(e.message);
+    process.exitCode = 1;
+  });
