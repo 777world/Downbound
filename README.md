@@ -74,16 +74,6 @@ Use the installer for desktop shortcuts and browser integration, or choose the p
 
 [Installation and upgrades](docs/INSTALL_WINDOWS.md) · [Release verification](docs/VERIFICATION.md) · [Troubleshooting](docs/FAQ.md) · [Wiki](https://github.com/777world/Downbound/wiki) · [Report a bug](https://github.com/777world/Downbound/issues/new/choose)
 
-## Performance
-
-<p align="center">
-  <a href="docs/PERFORMANCE_BENCHMARKS.md"><img src="docs/benchmarks/performance-panel.gif" alt="December 1 source-engine retests: Downbound had lower median completion time in six of seven workloads. Python ZIP: 0.850 vs 1.161 s; curl archive: 0.638 vs 1.129 s; local single stream with latency: 1.718 vs 1.607 s, favoring MDM." width="960"></a>
-</p>
-
-50 checksum-verified source-engine runs and 102 historical packaged transfers are documented, including results favoring MDM. These are not benchmarks of the current installer or guarantees of internet speed.
-
-[Full benchmarks and methodology](docs/PERFORMANCE_BENCHMARKS.md) &middot; [Interactive dashboard](https://777world.github.io/Downbound/performance.html)
-
 ## Privacy and security
 
 Transfer history and preferences stay on the device. Browser connections use authenticated loopback communication. Cookie forwarding is configurable. Signed media-tool updates and transfer-integrity checks are maintained separately from app releases.
