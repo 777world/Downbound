@@ -70,8 +70,11 @@ async function request(
     allowRedirect,
     budget = connectionBudget,
     connectionDemand = 0,
+    referer,
+    refererScope,
   } = {},
 ) {
+  let refererValue;
   const restricted = networkPolicy !== undefined;
   const validate = restricted ? value => validatePublicUrl(value, networkPolicy) : validateUrl;
   let current = validate(url);
@@ -81,6 +84,22 @@ async function request(
       throw new Error("Public provider downloads do not permit custom transport options.");
   }
   let forwarded = { ...headers };
+  // Embedded-player discovery may identify its parent page the way a browser
+  // does for cross-origin requests: by origin only. Never a caller header.
+  if (referer !== undefined) {
+    if (networkPolicy !== "universal-public")
+      throw new Error("A discovery referrer is only permitted for public page analysis.");
+    refererValue = new URL(validatePublicUrl(referer, networkPolicy)).origin + "/";
+    if (refererScope !== undefined && typeof refererScope !== "function")
+      throw new Error("Invalid referrer scope.");
+  }
+  // The referrer is attached per hop and only to destinations in scope; a
+  // redirect to any other host never receives it.
+  const applyReferer = (target) => {
+    delete forwarded.Referer;
+    if (refererValue && (!refererScope || refererScope(target) === true)) forwarded.Referer = refererValue;
+  };
+  applyReferer(current);
   for (let redirects = 0; redirects <= 10; redirects++) {
     signal?.throwIfAborted();
     const parsed = new URL(current);
@@ -192,6 +211,7 @@ async function request(
         );
       }
       current = next;
+      applyReferer(current);
       continue;
     }
     return { response, url: current, headers: forwarded };

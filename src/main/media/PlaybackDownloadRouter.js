@@ -1,3 +1,5 @@
+const { analysedContext } = require("./source-context");
+
 class PlaybackDownloadRouter {
   constructor({ requireAudio = () => true } = {}) {
     this.requireAudio = requireAudio;
@@ -30,6 +32,7 @@ class PlaybackDownloadRouter {
             ...(selection.liveRecordingSeconds!==undefined?{liveRecordingSeconds:selection.liveRecordingSeconds}:{}),
             ...(selection.liveVariantUrl?{liveVariantUrl:selection.liveVariantUrl}:{}),
             ...(selection.liveAudioUrl?{liveAudioUrl:selection.liveAudioUrl}:{}),
+            ...(selection.site==="universal"&&analysedContext(selection)?{sourceContext:analysedContext(selection)}:{}),
             ...(selection.expectedPlanHash?{expectedPlanHash:selection.expectedPlanHash}:{}),
             ...(selection.site==="reddit"&&Number.isInteger(selection.redditQualityHeight)?{redditQualityHeight:selection.redditQualityHeight}:{}),
             ...(selection.audioStreamUrl ? { playbackAudioUrl: selection.audioStreamUrl } : {}),

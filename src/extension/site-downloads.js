@@ -239,6 +239,38 @@
     }catch{}
     return null;
   }
+  // Additional public video sites that the bundled yt-dlp has a dedicated
+  // extractor for. Each entry is an explicit host and media-route policy:
+  // unknown URLs and non-media routes never become yt-dlp targets. Unlike
+  // publicMediaSite(), these sites keep the extension's Website resources scan
+  // and the generic page analyzer as controlled fallbacks.
+  const EXTRACTOR_SITES = Object.freeze([
+    {id:"pornhub",extractors:"PornHub",key:"pornhub",host:/^(?:www\.|[a-z]{2}\.)?pornhub\.(?:com|org)$/,route:u=>(u.pathname==="/view_video.php"&&/^[a-z0-9]{6,40}$/i.test(u.searchParams.get("viewkey")||""))||/^\/embed\/[a-z0-9]{6,40}\/?$/i.test(u.pathname)},
+    {id:"xvideos",extractors:"XVideos",key:"xvideos",host:/^(?:www\.)?xvideos\.com$/,route:u=>/^\/video\.?[a-z0-9]{3,40}(?:\/[^/]+)?\/?$/i.test(u.pathname)},
+    {id:"youporn",extractors:"YouPorn",key:"youporn",host:/^(?:www\.)?youporn\.com$/,route:u=>/^\/(?:watch|embed)\/\d{1,12}(?:\/[^/]+)?\/?$/i.test(u.pathname)},
+    {id:"redtube",extractors:"RedTube",key:"redtube",host:/^(?:www\.)?redtube\.com$/,route:u=>/^\/\d{1,12}\/?$/.test(u.pathname)},
+    {id:"xhamster",extractors:"XHamster",key:"xhamster",host:/^(?:www\.)?xhamster\.com$/,route:u=>/^\/videos\/[a-z0-9_-]{3,200}\/?$/i.test(u.pathname)},
+    {id:"bilibili",extractors:"BiliBili",key:"bilibili",host:/^(?:www\.)?bilibili\.com$/,route:u=>/^\/video\/(?:BV[0-9A-Za-z]{10}|av\d{1,12})\/?$/.test(u.pathname)},
+    {id:"niconico",extractors:"niconico",key:"niconico",host:/^(?:www\.)?nicovideo\.jp$/,route:u=>/^\/watch\/(?:sm|so|nm)\d{1,12}\/?$/.test(u.pathname)},
+    {id:"bitchute",extractors:"BitChute",key:"bitchute",host:/^(?:www\.)?bitchute\.com$/,route:u=>/^\/(?:video|embed)\/[a-z0-9]{6,20}\/?$/i.test(u.pathname)},
+    {id:"ted",extractors:"TedTalk",key:"tedtalk",host:/^(?:www\.)?ted\.com$/,route:u=>/^\/talks\/[a-z0-9_]{3,200}\/?$/i.test(u.pathname)},
+    {id:"odysee",extractors:"lbry",key:"lbry",host:/^odysee\.com$/,route:u=>/^\/@[^/]{1,200}\/[^/]{1,200}\/?$/.test(u.pathname)},
+  ]);
+  function extractorSiteEntry(value) {
+    try {
+      const u=new URL(value);
+      if(u.protocol!=="https:"||u.username||u.password||u.port||u.href.length>8192)return null;
+      const h=u.hostname.toLowerCase();
+      return EXTRACTOR_SITES.find(site=>site.host.test(h)&&site.route(u))||null;
+    }catch{return null;}
+  }
+  function extractorMediaSite(value) {
+    return publicMediaSite(value)?null:extractorSiteEntry(value)?.id||null;
+  }
+  // The normalized yt-dlp extractor_key prefix expected for an eligible site.
+  function extractorKeyFor(site) {
+    return EXTRACTOR_SITES.find(entry=>entry.id===site)?.key||site||null;
+  }
   function redditVideoPost(video,page){
     try{
       if(!["www.reddit.com","reddit.com","old.reddit.com"].includes(new URL(page).hostname))return null;
@@ -270,7 +302,9 @@
   function publicExtractorArgs(value){
     const site=publicMediaSite(value);
     const names={vimeo:"vimeo",reddit:"Reddit",twitch:"twitch:stream,twitch:vod,twitch:clips",kick:"kick:live,kick:vod,kick:clip",bigo:"Bigo",rumble:"Rumble,RumbleEmbed",streamable:"Streamable",dailymotion:"dailymotion",bandcamp:"Bandcamp",soundcloud:"soundcloud"};
-    return site?["--use-extractors",names[site]]:[];
+    if(site)return ["--use-extractors",names[site]];
+    const extra=extractorMediaSite(value)&&extractorSiteEntry(value);
+    return extra?["--use-extractors",extra.extractors]:[];
   }
   function redditVideoManifest(video,page){
     if(!redditVideoPost(video,page))return null;
@@ -290,7 +324,7 @@
     if(!manifests.length||new Set(manifests.map(x=>x.id)).size!==1)return null;
     return (manifests.find(x=>x.type==="dash")||manifests[0]).url;
   }
-  const adapters = { redditVideoManifest, publicMediaInput, publicExtractorArgs, publicMediaSite, redditVideoPost, providerFor, classifyOutput, vimeoPageId, vimeoOverlaySource, vimeoDownloadLink, visibleVimeoOptions, verifyVimeoSelection, redditPostId, redditManifest, redditPostManifest };
+  const adapters = { redditVideoManifest, publicMediaInput, publicExtractorArgs, publicMediaSite, extractorMediaSite, extractorKeyFor, redditVideoPost, providerFor, classifyOutput, vimeoPageId, vimeoOverlaySource, vimeoDownloadLink, visibleVimeoOptions, verifyVimeoSelection, redditPostId, redditManifest, redditPostManifest };
   globalThis.DownboundSiteDownloads = adapters;
   if (typeof module === "object" && module.exports) module.exports = adapters;
 })();

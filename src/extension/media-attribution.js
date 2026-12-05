@@ -122,7 +122,24 @@ function detectedMediaMatches(items,url,frameId){
  if(!Array.isArray(items)||typeof url!=="string"||!Number.isInteger(frameId)||frameId<0)return false;
  return items.some(item=>item?.url===url&&(Number.isInteger(item.frameId)?item.frameId:0)===frameId);
 }
-const exports={AttributionEngine,normalize,typeFor,matchSelection,detectedMediaMatches,associateMse,readMseEvidence,MAX_ITEMS};
+// Narrow a frame's observed manifests to the ones related to this player's
+// own attributed segments (same host, or a manifest directory containing a
+// segment). Unrelated manifests such as ad or preview streams are dropped.
+// This is only a pre-filter: the desktop still requires a unique exact plan
+// match, and an empty or still-ambiguous result stays ineligible.
+function rankManifestCandidates(candidates,segmentUrls,limit=4){
+ if(!Array.isArray(candidates)||!Array.isArray(segmentUrls))return [];
+ if(candidates.length<=limit)return candidates;
+ const segments=segmentUrls.map(u=>{try{return new URL(u)}catch{return null}}).filter(Boolean);
+ const score=c=>{let m;try{m=new URL(c.url)}catch{return 0}
+  const dir=m.pathname.slice(0,m.pathname.lastIndexOf("/")+1);
+  if(segments.some(s=>s.origin===m.origin&&dir.length>1&&s.pathname.startsWith(dir)))return 2;
+  return segments.some(s=>s.hostname===m.hostname)?1:0;};
+ const scored=candidates.map(c=>({c,s:score(c)}));
+ for(const level of [2,1]){const related=scored.filter(x=>x.s>=level).map(x=>x.c);if(related.length&&related.length<=limit)return related}
+ return candidates;
+}
+const exports={rankManifestCandidates,AttributionEngine,normalize,typeFor,matchSelection,detectedMediaMatches,associateMse,readMseEvidence,MAX_ITEMS};
 globalThis.DownboundMediaAttribution=exports;
 if(typeof module==="object"&&module.exports)module.exports=exports;
 if(typeof document!=="undefined"&&typeof document.addEventListener==="function"&&/^https?:$/.test(location.protocol)){

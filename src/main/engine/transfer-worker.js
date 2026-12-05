@@ -26,6 +26,7 @@ const OPTIONS = [
   "liveVariantUrl",
   "liveAudioUrl",
   "redditQualityHeight",
+  "sourceContext",
   "customDnsServers",
   "debridExpectedSize",
   "sourcePage",

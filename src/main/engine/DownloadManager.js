@@ -253,6 +253,14 @@ class DownloadManager extends EventEmitter {
       if(validatePublicUrl(input.url,"universal-public")!==validatePublicUrl(playbackUrl,"universal-public"))throw Error("Public manifest identity changed.");
       validatePublicHeaders(validateHeaders(input.headers));
     }
+    // Only an in-process context produced from a stored analysis is accepted;
+    // anything arriving via IPC, remote control or the browser is rejected.
+    let sourceContext;
+    if(input.sourceContext!==undefined){
+      const {isAnalysedContext,validateSourceContext}=require("../media/source-context");
+      if(input.playbackSite!=="universal"||!isAnalysedContext(input.sourceContext))throw Error("Invalid media source context.");
+      sourceContext={...validateSourceContext(input.sourceContext,playbackUrl)};
+    }
     const playbackAudioUrl = input.playbackAudioUrl
       ? validateUrl(input.playbackAudioUrl, ["http:", "https:", "ftp:", "ftps:"])
       : undefined;
@@ -468,6 +476,7 @@ class DownloadManager extends EventEmitter {
                     ...(liveAudioUrl?{liveAudioUrl}:{}),
                     ...(input.expectedPlanHash?{expectedPlanHash:input.expectedPlanHash}:{}),
                     ...(input.redditQualityHeight!==undefined?{redditQualityHeight:input.redditQualityHeight}:{}),
+                    ...(sourceContext?{sourceContext}:{}),
                   ...(playbackAudioUrl ? { playbackAudioUrl } : {}),
                 }
               : {}),

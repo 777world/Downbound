@@ -6,7 +6,52 @@ const {parseHlsPlaylist,parseDashMpd}=require("../engine/adaptive-manifest");
 const {parseLiveHls}=require("../engine/live-hls");
 const {sanitizeFilename}=require("../engine/utils");
 const fs=require("node:fs/promises"),path=require("node:path");
+const {extractPlayerConfig,mayContainPlayer}=require("./player-config");
+const {createSourceContext}=require("./source-context");
+// Context belongs to this one format: the pages that actually produced it.
+// A sanitized name whose base part has no letters or digits (for example a
+// live manifest at ".../live.isml/.m3u8", which becomes "mp4").
+function stemOf(name,ext){
+ const lower=name.toLowerCase(),suffix="."+String(ext).toLowerCase();
+ const stem=lower.endsWith(suffix)?name.slice(0,-suffix.length):lower===String(ext).toLowerCase()?"":name;
+ return /[\p{L}\p{N}]/u.test(stem)?stem:"";
+}
+// Fallback base name: the page title, otherwise the host plus the nearest
+// meaningful path segment. Query strings and fragments are never used.
+function fallbackStem(url,title){
+ const clean=t=>String(t||"").replace(/[\x00-\x1f\x7f]/g," ").replace(/\s+/g," ").trim().slice(0,120);
+ if(/[\p{L}\p{N}]/u.test(clean(title)))return clean(title);
+ try{
+  const u=new URL(url);
+  const parts=u.pathname.split("/").map(p=>{try{return decodeURIComponent(p)}catch{return p}}).map(p=>p.replace(/\.[^.]*$/,"")).filter(p=>/[\p{L}\p{N}]/u.test(p));
+  return [u.hostname,parts.pop()].filter(Boolean).join(" - ")||"media";
+ }catch{return "media"}
+}
+// Short, fixed explanation for a manifest that could not be verified. Only a
+// constant label is returned, never the error text, URL, host or token.
+function unavailableReason(error){
+ if(!error)return "invalid source";
+ const code=String(error.code||error.cause?.code||""),status=Number(error.statusCode)||0,msg=String(error.message||"");
+ if(["ENOTFOUND","EAI_AGAIN","EAI_NONAME","EAI_FAIL","EAI_NODATA"].includes(code))return "DNS lookup failed";
+ if(code==="ETIMEDOUT"||error.name==="TimeoutError"||/timed out|did not respond/i.test(msg))return "connection timed out";
+ if(["ECONNREFUSED","ECONNRESET","EHOSTUNREACH","ENETUNREACH","EPIPE","ECONNABORTED"].includes(code)||/socket hang up|^(?:CERT_|ERR_TLS|UNABLE_TO_VERIFY|DEPTH_ZERO|SELF_SIGNED)/.test(code))return "connection failed";
+ if(status===401||status===403||status===407||status===451)return "access refused";
+ if(status===404||status===410)return "not found";
+ if(status===429)return "rate limited";
+ if(status>=500)return "server error";
+ if(/redirected outside|outside the allowed public|exclusively to public|no public address/i.test(msg))return "blocked by network policy";
+ return "invalid source";
+}
+function sourceContextFor(x){
+ if(!x.source?.pageUrl)return {};
+ const ctx=createSourceContext({pageUrl:x.source.pageUrl,playerUrl:x.source.playerUrl,mediaUrl:x.recordingUrl||x.url,server:x.source.server||undefined});
+ return ctx?{sourceContext:{...ctx}}:{};
+}
 const POLICY="universal-public",MAX_BYTES=2*1024*1024,MAX_ITEMS=60,MAX_PAGES=5,MAX_TAGS=20000,MAX_JSON_BLOCKS=12,MAX_JSON_BYTES=65536,MAX_JSON_NODES=600,MAX_EMBEDS=8;
+// Player chains: bounded nesting depth and a separate embed-page budget.
+const MAX_SCRIPT_BLOCKS=24,MAX_SCRIPT_BYTES=256*1024,MAX_EMBED_DEPTH=3,MAX_EMBED_PAGES=10,MAX_PROBES=8;
+const SERVER_TAGS=new Set(["li","a","button","option","div","span"]);
+const SERVER_ATTRS=["data-video","data-embed","data-embed-url","data-link","data-iframe","data-player","data-server-url","data-src","data-url","data-hash"];
 const MIME={
  "video/mp4":"mp4","video/webm":"webm","video/ogg":"ogv","video/quicktime":"mov","video/x-matroska":"mkv",
  "audio/mpeg":"mp3","audio/mp4":"m4a","audio/aac":"aac","audio/ogg":"ogg","audio/opus":"opus","audio/flac":"flac","audio/wav":"wav","audio/x-wav":"wav","audio/webm":"webm",
@@ -79,7 +124,7 @@ function parseAttributes(raw){
 }
 function* markupTags(html){
  const lower=html.toLowerCase(),skip=new Set(["script","style","noscript","textarea","xmp","iframe","object","noembed","noframes"]);
- let templates=0,count=0,jsonBlocks=0;
+ let templates=0,count=0,jsonBlocks=0,scriptBlocks=0;
  for(let i=0;i<html.length&&count<MAX_TAGS;){
   const start=html.indexOf("<",i);if(start<0)break;
   if(html.startsWith("<!--",start)){const end=html.indexOf("-->",start+4);if(end<0)break;i=end+3;continue}
@@ -100,12 +145,19 @@ function* markupTags(html){
    if(name==="script"&&!templates&&jsonBlocks<MAX_JSON_BLOCKS&&structuredJsonScript(attrs)){
     const text=html.slice(i,Math.min(close,i+MAX_JSON_BYTES+1));
     if(text.length<=MAX_JSON_BYTES){jsonBlocks++;yield {name:"script-json",attrs,text}}
+   }else if(name==="script"&&!templates&&scriptBlocks<MAX_SCRIPT_BLOCKS&&!attrs.src&&["","text/javascript","application/javascript","module"].includes(String(attrs.type||"").split(";")[0].trim().toLowerCase())){
+    // Inline script text is only ever read as data by player-config.js.
+    const text=html.slice(i,Math.min(close,i+MAX_SCRIPT_BYTES));
+    if(mayContainPlayer(text)){scriptBlocks++;yield {name:"script-text",text}}
    }
    const gt=html.indexOf(">",close);if(gt<0)break;i=gt+1;continue;
   }
   if(templates)continue;
   if(closing){yield {name,closing};continue}
-  yield {name,attrs:parseAttributes(html.slice(start+tag[0].length,end))};
+  const attrs=parseAttributes(html.slice(start+tag[0].length,end));
+  // Short visible text directly after a control, used only as a label.
+  if(SERVER_TAGS.has(name)){const lt=html.indexOf("<",i);attrs["#text"]=decode(html.slice(i,lt<0?Math.min(html.length,i+120):Math.min(lt,i+120))).replace(/\s+/g," ").trim().slice(0,60)}
+  yield {name,attrs};
  }
 }
 function structuredJsonScript(attrs){
@@ -116,6 +168,24 @@ function structuredJsonScript(attrs){
 function playerEmbed(raw,base){
  const url=resource(raw,base);if(!url)return null;
  try{const parsed=new URL(url);return /(?:^|[\/_-])(?:embed|player|video)(?:[\/_?.=&-]|$)/i.test(parsed.pathname+parsed.search)?url:null}catch{return null}
+}
+const MAX_SERVER_EMBEDS=12;
+// Server pickers commonly store the player URL (sometimes base64) in a data
+// attribute. Only controls with an explicit server/player cue are used, and
+// the URL must still look like an embedded player.
+function serverControl(attrs,base,embeds,servers,index){
+ const cue=[attrs.class,attrs.id,attrs.role,attrs.name,attrs["data-type"],Object.keys(attrs).join(" ")].join(" ");
+ if(!/server|mirror|player|embed|host|source/i.test(cue))return;
+ for(const key of SERVER_ATTRS){
+  let raw=attrs[key];if(!raw||raw.length>4096)continue;raw=decode(raw).trim();
+  if(/^[A-Za-z0-9+/]{16,}={0,2}$/.test(raw)){try{const text=Buffer.from(raw,"base64").toString("utf8");if(/^(?:https:)?\/\/[^\s"'<>]+$/.test(text))raw=text}catch{}}
+  const embed=playerEmbed(raw,base)||(key!=="data-src"&&key!=="data-url"?resource(raw,base):null);
+  if(!embed||embeds.includes(embed)||classify(embed,"",""))continue;
+  embeds.push(embed);
+  const label=[attrs["data-server-name"],attrs["data-name"],attrs["data-label"],attrs.title,attrs["aria-label"],attrs["#text"]].map(x=>decode(x||"").replace(/[\x00-\x1f\x7f]/g," ").trim()).find(Boolean);
+  servers[embed]=(label||"Server "+index).slice(0,60);
+  return;
+ }
 }
 function jsonMedia(root,base,add,embeds){
  const stack=[{value:root,path:"",kind:"",mime:""}];let visited=0;
@@ -141,7 +211,7 @@ function jsonMedia(root,base,add,embeds){
  }
 }
 function parseMarkup(html,base){
- const items=[],seen=new Set(),embeds=[],tags=[...markupTags(html)];let next=null,context="",title="",documentBase=base;
+ const items=[],seen=new Set(),embeds=[],servers=Object.create(null),tags=[...markupTags(html)];let next=null,context="",title="",documentBase=base;
  for(const tag of tags){if(tag.name!=="base"||!tag.attrs||!Object.hasOwn(tag.attrs,"href"))continue;try{documentBase=new URL(decode(tag.attrs.href),base).href}catch{documentBase=base}break}
  const resolve=raw=>resource(decode(raw),documentBase);
  const add=(raw,mime,kind,label)=>{const url=resolve(raw);if(!url||seen.has(url)||items.length>=MAX_ITEMS)return;const f=classify(url,mime,kind);if(!f)return;seen.add(url);items.push({url,...f,label})};
@@ -169,6 +239,7 @@ function parseMarkup(html,base){
    const embed=source&&(playerEmbed(source,documentBase)||(/player|video|embed|media/i.test(cue)?resource(source,documentBase):null));
    if(embed&&!embeds.includes(embed))embeds.push(embed);
   }
+  if(SERVER_TAGS.has(name)&&embeds.length<MAX_SERVER_EMBEDS)serverControl(attrs,documentBase,embeds,servers,Object.keys(servers).length+1);
   if(!next&&["a","link"].includes(name)&&attrs.href&&/(?:^|\s)next(?:\s|$)/i.test(attrs.rel||"")){const url=resolve(attrs.href);if(url&&new URL(url).origin===new URL(base).origin)next=url}
  }
  title||=metadata.get("og:title")||metadata.get("twitter:title")||"";
@@ -178,7 +249,17 @@ function parseMarkup(html,base){
  const audioType=metadata.get("og:audio:type")||"";
  for(const key of ["og:audio:url","og:audio"])if(metadata.has(key))add(metadata.get(key),audioType,"audio","Audio metadata");
  for(const tag of tags)if(tag.name==="script-json"){try{jsonMedia(JSON.parse(tag.text),documentBase,add,embeds)}catch{}}
- return {items,next,title,embeds};
+ let isProtected=false;const adapters=new Set();
+ for(const tag of tags){
+  if(tag.name!=="script-text")continue;
+  const config=extractPlayerConfig(tag.text);
+  // A DRM-configured player contributes no sources; its media is protected.
+  if(config.protected){isProtected=true;continue}
+  for(const id of config.adapters)adapters.add(id);
+  for(const source of config.sources)add(source.url,source.type,source.kind,"Player configuration"+(source.label?" · "+String(source.label).slice(0,40):""));
+  for(const raw of config.embeds){if(embeds.length>=MAX_SERVER_EMBEDS)break;const embed=playerEmbed(raw,documentBase);if(embed&&!embeds.includes(embed)&&!seen.has(embed))embeds.push(embed)}
+ }
+ return {items,next,title,embeds,servers,protected:isProtected,adapters:[...adapters]};
 }
 
 class UniversalMediaProvider{
@@ -188,8 +269,16 @@ class UniversalMediaProvider{
  }
  supports(url){try{const {socialSite}=require("../../extension/social-links");const {redditPostId,vimeoPageId,publicMediaSite}=require("../../extension/site-downloads");if(socialSite(url)||redditPostId(url)||vimeoPageId(url)||publicMediaSite(url))return false;return !!publicPageUrl(url)}catch{return false}}
  async initialize(){} async shutdown(){}
- async fetch(url,signal,probeMaster=true){
-  const {response,url:final}=await this.request(url,{networkPolicy:POLICY,sameOriginOnly:true,headers:{Accept:"*/*"},timeout:this.timeoutMs,signal});
+ async fetch(url,signal,probeMaster=true,{referer}={}){
+  // Embedded player pages may redirect across domains; every hop is still
+  // validated by the public network policy. Only the parent page origin is
+  // sent as Referer, never cookies, credentials or the full parent URL.
+  // The referrer goes only to the embed's own origin; a redirect elsewhere is
+  // still followed (each hop validated) but without the referrer.
+  const embedOrigin=referer?new URL(url).origin:null;
+  const refererScope=target=>{try{return new URL(target).origin===embedOrigin}catch{return false}};
+  const options=referer?{networkPolicy:POLICY,sameOriginOnly:false,referer,refererScope,headers:{Accept:"*/*"},timeout:this.timeoutMs,signal}:{networkPolicy:POLICY,sameOriginOnly:true,headers:{Accept:"*/*"},timeout:this.timeoutMs,signal};
+  const {response,url:final}=await this.request(url,options);
   try{
    if(response.statusCode!==200)throw Object.assign(Error("Public source returned HTTP "+response.statusCode+"; use the authorized browser session if required."),{statusCode:response.statusCode});
    const mime=String(response.headers["content-type"]||"").split(";")[0].trim().toLowerCase();
@@ -222,7 +311,7 @@ class UniversalMediaProvider{
        if(selected.known?.live){known.live=true;known.recordingUrl=final}
       }
      }
-    }else parseDashMpd(body,final);
+    }else parseDashMpd(body,final,{genericSegmentBase:true});
     return {url:final,known,size:0}
    }
    return {url:final,markup:parseMarkup(body,final)};
@@ -231,34 +320,52 @@ class UniversalMediaProvider{
  async getFormats(raw,{signal}={}){
   const deadline=AbortSignal.timeout(this.timeoutMs*2),combined=signal?AbortSignal.any([signal,deadline]):deadline;
   const start=publicPageUrl(raw),first=await this.fetch(start,combined);
-  const items=[],seen=new Set(),pages=new Set([first.url]);let title="";
+  const items=[],seen=new Set(),visited=new Set([first.url]);let title="",isProtected=false,pageCount=1,embedCount=0;
   const add=x=>{if(items.length<MAX_ITEMS&&!seen.has(x.url)){seen.add(x.url);items.push(x)}};
+  const host=url=>{try{return new URL(url).hostname}catch{return ""}};
+  // Queue embeds with their provenance: the page that referenced them, the
+  // host chain and the server label shown to the user.
+  const enqueue=(queue,markup,parent)=>{
+   for(const url of markup.embeds||[])if(!visited.has(url)&&parent.depth<MAX_EMBED_DEPTH)
+    queue.push({url,embedded:true,depth:parent.depth+1,referer:parent.url,chain:[...parent.chain,host(url)],server:parent.server||markup.servers?.[url]||null});
+   if(markup.next&&!visited.has(markup.next)&&!parent.embedded)queue.push({url:markup.next,depth:0,chain:[host(markup.next)]});
+  };
+  const sourceOf=(current,url)=>({server:current.server||(current.embedded?current.chain[1]||null:null),host:host(url),chain:current.chain.slice(0,MAX_EMBED_DEPTH+1),pageUrl:first.url,playerUrl:current.embedded?current.url:null});
   if(first.known)add({url:first.url,...first.known,size:first.size,label:"Original media"});
   else {
-   title||=first.markup.title;for(const item of first.markup.items)add(item);
-   const queue=[...(first.markup.embeds||[]).map(url=>({url,embedded:true}))];
-   if(first.markup.next)queue.push({url:first.markup.next});
-   while(queue.length&&pages.size<MAX_PAGES&&items.length<MAX_ITEMS){
-    combined.throwIfAborted();const current=queue.shift();if(pages.has(current.url))continue;pages.add(current.url);
-    let entry;try{entry=await this.fetch(current.url,combined)}catch(error){combined.throwIfAborted();continue}
-    if(entry.known){add({url:entry.url,...entry.known,size:entry.size,label:current.embedded?"Embedded player media":"Original media"});continue}
+   title||=first.markup.title;isProtected||=first.markup.protected;
+   const root={url:first.url,depth:0,chain:[host(first.url)]};
+   for(const item of first.markup.items)add({...item,source:sourceOf(root,item.url)});
+   const queue=[];enqueue(queue,first.markup,root);
+   while(queue.length&&items.length<MAX_ITEMS){
+    combined.throwIfAborted();const current=queue.shift();if(visited.has(current.url))continue;
+    if(current.embedded?embedCount>=MAX_EMBED_PAGES:pageCount>=MAX_PAGES)continue;
+    visited.add(current.url);if(current.embedded)embedCount++;else pageCount++;
+    let entry;try{entry=await this.fetch(current.url,combined,true,current.embedded?{referer:current.referer}:{})}catch(error){combined.throwIfAborted();continue}
+    if(entry.url!==current.url){if(visited.has(entry.url))continue;visited.add(entry.url)}
+    const resolved={...current,url:entry.url};
+    if(entry.known){add({url:entry.url,...entry.known,size:entry.size,label:current.embedded?"Embedded player media":"Original media",source:sourceOf(resolved,entry.url)});continue}
     if(!entry.markup)continue;
-    title||=entry.markup.title;for(const item of entry.markup.items)add({...item,label:current.embedded?"Embedded player · "+item.label:item.label});
-    for(const url of entry.markup.embeds||[])if(!pages.has(url))queue.push({url,embedded:true});
-    if(entry.markup.next&&!pages.has(entry.markup.next))queue.push({url:entry.markup.next});
+    title||=entry.markup.title;isProtected||=entry.markup.protected;
+    for(const item of entry.markup.items)add({...item,label:current.embedded?"Embedded player · "+item.label:item.label,source:sourceOf(resolved,item.url)});
+    enqueue(queue,entry.markup,resolved);
    }
   }
-  if(!items.length)throw Error("No explicit downloadable media was found. Open the page in a connected browser and scan Website resources.");
-  if(first.markup){const manifests=items.filter(x=>x.stream==="hls").slice(0,4);for(const x of manifests){try{const probe=await this.fetch(x.url,combined);if(probe.known?.stream==="hls")Object.assign(x,probe.known);else x.unverified=true}catch(e){combined.throwIfAborted();x.unverified=true}}for(const x of items.filter(x=>x.stream==="hls"&&!manifests.includes(x)))x.unverified=true;}
+  if(!items.length&&isProtected)throw Object.assign(Error("This player is configured for DRM-protected playback. Downbound does not download protected media."),{code:"MEDIA_DRM_PROTECTED"});
+  if(!items.length)throw Object.assign(Error("No explicit downloadable media was found. Open the page in a connected browser and scan Website resources."),{code:"MEDIA_NOT_FOUND"});
+  if(first.markup){const manifests=items.filter(x=>x.stream==="hls").slice(0,MAX_PROBES);for(const x of manifests){try{const probe=await this.fetch(x.url,combined);if(probe.known?.stream==="hls")Object.assign(x,probe.known);else{x.unverified=true;x.reason="invalid source"}}catch(e){combined.throwIfAborted();x.unverified=true;x.reason=unavailableReason(e)}}for(const x of items.filter(x=>x.stream==="hls"&&!manifests.includes(x))){x.unverified=true;x.reason="not checked"}}
   const ffmpeg=items.some(x=>x.stream)&&await fs.access(path.join(this.binPath,process.platform==="win32"?"ffmpeg.exe":"ffmpeg")).then(()=>true,()=>false);
   const formats=items.map((x,i)=>{
    let name;try{name=decodeURIComponent(new URL(x.url).pathname.split("/").pop()||"media")}catch{name="media"}
    if(x.stream)name=name.replace(/\.(?:mpd|m3u8)$/i,"")+".mp4";
    if(!name.toLowerCase().endsWith("."+x.ext))name+="."+x.ext;
-   name=sanitizeFilename(name).slice(0,180);
-   return {formatId:"universal-"+i,group:x.group,ext:x.ext,quality:x.unverified?"HLS - analyze manifest directly":x.live?"Live HLS - record video + audio":x.stream?x.stream.toUpperCase()+" · automatic tracks":x.label+" · "+name,...(x.live?{liveRecording:true}:{}),hasVideo:x.group==="video",hasAudio:x.group==="audio",audioUnknown:x.group==="video",mergeAudio:false,available:!x.unverified&&(!x.stream||ffmpeg),...(x.unverified?{requiresDirectAnalysis:true}:{}),requiresFfmpeg:!!x.stream,filesize:x.size||0,protocol:x.stream||"https",transfer:{url:x.recordingUrl||x.url,filename:name,mimeType:x.mime,...(x.stream?{type:"universal-public-adaptive",sourceType:x.stream}:{networkPolicy:POLICY})}}
+   name=sanitizeFilename(name).slice(0,180);if(!stemOf(name,x.ext))name=sanitizeFilename(fallbackStem(x.url,title)+"."+x.ext).slice(0,180);
+   const quality=x.unverified?"HLS - analyze manifest directly"+(x.reason?" ("+x.reason+")":""):x.live?"Live HLS - record video + audio":x.stream?x.stream.toUpperCase()+" · automatic tracks":x.label+" · "+name;
+   // Distinguish servers/players so the user can see which source this is.
+   const server=x.source?.server?String(x.source.server).slice(0,60)+" · ":"";
+   return {formatId:"universal-"+i,group:x.group,ext:x.ext,quality:server+quality,...(x.source?{source:{server:x.source.server||null,host:x.source.host,chain:x.source.chain}}:{}),...(x.live?{liveRecording:true}:{}),hasVideo:x.group==="video",hasAudio:x.group==="audio",audioUnknown:x.group==="video",mergeAudio:false,available:!x.unverified&&(!x.stream||ffmpeg),...(x.unverified?{requiresDirectAnalysis:true,...(x.reason?{unavailableReason:x.reason}:{})}:{}),requiresFfmpeg:!!x.stream,filesize:x.size||0,protocol:x.stream||"https",transfer:{url:x.recordingUrl||x.url,filename:name,mimeType:x.mime,...(x.stream?{type:"universal-public-adaptive",sourceType:x.stream,...sourceContextFor(x)}:{networkPolicy:POLICY})}}
   });
   return {result:{title:title||new URL(first.url).hostname,description:"Explicit public media resources; select the intended item.",tags:[],extractor:"Universal Website Grabber",duration:null,live:items.some(x=>x.live),thumbnail:null,thumbnails:[],subtitles:[],directDownloadOnly:true,formats},tools:{ytdlp:false,ffmpeg}};
  }
 }
-module.exports={UniversalMediaProvider,parseMarkup,classify,resource};
+module.exports={UniversalMediaProvider,parseMarkup,classify,resource,unavailableReason};

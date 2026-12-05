@@ -317,7 +317,7 @@ function parseDashRange(raw) {
     throw new Error("The DASH manifest has an unsupported byte range.");
   return { start, length: end - start + 1 };
 }
-function trackFromRepresentation(rep, adaptation, period, mpd, rootUrl, periodDuration, allowFullSegmentBase = false) {
+function trackFromRepresentation(rep, adaptation, period, mpd, rootUrl, periodDuration, allowFullSegmentBase = false, genericSegmentBase = false) {
   const levels = [mpd, period, adaptation, rep];
   let base = rootUrl;
   for (const level of levels.slice(1)) base = baseUrl(base, level);
@@ -413,6 +413,37 @@ function trackFromRepresentation(rep, adaptation, period, mpd, rootUrl, periodDu
   const mp4Mime = /^(?:video|audio)\/mp4$/i.test(rep.attrs.mimeType || adaptation.attrs.mimeType || "");
   const completeBase = /\.(?:mp4|m4a)$/i.test(new URL(base).pathname) ||
     (allowFullSegmentBase && mp4Mime && /\/(?:DASH_\d+|audio)$/i.test(new URL(base).pathname));
+  if (segmentBase && !allowFullSegmentBase && genericSegmentBase) {
+    // Generic on-demand profile: one complete fragmented MP4 per representation,
+    // addressed by SegmentBase. The whole BaseURL file already contains the
+    // initialization data and the segment index, so it is fetched as a single
+    // resource. The declared ranges are validated strictly and the downloaded
+    // file must be long enough to contain both of them.
+    const initialization = child(segmentBase, "Initialization");
+    // On-demand manifests often offer the same content as WebM alongside MP4.
+    // Those alternatives are skipped rather than rejecting the presentation;
+    // the MP4 representations are still validated strictly below.
+    if (!mp4Mime && /^(?:video|audio)\/webm$/i.test(rep.attrs.mimeType || adaptation.attrs.mimeType || "") &&
+        /\.webm$/i.test(new URL(base).pathname))
+      return null;
+    if (!child(rep, "BaseURL") || !mp4Mime || !/\.(?:mp4|m4v|m4a)$/i.test(new URL(base).pathname) || template ||
+        !initialization || initialization.attrs.sourceURL || child(segmentBase, "RepresentationIndex") ||
+        !initialization.attrs.range || !segmentBase.attrs.indexRange)
+      throw new Error("This DASH representation uses an unsupported segment addressing mode.");
+    const initRange = parseDashRange(initialization.attrs.range);
+    const indexRange = parseDashRange(segmentBase.attrs.indexRange);
+    if (initRange.start !== 0 || indexRange.start < initRange.start + initRange.length)
+      throw new Error("The DASH manifest has an invalid byte range.");
+    return {
+      representationId, bandwidth, width: Number(rep.attrs.width) || null,
+      height: Number(rep.attrs.height) || null,
+      mimeType: rep.attrs.mimeType || adaptation.attrs.mimeType || "",
+      codecs: rep.attrs.codecs || adaptation.attrs.codecs || "", base,
+      initialization: null,
+      segments: [{ url: base, range: null, minLength: indexRange.start + indexRange.length }],
+      fullFile: true,
+    };
+  }
   if (segmentBase) {
     // For an explicitly selected public Reddit manifest, a static SegmentBase
     // may identify a complete MP4 representation. Fetch that whole file rather
@@ -439,7 +470,7 @@ function trackFromRepresentation(rep, adaptation, period, mpd, rootUrl, periodDu
   throw new Error("This DASH representation uses an unsupported segment addressing mode.");
 }
 
-function parseDashMpd(text, manifestUrl, { allowFullSegmentBase = false, preferredHeight = null } = {}) {
+function parseDashMpd(text, manifestUrl, { allowFullSegmentBase = false, genericSegmentBase = false, preferredHeight = null } = {}) {
   const root = parseXml(text);
   if (!root || root.name !== "MPD") throw new Error("The source did not return a valid DASH MPD.");
   if (root.attrs.type && root.attrs.type !== "static")
@@ -455,11 +486,15 @@ function parseDashMpd(text, manifestUrl, { allowFullSegmentBase = false, preferr
   for (const adaptation of children(period, "AdaptationSet")) {
     const reps = children(adaptation, "Representation");
     for (const rep of reps) {
-      const track = trackFromRepresentation(rep, adaptation, period, root, rootBase, duration, allowFullSegmentBase);
       const contentType = String(adaptation.attrs.contentType || rep.attrs.contentType || "").toLowerCase();
       const mime = String(rep.attrs.mimeType || adaptation.attrs.mimeType || "").toLowerCase();
       const type = contentType || (mime.startsWith("video/") ? "video" : mime.startsWith("audio/") ? "audio" : "");
-      if (type === "video" || type === "audio") tracks.push({ ...track, type });
+      // Website-grabber manifests only: text and other non-A/V representations
+      // are never downloaded, so their addressing must not reject an otherwise
+      // supported presentation. Other callers keep the original strict parse.
+      if (genericSegmentBase && type !== "video" && type !== "audio") continue;
+      const track = trackFromRepresentation(rep, adaptation, period, root, rootBase, duration, allowFullSegmentBase, genericSegmentBase);
+      if (track && (type === "video" || type === "audio")) tracks.push({ ...track, type });
     }
   }
   const videos = tracks.filter((track) => track.type === "video").sort(
