@@ -8315,7 +8315,14 @@ html[data-interface-size="minimal"] {
   width: 15px;
   height: 15px;
 }
-@media (max-width: 1190px) {
+.row-actions .torrent-send-button span {
+  display: block;
+  min-width: 0;
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container workspace (max-width: 1190px) {
   .row-actions .torrent-send-button {
     width: 29px;
     padding: 0;
@@ -8664,12 +8671,21 @@ html[lang="ar"] body {
   background: var(--raised);
   margin: 0 0 14px;
 }
-@container workspace (min-width: 921px) {
+@container workspace (min-width: 921px) and (max-width: 1190px) {
   .download-row,
   .list-heading {
     grid-template-columns:
       20px 56px minmax(0, 1fr) minmax(135px, 210px)
-      100px 128px;
+      100px 148px;
+    column-gap: 13px;
+  }
+}
+@container workspace (min-width: 1191px) {
+  .download-row,
+  .list-heading {
+    grid-template-columns:
+      20px 56px minmax(0, 1fr) minmax(135px, 210px)
+      100px 248px;
     column-gap: 13px;
   }
 }
