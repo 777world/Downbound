@@ -6,7 +6,7 @@
 - Allow validated public HTTPS origins for HLS and DASH manifests that they explicitly reference.
 - Keep browser-observed handoffs tied to the selected tab, frame and source page, and discard stale document observations.
 - Add provider-resolution diagnostics without logging credentials or query values.
-- Preserve Automatic Capture behavior and refresh the Windows packaging pipeline for electron-builder 27.
+- Preserve Automatic Capture behavior and refresh the Windows packaging pipeline.
 - Fix the completed-download action row so status and action controls no longer overlap at narrow workspace widths.
 - Align the app, browser extensions, installer and release metadata at version 1.0.3.
 
@@ -50,10 +50,10 @@
 
 ## Internal QA build 2.7.2 — 2026-11-23
 
-- Keep ordinary ChatGPT and website controls clickable by running download detection after page handlers and limiting takeover to real download links or explicit download targets.
+- Keep ordinary website controls clickable by running download detection after page handlers and limiting takeover to real download links or explicit download targets.
 - Preserve direct file and torrent link handoff, including generated AI-platform Blob downloads.
-- Capture explicit ChatGPT video file and download links even when its page stops click propagation, while keeping ordinary navigation untouched.
-- Run yt-dlp with a writable per-user temporary directory so media downloads do not fall back to Windows system folders.
+- Capture explicit video file and download links from supported services even when a page stops click propagation, while keeping ordinary navigation untouched.
+- Run the media extractor with a writable per-user temporary directory so media downloads do not fall back to Windows system folders.
 - Give TikTok extraction a longer connection window and bounded retries for transient timeouts.
 - Use short, readable video thumbnail filenames instead of saving long post captions and engagement counts.
 - Decode media and download preview images asynchronously to keep the interface responsive while thumbnails load.
@@ -62,13 +62,13 @@
 
 - Made large HTTP transfers more resilient with durable range checkpoints, adaptive splitting of slow ranges, and stricter representation validation before combining partial data.
 - Improved transfer recovery and connection budgeting, including safer FTP partial-file handling and torrent peer-budget updates.
-- Hardened yt-dlp retries and media-tool state while preserving the existing opt-in behavior and YouTube format selection.
+- Hardened media-extractor retries and state while preserving the existing opt-in behavior and video format selection.
 - Added regression coverage for interrupted transfers, changed server representations, packaging resources, and media-tool recovery.
 - Kept the redesigned browser extension, current Downbound interface, and branded dark setup and uninstaller from 2.7.0.
 
 ## Internal QA build 2.7.0 — 2026-11-22
 
-- Added optional, SHA-256-verified yt-dlp installation and update/repair status in Media settings. The black Downbound setup offers the option, and uninstall removes the managed media tools.
+- Added optional, SHA-256-verified media-extractor installation and update/repair status in Media settings. Downbound setup offers the option, and uninstall removes the managed media tools.
 - Added opt-in social media auto-download for supported TikTok, Instagram and Facebook post links. When enabled, Downbound selects the highest playable quality and queues it in the background; YouTube keeps its normal format picker.
 - Improved YouTube DASH/HLS download throughput by fetching up to four fragments concurrently.
 - Improved media format fallback, TikTok metadata reuse, torrent handoff and save-location routing, and AI-platform file capture.
@@ -104,7 +104,7 @@
 ## Internal QA build 2.6.2 — Local review build
 
 - Added right-click video actions for YouTube, TikTok and Dribbble cards.
-- Improved ChatGPT and Claude file handoffs and browser recovery for restricted downloads.
+- Improved AI-service file handoffs and browser recovery for restricted downloads.
 - Moved paused items into Paused and kept one browser connection indicator in the status bar.
 
 ## Internal QA build 2.6.1 — Local review build
