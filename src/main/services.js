@@ -40,6 +40,7 @@ const { getBridgeIdentity } = require("./browser-integration/BridgeIdentity");
 const {
   BrowserSessionVault,
 } = require("./browser-integration/BrowserSessionVault");
+const { MegaKeyVault } = require("./engine/MegaKeyVault");
 const { validateUrl } = require("./engine/utils");
 const { BrowserPayloads } = require("./browser-integration/BrowserPayloads");
 const themes = require("../shared/themes.json");
@@ -172,6 +173,9 @@ async function createServices({
     downloadQueuesRepo,
     sessionVault: safeStorage
       ? new BrowserSessionVault({ userDataPath, safeStorage })
+      : null,
+    megaKeyVault: safeStorage
+      ? new MegaKeyVault({ userDataPath, safeStorage })
       : null,
     tempPath: workRoot,
     engineFactory: (item, options) => {

@@ -4,6 +4,7 @@ const path = require("node:path");
 const { YtDlpWrapper } = require("./YtDlpWrapper");
 const { StreamSniffer } = require("./StreamSniffer");
 const { sanitizeFilename, validateUrl } = require("../engine/utils");
+const { isMegaShare } = require("../engine/mega-links");
 const { canonicalTikTokPost, fetchTikTokPreview } = require("./TikTokPreview");
 const { PlaybackCapture } = require("./PlaybackCapture");
 const { socialSite, postLink } = require("../../extension/social-links");
@@ -122,6 +123,13 @@ class MediaDetector {
   }
   async getFormats(url, options) {
     url = validateUrl(url);
+    // MEGA shares are encrypted file transfers handled by the download engine,
+    // not media pages; the message never repeats the link or its key.
+    if (isMegaShare(url)) {
+      const error = new Error("This is a MEGA file link. Use Add download to download it.");
+      error.code = "MEGA_SHARE_NOT_MEDIA";
+      throw error;
+    }
     const resolution = this.providers.candidatesDetailed(url);
     const provider = resolution.candidates[0];
     if (!provider) {

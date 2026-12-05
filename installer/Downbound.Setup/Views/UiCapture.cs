@@ -31,7 +31,9 @@ public static class UiCapture
             {
                 shell.Navigate(page);
                 await Settle();
-                if (name == "install-welcome" || name == "uninstall-progress")
+                // Every page with the animated mark is captured mid-animation, as a
+                // user sees it in an active window, not on the blank first frame.
+                if (name is "install-welcome" or "uninstall-confirm" or "uninstall-progress" or "uninstall-complete")
                     await CaptureAnimationAsync(window, directory, name);
                 foreach (var scale in Scales)
                     Render(window, Path.Combine(directory, $"{name}-{(int)(scale * 100)}.png"), scale);

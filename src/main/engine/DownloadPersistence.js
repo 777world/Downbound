@@ -6,12 +6,17 @@ const { isSensitiveHeader } = require("../utils/sensitive-headers");
 const { ACTIVE, persistentHeaders } = require("./DownloadManagerShared");
 const { DEFAULT_QUEUE_ID } = require("../database/download-queues-repo");
 const { sanitizeFilename, categoryFor } = require("./utils");
+const { isMegaShare, splitMegaKey } = require("./mega-links");
 
 const methods = {
   publicItem(item) {
     const { sessionHeaders, sftpAuth, browserPayloadPath, playbackUrl, playbackAudioUrl, playbackMetadata, liveVariantUrl, liveAudioUrl, ...safe } = item;
     if (/^sftp:/i.test(item.url)) safe.sftpNeedsAuth = !this.sftpAuths?.has(item.id);
     safe.headers = persistentHeaders(safe.headers);
+    // A legacy keyed MEGA link awaiting protection is never shown with its key.
+    const megaShare = splitMegaKey(item.url);
+    if (megaShare) safe.url = megaShare.publicUrl;
+    if (isMegaShare(item.url) && this.megaNeedsKey) safe.megaNeedsKey = this.megaNeedsKey(item);
     if(item.networkPolicy==="debrid-private"){safe.url="https://real-debrid.com/";delete safe.debridExpectedSize;delete safe.sourcePage;delete safe.browserPage;}
     return safe;
   },
@@ -187,6 +192,7 @@ const methods = {
         await this.cleanup(item);
       else await this.remove(item.id);
       this.forgetSession(item);
+      this.forgetMegaKey?.(item);
       this.discardProgress(item.id);
       this.items.delete(item.id);
       this.repo?.remove(item.id);
@@ -206,6 +212,7 @@ const methods = {
     }
     await this.cleanup(item);
     this.forgetSession(item);
+    this.forgetMegaKey?.(item);
     if (deleteFile && item.filePath && item.kind !== "torrent")
       await fs.rm(item.filePath, { force: true });
     this.discardProgress(id);
@@ -323,10 +330,12 @@ const methods = {
         item.error = "Enter SFTP credentials in download details before resuming.";
         delete item.manualQueueStart;
       }
+      await this.restoreMegaKey?.(item);
       this.items.set(item.id, item);
       this.persist(item);
       if (
         !/^sftp:/i.test(item.url) &&
+        !this.megaNeedsKey?.(item) &&
         !item.awaitingBrowserConfirmation &&
         !item.pendingBrowserReconciliation &&
         !item.returnedToBrowser &&
