@@ -49,6 +49,10 @@ test("social overlay always offers an in-browser quality panel and queues the ch
     /links\.browserPlaybackChoices\(post, playback, sources\)/,
   );
   assert.match(injector, /overlaySelection: true/);
+  // TikTok must honor the user's per-site cookie preference for both quality
+  // analysis and the selected download; other social sites retain their prior opt-out.
+  assert.match(injector, /site==="tiktok"\?\{\}:\{includeSiteCookies:false\}/);
+  assert.match(injector, /socialSite\(location\.href\)==="tiktok"\?\{\}:\{includeSiteCookies:false\}/);
   assert.doesNotMatch(injector, /autoDownloadSocialMedia\s*===\s*false/);
 });
 
