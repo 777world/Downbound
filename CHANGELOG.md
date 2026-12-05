@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.3 - December 5, 2026
+
+- Expand bounded public-page media discovery for declared media, lazy attributes, recognized player metadata, structured JSON and embedded players.
+- Allow validated public HTTPS origins for HLS and DASH manifests that they explicitly reference.
+- Keep browser-observed handoffs tied to the selected tab, frame and source page, and discard stale document observations.
+- Add provider-resolution diagnostics without logging credentials or query values.
+- Preserve Automatic Capture behavior and refresh the Windows packaging pipeline for electron-builder 27.
+- Fix the completed-download action row so status and action controls no longer overlap at narrow workspace widths.
+- Align the app, browser extensions, installer and release metadata at version 1.0.3.
+
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.3)
+
 ## 1.0.2 - December 2, 2026
 
 - Adopt the falcon identity across Windows icons, tray, installer, uninstaller and browser extensions.
