@@ -1,6 +1,6 @@
 {
   "name": "Downbound · Browser Assistant",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Send files and supported media pages to your Downbound desktop app. Authenticated local desktop connection with automatic reconnection and explicit user control.",
   "permissions": [
     "storage",

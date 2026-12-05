@@ -42,7 +42,11 @@ test("legitimate embedded player references are bounded and fetched without page
  }});
  const {result}=await provider.getFormats(page);
  assert.equal(calls.length,2);assert.equal(calls[1].url,"https://player.example.net/embed/1180");
- assert.equal(calls[1].options.sameOriginOnly,true);assert.deepEqual(calls[1].options.headers,{Accept:"*/*"});
+ // Embedded players may redirect across validated public origins and receive
+ // only the parent page as referrer (sent origin-only by the HTTP layer).
+ assert.equal(calls[0].options.sameOriginOnly,true);assert.equal(calls[1].options.sameOriginOnly,false);
+ assert.equal(calls[1].options.referer,page);assert.equal(calls[1].options.networkPolicy,"universal-public");
+ assert.deepEqual(calls[1].options.headers,{Accept:"*/*"});
  assert.equal(result.formats.length,1);assert.match(result.formats[0].quality,/Embedded player/);
 });
 test("lazy embedded-player references are collected within the fixed frame limit",()=>{

@@ -77,7 +77,7 @@ function websiteEvidence(tabId,frameId,documentId,tracks){
  for(const [key,e] of websiteNetwork){if(now-e.time>WEBSITE_NETWORK_TTL){websiteNetwork.delete(key);continue}if(e.tabId===tabId&&e.frameId===frameId&&globalThis.DownboundWebsiteFrameIdentity.belongsToDocument(e,documentId))observed.push(e)}
  const known=new Set(observed.filter(e=>e.type==="segment").map(e=>e.url));
  const clean=tracks.map(t=>({kind:t.mime.split("/")[0],urls:t.urls.filter(u=>known.has(u)),unattributed:t.unattributed+t.urls.filter(u=>!known.has(u)).length}));
- const candidates=observed.filter(e=>e.type!=="segment").map(({url,type})=>({url,type}));
+ const candidates=globalThis.DownboundMediaAttribution.rankManifestCandidates(observed.filter(e=>e.type!=="segment").map(({url,type})=>({url,type})),clean.flatMap(t=>t.urls));
  const eligible=clean.length>0&&clean.length<=2&&clean.some(t=>t.kind==="video")&&new Set(clean.map(t=>t.kind)).size===clean.length&&clean.every(t=>t.urls.length&&t.unattributed===0)&&candidates.length>0&&candidates.length<=4;
  return {tracks:clean,candidates,eligible};
 }

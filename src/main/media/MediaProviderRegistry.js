@@ -283,6 +283,28 @@ class MediaProviderRegistry {
   resolve(url) {
     return this.resolveDetailed(url).provider;
   }
+  // Ordered extraction candidates. The first supporting provider is always
+  // primary. Later providers are added only while each preceding provider
+  // explicitly allows fallback for this URL (allowsFallback); an incompatible
+  // provider ends the chain. No provider is attempted merely for being last.
+  candidatesDetailed(url) {
+    const first = this.resolveDetailed(url);
+    if (!first.provider) return { candidates: [], diagnostics: first.diagnostics };
+    const candidates = [first.provider];
+    let previous = first.provider;
+    for (const provider of this.providers.slice(this.providers.indexOf(first.provider) + 1)) {
+      if (typeof previous.allowsFallback !== "function" || previous.allowsFallback(url) !== true) break;
+      if (!provider.supports(url)) continue;
+      const compatibility = compareVersions(this.coreVersion, provider.manifest.minimumCoreVersion);
+      if (compatibility === null || compatibility < 0) break;
+      candidates.push(provider);
+      previous = provider;
+    }
+    return {
+      candidates,
+      diagnostics: { ...first.diagnostics, candidateProviderIds: candidates.map((provider) => provider.id) },
+    };
+  }
   resolveDetailed(url) {
     const attempts = [];
     for (const provider of this.providers) {

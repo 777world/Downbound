@@ -17,6 +17,7 @@ const { socialSite, allowedPlaybackHost } = require("../../extension/social-link
 const { MAX_MANIFEST_BYTES, parseHlsPlaylist, parseDashMpd } = require("./adaptive-manifest");
 const {validatePublicUrl,validatePublicHeaders}=require("./public-transfer-policy");
 const {redditManifestIdentity}=require("../../shared/link-intake.mjs");
+const {validateSourceContext,refererFor}=require("../media/source-context");
 
 const MAX_SEGMENT_BYTES = 128 * 1024 * 1024;
 const MAX_PUBLIC_RESOURCE_ORIGINS = 32;
@@ -67,7 +68,11 @@ class AdaptivePlaybackDownloader extends EventEmitter {
       this.allowedResourceOrigins=new Set([origin]);
       this.isAllowedResource=(_site,value)=>{try{return this.allowedResourceOrigins.has(new URL(validatePublicUrl(value,this.publicPolicy)).origin);}catch{return false;}};
       validatePublicHeaders(options.headers||{});
-    }
+      // Per-engine source context; the referrer is derived from it, never
+      // from caller headers, and scoped to authorized media origins.
+      this.sourceContext=validateSourceContext(options.sourceContext,this.url);
+      this.referer=refererFor(this.sourceContext);
+    }else if(options.sourceContext!==undefined)throw Error("Source context is only valid for public adaptive media.");
     if(this.playbackSite==="reddit"){
       const identity=redditManifestIdentity(this.url);
       if(!identity||identity.sourceType!==this.playbackSourceType)throw Error("Invalid public Reddit manifest.");
@@ -209,6 +214,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
     const result = await this.request(url, {
       headers: this.headers,
       ...(this.publicPolicy?{networkPolicy:this.publicPolicy,sameOriginOnly:this.playbackSite!=="universal"||this.liveRecordingMode===true}:{}),
+      ...this.refererOptions(),
       timeout: this.timeout,
       signal: this.controller.signal,
       allowRedirect: (next) => this.isAllowedResource(this.playbackSite, next),
@@ -244,10 +250,15 @@ class AdaptivePlaybackDownloader extends EventEmitter {
     return { body, url: result.url, hash: sha256(body) };
   }
 
+  refererOptions() {
+    if(!this.referer)return {};
+    return {referer:this.referer,refererScope:(target)=>this.isAllowedResource(this.playbackSite,target)};
+  }
+
   authorizeManifestResources(body, manifestUrl, kind) {
     // Extend beyond the manifest origin only for resources it explicitly names;
     // every resulting URL still passes the public HTTPS and DNS checks.
-    const parsed=kind==="hls"?parseHlsPlaylist(body,manifestUrl):parseDashMpd(body,manifestUrl);
+    const parsed=kind==="hls"?parseHlsPlaylist(body,manifestUrl):parseDashMpd(body,manifestUrl,{genericSegmentBase:true});
     const references=[];
     if(kind==="hls"){
       if(parsed.kind==="hls-master")for(const option of parsed.options)references.push(option.variant.url,option.audioUrl);
@@ -345,7 +356,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
   }
 
   resolveDash(manifest) {
-    return this.dashPlan(parseDashMpd(manifest.body, manifest.url, {allowFullSegmentBase:this.playbackSite==="reddit",preferredHeight:this.publicPolicy?this.redditQualityHeight:null}), manifest.hash);
+    return this.dashPlan(parseDashMpd(manifest.body, manifest.url, {allowFullSegmentBase:this.playbackSite==="reddit",genericSegmentBase:this.playbackSite==="universal",preferredHeight:this.publicPolicy?this.redditQualityHeight:null}), manifest.hash);
   }
 
   dashPlan(parsed, manifestHash) {
@@ -368,6 +379,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
         resources.push({
           url: segment.url || segment,
           range: segment.range || null,
+          ...(segment.minLength ? { minLength: segment.minLength } : {}),
           ext: source.fullFile ? extensionForResource(source.base, type) : "m4s",
           track: type,
         });
@@ -465,6 +477,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
         const { response, url: responseUrl } = await this.request(task.url, {
           headers,
           ...(this.publicPolicy?{networkPolicy:this.publicPolicy,sameOriginOnly:this.playbackSite!=="universal"||this.liveRecordingMode===true}:{}),
+          ...this.refererOptions(),
           timeout: this.timeout,
           signal: this.controller.signal,
           allowRedirect: (next) => this.isAllowedResource(this.playbackSite, next),
@@ -517,6 +530,8 @@ class AdaptivePlaybackDownloader extends EventEmitter {
         await pipeline(response, meter, fsSync.createWriteStream(partialPath, { flags: "wx" }), { signal: this.controller.signal });
         if (task.range && received !== task.range.length)
           throw new Error("A media byte-range segment was incomplete.");
+        if (task.minLength && received < task.minLength)
+          throw new Error("The DASH representation is shorter than its declared initialization and index data.");
         const segmentHash = digest.digest("hex");
         await fs.link(partialPath, finalPath);
         await fs.rm(partialPath, { force: true });

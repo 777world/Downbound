@@ -4,6 +4,7 @@ const path = require("node:path");
 const { YtDlpWrapper } = require("./YtDlpWrapper");
 const { StreamSniffer } = require("./StreamSniffer");
 const { sanitizeFilename, validateUrl } = require("../engine/utils");
+const { isMegaShare } = require("../engine/mega-links");
 const { canonicalTikTokPost, fetchTikTokPreview } = require("./TikTokPreview");
 const { PlaybackCapture } = require("./PlaybackCapture");
 const { socialSite, postLink } = require("../../extension/social-links");
@@ -23,6 +24,31 @@ const {redditPostId,vimeoPageId,publicMediaSite}=require("../../extension/site-d
 
 const SOCIAL_CAPTURE_WAIT_MS = 1500;
 const SOCIAL_PLATFORMS = new Set(["tiktok", "instagram", "facebook"]);
+
+// Only explicit "could not extract here" outcomes may continue to the next
+// eligible provider. Cancellation, invalid URLs, access/authentication,
+// unavailable, DRM/protected media and security-policy rejections stop.
+const FALLBACK_CODES = new Set(["PROVIDER_EXTRACTION_FAILED", "MEDIA_NOT_FOUND"]);
+function fallbackEligible(error) {
+  if (!error || error.name === "AbortError" || error.code === "ABORT_ERR") return false;
+  if (FALLBACK_CODES.has(error.code)) return true;
+  return !error.code && /^yt-dlp is (?:not installed|missing)\b/.test(String(error.message || ""));
+}
+function extractionFailure(failures) {
+  if (failures.length === 1) return failures[0].error;
+  const primary = failures[0].error;
+  const last = failures[failures.length - 1].error;
+  // A later provider's stop reason (access, DRM, unavailable) is the decisive
+  // explanation; otherwise report every failed method, primary first.
+  const decisive = !fallbackEligible(last) ? last : null;
+  const message = decisive
+    ? decisive.message
+    : [...new Set(failures.map(({ error }) => String(error?.message || "").trim()).filter(Boolean))].join(" ");
+  const error = new Error(message || "No supported media was found.", { cause: decisive || primary });
+  error.code = (decisive || primary)?.code || "MEDIA_EXTRACTION_FAILED";
+  error.attempts = failures.map(({ providerId, error: cause }) => ({ providerId, code: cause?.code || null }));
+  return error;
+}
 
 function captureKey(url) {
   if (!SOCIAL_PLATFORMS.has(socialSite(url))) return null;
@@ -97,8 +123,15 @@ class MediaDetector {
   }
   async getFormats(url, options) {
     url = validateUrl(url);
-    const resolution = this.providers.resolveDetailed(url);
-    const provider = resolution.provider;
+    // MEGA shares are encrypted file transfers handled by the download engine,
+    // not media pages; the message never repeats the link or its key.
+    if (isMegaShare(url)) {
+      const error = new Error("This is a MEGA file link. Use Add download to download it.");
+      error.code = "MEGA_SHARE_NOT_MEDIA";
+      throw error;
+    }
+    const resolution = this.providers.candidatesDetailed(url);
+    const provider = resolution.candidates[0];
     if (!provider) {
       this.logger?.warn?.("Media provider resolution failed", resolution.diagnostics);
       if (redditPostId(url))
@@ -124,26 +157,45 @@ class MediaDetector {
         this.providers.recordSuccess(provider.id);
         return result;
       }
-      const { result, tools } = await this.runAnalysis(options, (request) =>
-        provider.getFormats(url, request),
-      );
-      const analysisId = randomUUID();
-      for (const [key, value] of this.analyses)
-        if (Date.now() - value.createdAt > 30 * 60 * 1000)
-          this.analyses.delete(key);
-      this.analyses.set(analysisId, {
-        ...result,
-        originalUrl: url,
-        createdAt: Date.now(),
-      });
-      while (this.analyses.size > 20)
-        this.analyses.delete(this.analyses.keys().next().value);
-      this.providers.recordSuccess(provider.id);
-      return { ...result, formats: result.formats.map(({ transfer, ...format }) => format), analysisId, tools };
     } catch (error) {
       this.providers.recordFailure(provider.id, error);
       throw error;
     }
+    // One cancellable analysis spans every candidate, so cancelling the
+    // request also stops later fallbacks. Each candidate runs at most once.
+    const { selected, result, tools } = await this.runAnalysis(options, async (request) => {
+      const failures = [];
+      for (const candidate of resolution.candidates) {
+        try {
+          if (candidate !== provider) await this.providers.initialize(candidate);
+          const output = await candidate.getFormats(url, request);
+          request.signal?.throwIfAborted();
+          return { selected: candidate, ...output };
+        } catch (error) {
+          this.providers.recordFailure(candidate.id, error);
+          failures.push({ providerId: candidate.id, error });
+          if (request.signal?.aborted) throw error;
+          if (!fallbackEligible(error)) break;
+        }
+      }
+      throw extractionFailure(failures);
+    });
+    const analysisId = randomUUID();
+    for (const [key, value] of this.analyses)
+      if (Date.now() - value.createdAt > 30 * 60 * 1000)
+        this.analyses.delete(key);
+    this.analyses.set(analysisId, {
+      ...result,
+      originalUrl: url,
+      providerId: selected.id,
+      createdAt: Date.now(),
+    });
+    while (this.analyses.size > 20)
+      this.analyses.delete(this.analyses.keys().next().value);
+    this.providers.recordSuccess(selected.id);
+    if (selected !== provider)
+      this.logger?.info?.("Media extraction used a fallback provider", { ...resolution.diagnostics, selectedProviderId: selected.id });
+    return { ...result, formats: result.formats.map(({ transfer, ...format }) => format), analysisId, tools };
   }
   waitForCapture(url, signal) {
     const key = captureKey(url);
@@ -354,7 +406,9 @@ class MediaDetector {
       (value) => value.formatId === formatId,
     );
     if (!format) throw new Error("Choose an available video or audio format.");
-    if (format.requiresDirectAnalysis) throw new Error("Analyze the HLS manifest directly before selecting this format.");
+    if (format.requiresDirectAnalysis) throw new Error(format.unavailableReason
+      ? `This source is unavailable (${format.unavailableReason}). Analyze the HLS manifest directly to retry.`
+      : "Analyze the HLS manifest directly before selecting this format.");
     if (format.available === false)
       throw new Error("FFmpeg is required to combine this browser-captured adaptive stream.");
     if (format.transfer) {
@@ -364,12 +418,16 @@ class MediaDetector {
         const {validatePublicUrl}=require("../engine/public-transfer-policy");
         const url=validatePublicUrl(format.transfer.url,"universal-public");
         if(!["hls","dash"].includes(format.transfer.sourceType))throw Error("Invalid public manifest selection.");
+        // Context comes only from this stored analysed format, never the renderer.
+        const {validateSourceContext,markAnalysedPlayback:mark}=require("./source-context");
+        const ctx=validateSourceContext(format.transfer.sourceContext,url);
+        const sourceContext=ctx?{sourceContext:{...ctx}}:{};
         if(format.liveRecording){
           if(format.transfer.sourceType!=="hls"||![60,300,900,1800,3600].includes(liveRecordingSeconds))throw Error("Choose a valid recording duration.");
-          return {playback:{url,postUrl:url,site:"universal",sourceType:"hls",mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{},liveRecordingSeconds,requirePlaybackAudio:true}};
+          return {playback:mark({url,postUrl:url,site:"universal",sourceType:"hls",mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{},liveRecordingSeconds,requirePlaybackAudio:true,...sourceContext})};
         }
         if(liveRecordingSeconds!==undefined)throw Error("The selected format is not a live recording.");
-        return {playback:{url,postUrl:url,site:"universal",sourceType:format.transfer.sourceType,mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{}}};
+        return {playback:mark({url,postUrl:url,site:"universal",sourceType:format.transfer.sourceType,mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{},...sourceContext})};
       }
       if(format.transfer.type==="reddit-public-adaptive"){
         const identity=redditManifestIdentity(analysis.originalUrl);

@@ -89,3 +89,7 @@ This produces a local candidate under `installer/artifacts/`. It is for developm
 The Windows verification workflow builds and tests candidate installers, assembles checksums and retains test artifacts. It does not publish GitHub Releases. Public release publication is a separate maintainer decision after review of the exact installer, update metadata and test evidence. See the [latest Windows workflow](https://github.com/777world/Downbound/actions/workflows/release.yml) for current results.
 
 The verified Windows packages are the branded Setup EXE and portable EXE. MSI is not currently distributed.
+
+## Installer branding (permanent)
+
+Official installers and uninstallers always use the black branded WPF shell. Build releases with `npm run build:win:candidate`; never publish the unwrapped white NSIS engine from `dist`. See [AGENTS.md](../AGENTS.md).
