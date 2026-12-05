@@ -68,8 +68,9 @@ win:
       arch: [x64]
   icon: assets/icon.ico
   executableName: Downbound
-  signAndEditExecutable: true
   requestedExecutionLevel: asInvoker
+  # Release builds are unsigned; opt out of publisher-name update verification explicitly.
+  verifyUpdateCodeSignature: false
   extraFiles:
     - from: installer/publish/Downbound.Setup.exe
       to: Downbound Uninstall.exe
@@ -78,6 +79,8 @@ publish:
     owner: 777world
     repo: Downbound
     releaseType: release
+# The app ships electron-updater 6.x; v27 otherwise defaults to ">=7".
+electronUpdaterCompatibility: ">=6"
 nsis:
   guid: 9c56a884-c04a-5e02-985c-6a9bebaedc0e
   # scripts/windows/installer.nsh creates resources/downbound-github-updates for
@@ -130,14 +133,15 @@ mac:
   icon: assets/icon.icns
   category: public.app-category.utilities
 compression: maximum
-asar: true
+asar:
+  unpack:
+    - "src/main/previews/ExtractInstallerIcon.ps1"
+    - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+    - "node_modules/node-datachannel/build/Release/node_datachannel.node"
+    - "node_modules/utp-native/**"
 # Keep Chromium locale data aligned with the seven languages shipped by the UI.
 # Short language codes retain Electron's matching regional packs (for example,
 # en-US/en-GB, es/es-419, and pt-BR/pt-PT).
 electronLanguages: [en, ar, fr, es, de, pt, ja]
-npmRebuild: false
-asarUnpack:
-  - "src/main/previews/ExtractInstallerIcon.ps1"
-  - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
-  - "node_modules/node-datachannel/build/Release/node_datachannel.node"
-  - "node_modules/utp-native/**"
+nativeModules:
+  npmRebuild: false

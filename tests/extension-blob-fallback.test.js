@@ -212,7 +212,7 @@ test("same-origin Blob failure presents an explicit browser-save action when des
   assert.equal(notice.removed, true);
 });
 
-test("direct download links are handed to Downbound before the browser starts", async () => {
+test("direct download links are left to the browser download event", async () => {
   const anchor = {
     localName: "a",
     href: "https://cdn.example.test/files/archive.zip?token=abc",
@@ -227,14 +227,51 @@ test("direct download links are handed to Downbound before the browser starts", 
   f.listeners.click(event);
   await new Promise(setImmediate);
 
-  assert.equal(event.defaultPrevented, true);
-  assert.deepEqual(f.messages.map((message) => message.type), ["download"]);
-  assert.equal(f.messages[0].url, anchor.href);
-  assert.equal(f.messages[0].filename, "archive.zip");
-  assert.equal(f.messages[0].kind, "file");
+  // The browser must create the download item; downloads.onCreated hands the
+  // genuine event to Downbound with its real final URL and request metadata.
+  assert.equal(event.defaultPrevented, false);
+  assert.deepEqual(f.messages, []);
 });
 
-test("torrent links are handed to Downbound before the browser downloader opens", async () => {
+test("Antigravity Download navigation is not intercepted with automatic capture enabled", async () => {
+  const f = fixture({ pageHref: "https://antigravity.google/" });
+  await new Promise(setImmediate);
+  const anchor = {
+    localName: "a",
+    href: "https://antigravity.google/download",
+    download: "",
+    textContent: "Download",
+    hasAttribute: () => false,
+    getAttribute: () => null,
+  };
+  const event = click(anchor);
+  f.listeners.click(event);
+  await new Promise(setImmediate);
+
+  assert.equal(event.defaultPrevented, false);
+  assert.deepEqual(f.messages, []);
+});
+
+test("Antigravity direct installer links stay with the browser", async () => {
+  const f = fixture({ pageHref: "https://antigravity.google/download" });
+  await new Promise(setImmediate);
+  const anchor = {
+    localName: "a",
+    href: "https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.9.0-4671306730438656/windows-x64/Antigravity%20IDE.exe",
+    download: "",
+    textContent: "Download for Windows",
+    hasAttribute: () => false,
+    getAttribute: () => null,
+  };
+  const event = click(anchor);
+  f.listeners.click(event);
+  await new Promise(setImmediate);
+
+  assert.equal(event.defaultPrevented, false);
+  assert.deepEqual(f.messages, []);
+});
+
+test("torrent links are left to the browser download event", async () => {
   const anchor = {
     localName: "a",
     href: "https://tracker.example.test/releases/linux.torrent?token=abc",
@@ -249,10 +286,8 @@ test("torrent links are handed to Downbound before the browser downloader opens"
   f.listeners.click(event);
   await new Promise(setImmediate);
 
-  assert.equal(event.defaultPrevented, true);
-  assert.deepEqual(f.messages.map((message) => message.type), ["download"]);
-  assert.equal(f.messages[0].url, anchor.href);
-  assert.equal(f.messages[0].kind, "file");
+  assert.equal(event.defaultPrevented, false);
+  assert.deepEqual(f.messages, []);
 });
 
 test("ordinary inline media links are not mistaken for download links", async () => {
@@ -274,7 +309,7 @@ test("ordinary inline media links are not mistaken for download links", async ()
   assert.equal(f.messages.length, 0);
 });
 
-test("download-labelled links without a download attribute are captured", async () => {
+test("download-labelled links without a download attribute are left to the browser", async () => {
   const anchor = {
     localName: "a",
     href: "https://files.example.test/export?id=42",
@@ -288,9 +323,8 @@ test("download-labelled links without a download attribute are captured", async 
   const event = click(anchor);
   f.listeners.click(event);
   await new Promise(setImmediate);
-  assert.equal(event.defaultPrevented, true);
-  assert.equal(f.messages[0].type, "download");
-  assert.equal(f.messages[0].url, anchor.href);
+  assert.equal(event.defaultPrevented, false);
+  assert.deepEqual(f.messages, []);
 });
 
 test("site controls are not intercepted before their own click handlers", async () => {
@@ -516,13 +550,14 @@ test("ChatGPT generated-video buttons authorize Blob capture in capture phase", 
 test("definitive desktop rejection retries through the browser network stack first", async () => {
   const anchor = {
     localName: "a",
-    href: "https://cdn.example.test/files/archive.zip",
+    href: "https://files.oaiusercontent.com/files/archive.zip",
     download: "archive.zip",
     textContent: "",
     hasAttribute: (name) => name === "download",
     getAttribute: (name) => name === "download" ? "archive.zip" : null,
   };
   const f = fixture({
+    pageHref: "https://chatgpt.com/c/test",
     sendMessage: (message) => Promise.resolve(
       message.type === "download"
         ? { success: false, error: "server refused" }
@@ -531,7 +566,7 @@ test("definitive desktop rejection retries through the browser network stack fir
   });
   await new Promise(setImmediate);
   const event = click(anchor);
-  f.listeners.click(event);
+  dispatchClick(f, event);
   await new Promise(setImmediate);
   assert.equal(event.defaultPrevented, true);
   assert.deepEqual(
@@ -546,13 +581,14 @@ test("definitive desktop rejection retries through the browser network stack fir
 test("ordinary browser retry failures offer Save with browser recovery", async () => {
   const anchor = {
     localName: "a",
-    href: "https://cdn.example.test/files/archive.zip",
+    href: "https://files.oaiusercontent.com/files/archive.zip",
     download: "archive.zip",
     textContent: "",
     hasAttribute: (name) => name === "download",
     getAttribute: (name) => name === "download" ? "archive.zip" : null,
   };
   const f = fixture({
+    pageHref: "https://chatgpt.com/c/test",
     sendMessage: (message) => Promise.resolve(
       message.type === "download"
         ? { success: false, error: "server refused" }
@@ -563,7 +599,7 @@ test("ordinary browser retry failures offer Save with browser recovery", async (
   });
   await new Promise(setImmediate);
   const event = click(anchor);
-  f.listeners.click(event);
+  dispatchClick(f, event);
   await new Promise(setImmediate);
   assert.equal(event.defaultPrevented, true);
   assert.deepEqual(f.messages.map((message) => message.type), ["download", "browser-fetch"]);
@@ -580,13 +616,14 @@ test("ordinary browser retry failures offer Save with browser recovery", async (
 test("verification pages never offer a browser Save As path", async () => {
   const anchor = {
     localName: "a",
-    href: "https://cdn.example.test/files/archive.zip",
+    href: "https://files.oaiusercontent.com/files/archive.zip",
     download: "archive.zip",
     textContent: "",
     hasAttribute: (name) => name === "download",
     getAttribute: (name) => name === "download" ? "archive.zip" : null,
   };
   const f = fixture({
+    pageHref: "https://chatgpt.com/c/test",
     sendMessage: (message) => Promise.resolve(
       message.type === "download"
         ? { success: false, error: "server refused" }
@@ -601,7 +638,7 @@ test("verification pages never offer a browser Save As path", async () => {
   });
   await new Promise(setImmediate);
   const event = click(anchor);
-  f.listeners.click(event);
+  dispatchClick(f, event);
   await new Promise(setImmediate);
   assert.equal(event.defaultPrevented, true);
   assert.deepEqual(f.messages.map((message) => message.type), ["download", "browser-fetch"]);

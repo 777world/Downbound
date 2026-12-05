@@ -636,3 +636,72 @@ test("a retained native download is discarded after desktop completion", async (
     false,
   );
 });
+
+test("Antigravity installer is handed off from the genuine browser download event", async () => {
+  const f = fixture({ includeSiteCookies: true });
+  const url =
+    "https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/2.9.0-4671306730438656/windows-x64/Antigravity%20IDE.exe";
+  await f.interceptor.created({
+    id: 94,
+    url,
+    finalUrl: url,
+    filename: "C:\\Users\\Test\\Downloads\\Antigravity IDE.exe",
+    referrer: "https://antigravity.google/download",
+    mime: "application/vnd.microsoft.portable-executable",
+    state: "in_progress",
+  });
+  const request = f.calls.find(({ name }) => name === "request").value;
+  assert.equal(request.url, url);
+  assert.equal(request.filename, "Antigravity IDE.exe");
+  assert.equal(request.headers.Referer, "https://antigravity.google/download");
+  assert.equal(request.kind, "file");
+  assert.equal(request.intercepted, true);
+  assert.deepEqual(
+    f.calls
+      .filter(({ name }) => ["pause", "cancel", "erase"].includes(name))
+      .map(({ name }) => name),
+    ["pause", "cancel", "erase"],
+  );
+});
+
+test("duplicate download events for the same browser item create one handoff", async () => {
+  let release;
+  const pending = new Promise((resolve) => {
+    release = resolve;
+  });
+  const f = fixture({ request: () => pending });
+  const download = item(95, "installer.exe");
+  const first = f.interceptor.created(download);
+  await new Promise(setImmediate);
+  await f.interceptor.created(download);
+  release({ action: "queued" });
+  await first;
+  assert.equal(
+    f.calls.filter(({ name }) => name === "request").length,
+    1,
+  );
+  assert.equal(
+    f.calls.filter(({ name }) => name === "pause").length,
+    1,
+  );
+  assert.equal(
+    f.calls.filter(({ name }) => name === "cancel").length,
+    1,
+  );
+});
+
+test("an unavailable desktop resumes the paused browser download", async () => {
+  const f = fixture({
+    request: async () => {
+      throw new Error("Downbound desktop is unavailable.");
+    },
+  });
+  await f.interceptor.created(item(96, "installer.exe"));
+  assert.equal(
+    f.calls.some(
+      ({ name, value }) => name === "resume" && value === 96,
+    ),
+    true,
+  );
+  assert.equal(f.interceptor.entries.size, 0);
+});

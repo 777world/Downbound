@@ -19,6 +19,7 @@ const {validatePublicUrl,validatePublicHeaders}=require("./public-transfer-polic
 const {redditManifestIdentity}=require("../../shared/link-intake.mjs");
 
 const MAX_SEGMENT_BYTES = 128 * 1024 * 1024;
+const MAX_PUBLIC_RESOURCE_ORIGINS = 32;
 const MAX_TOTAL_BYTES = 8 * 1024 * 1024 * 1024;
 const MAX_PARALLEL_SEGMENTS = 6;
 const STATE_VERSION = 1;
@@ -63,7 +64,8 @@ class AdaptivePlaybackDownloader extends EventEmitter {
     if(this.playbackSite==="universal"){
       this.publicPolicy="universal-public";
       const origin=new URL(validatePublicUrl(this.url,this.publicPolicy)).origin;
-      this.isAllowedResource=(_site,value)=>{try{return new URL(validatePublicUrl(value,this.publicPolicy)).origin===origin;}catch{return false;}};
+      this.allowedResourceOrigins=new Set([origin]);
+      this.isAllowedResource=(_site,value)=>{try{return this.allowedResourceOrigins.has(new URL(validatePublicUrl(value,this.publicPolicy)).origin);}catch{return false;}};
       validatePublicHeaders(options.headers||{});
     }
     if(this.playbackSite==="reddit"){
@@ -206,7 +208,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
       throw new Error("The manifest contains a URL outside the supported platform CDN.");
     const result = await this.request(url, {
       headers: this.headers,
-      ...(this.publicPolicy?{networkPolicy:this.publicPolicy,sameOriginOnly:true}:{}),
+      ...(this.publicPolicy?{networkPolicy:this.publicPolicy,sameOriginOnly:this.playbackSite!=="universal"||this.liveRecordingMode===true}:{}),
       timeout: this.timeout,
       signal: this.controller.signal,
       allowRedirect: (next) => this.isAllowedResource(this.playbackSite, next),
@@ -238,7 +240,27 @@ class AdaptivePlaybackDownloader extends EventEmitter {
     const body = Buffer.concat(chunks).toString("utf8");
     const valid = kind === "hls" ? body.startsWith("#EXTM3U") : /<\s*(?:[\w.-]+:)?MPD\b/.test(body);
     if (!valid) throw new Error("The platform response was not the expected adaptive manifest.");
+    if(this.playbackSite==="universal"&&!this.liveRecordingMode)this.authorizeManifestResources(body,result.url,kind);
     return { body, url: result.url, hash: sha256(body) };
+  }
+
+  authorizeManifestResources(body, manifestUrl, kind) {
+    // Extend beyond the manifest origin only for resources it explicitly names;
+    // every resulting URL still passes the public HTTPS and DNS checks.
+    const parsed=kind==="hls"?parseHlsPlaylist(body,manifestUrl):parseDashMpd(body,manifestUrl);
+    const references=[];
+    if(kind==="hls"){
+      if(parsed.kind==="hls-master")for(const option of parsed.options)references.push(option.variant.url,option.audioUrl);
+      else references.push(parsed.map?.url,...parsed.segments.map(segment=>segment.url));
+    }else for(const track of [parsed.video,parsed.audio].filter(Boolean))references.push(track.base,track.initialization?.url,...track.segments.map(segment=>segment.url));
+    const origins=new Set(this.allowedResourceOrigins);
+    for(const value of references){
+      if(!value)continue;
+      const safe=validatePublicUrl(value,this.publicPolicy);
+      origins.add(new URL(safe).origin);
+      if(origins.size>MAX_PUBLIC_RESOURCE_ORIGINS)throw new Error("The public manifest references too many media hosts.");
+    }
+    this.allowedResourceOrigins=origins;
   }
 
   async resolveHls(manifest) {
@@ -442,7 +464,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
         }
         const { response, url: responseUrl } = await this.request(task.url, {
           headers,
-          ...(this.publicPolicy?{networkPolicy:this.publicPolicy,sameOriginOnly:true}:{}),
+          ...(this.publicPolicy?{networkPolicy:this.publicPolicy,sameOriginOnly:this.playbackSite!=="universal"||this.liveRecordingMode===true}:{}),
           timeout: this.timeout,
           signal: this.controller.signal,
           allowRedirect: (next) => this.isAllowedResource(this.playbackSite, next),

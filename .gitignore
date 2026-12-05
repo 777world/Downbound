@@ -76,4 +76,3 @@ id_ed25519.*
 /scripts/windows/diagnose-*.js
 /scripts/windows/test-live-*.js
 /scripts/windows/test-image-gallery.js
-/scripts/windows/prepare-test-extension.js

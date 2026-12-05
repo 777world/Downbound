@@ -6,6 +6,7 @@ if (typeof importScripts === "function")
     "download-interceptor.js",
     "stream-detection.js",
     "media-attribution.js",
+    "website-frame-identity.js",
     "social-links.js",
     "site-downloads.js",
     "browser-transfer.js",
@@ -51,8 +52,11 @@ const detected = new Map();
 const websiteFrames = new Map();
 function rememberWebsiteFrame(sender){
  if(sender.id!==api.runtime.id||sender.tab?.incognito||!Number.isInteger(sender.tab?.id)||sender.tab.id<0||!Number.isInteger(sender.frameId)||sender.frameId<0||!validUrl(sender.url))return false;
- const id=sender.tab.id;let frames=websiteFrames.get(id);if(!frames){if(websiteFrames.size>=128)websiteFrames.delete(websiteFrames.keys().next().value);frames=new Set();websiteFrames.set(id,frames)}
- if(frames.size<24)frames.add(sender.frameId);return true;
+ const id=sender.tab.id;let frames=websiteFrames.get(id);if(!frames){if(websiteFrames.size>=128)websiteFrames.delete(websiteFrames.keys().next().value);frames=new Map();websiteFrames.set(id,frames)}
+ const documentId=globalThis.DownboundWebsiteFrameIdentity.normalizeDocumentId(sender.documentId);
+ if(!frames.has(sender.frameId)&&frames.size>=24)return false;
+ const previous=frames.get(sender.frameId);if(documentId){frames.set(sender.frameId,documentId);if(previous&&previous!==documentId)globalThis.DownboundWebsiteFrameIdentity.clearReplacedDocument(websiteNetwork,id,sender.frameId,documentId)}else if(!frames.has(sender.frameId))frames.set(sender.frameId,null);
+ return true;
 }
 const websiteNetwork = new Map();
 const WEBSITE_NETWORK_TTL=180000;
@@ -63,13 +67,14 @@ function rememberWebsiteNetwork(details,mime){
  const pathname=new URL(url).pathname,m=String(mime).toLowerCase();
  const type=/mpegurl/.test(m)||/\.m3u8$/i.test(pathname)?"hls":/dash\+xml/.test(m)||/\.mpd$/i.test(pathname)?"dash":/^(audio|video)\//.test(m)||/\.(?:m4s|mp4|ts|webm|aac|m4a|mp3|cmfv|cmfa)$/i.test(pathname)?"segment":null;
  if(!type)return;
- const key=JSON.stringify([details.tabId,details.frameId,url]);
- websiteNetwork.delete(key);websiteNetwork.set(key,{url,type,tabId:details.tabId,frameId:details.frameId,time:Date.now()});
+ const documentId=globalThis.DownboundWebsiteFrameIdentity.normalizeDocumentId(details.documentId);
+ const key=JSON.stringify([details.tabId,details.frameId,documentId,url]);
+ websiteNetwork.delete(key);websiteNetwork.set(key,{url,type,tabId:details.tabId,frameId:details.frameId,documentId,time:Date.now()});
  while(websiteNetwork.size>2000)websiteNetwork.delete(websiteNetwork.keys().next().value);
 }
-function websiteEvidence(tabId,frameId,tracks){
+function websiteEvidence(tabId,frameId,documentId,tracks){
  const now=Date.now(),observed=[];
- for(const [key,e] of websiteNetwork){if(now-e.time>WEBSITE_NETWORK_TTL){websiteNetwork.delete(key);continue}if(e.tabId===tabId&&e.frameId===frameId)observed.push(e)}
+ for(const [key,e] of websiteNetwork){if(now-e.time>WEBSITE_NETWORK_TTL){websiteNetwork.delete(key);continue}if(e.tabId===tabId&&e.frameId===frameId&&globalThis.DownboundWebsiteFrameIdentity.belongsToDocument(e,documentId))observed.push(e)}
  const known=new Set(observed.filter(e=>e.type==="segment").map(e=>e.url));
  const clean=tracks.map(t=>({kind:t.mime.split("/")[0],urls:t.urls.filter(u=>known.has(u)),unattributed:t.unattributed+t.urls.filter(u=>!known.has(u)).length}));
  const candidates=observed.filter(e=>e.type!=="segment").map(({url,type})=>({url,type}));
@@ -878,7 +883,7 @@ function request(message) {
         : message;
     if (
       message.type === "download" &&
-      (message.kind !== "media" || message.playback) &&
+      (message.kind !== "media" || message.playback || message.browserObserved) &&
       !message.intercepted &&
       !message.privateSession &&
       message.includeSiteCookies !== false
@@ -924,7 +929,7 @@ function request(message) {
         checkDeadline();
       }
     }
-    const { includeSiteCookies, tabId, frameId, ...payload } = outgoing;
+    const { includeSiteCookies, tabId, frameId, browserObserved, ...payload } = outgoing;
     await connect();
     checkDeadline();
     return new Promise((resolve, reject) => {
@@ -1042,9 +1047,13 @@ async function scanWebsiteResources(message,includeEvidence=false){
  const links=globalThis.DownboundSocialLinks,sites=globalThis.DownboundSiteDownloads;
  if(links.socialSite(tab.url)||sites.redditPostId(tab.url)||sites.vimeoPageId(tab.url)||sites.publicMediaSite(tab.url))
   return {page:tab.url,items:[],sessions:[],restricted:true};
- const frameIds=[...new Set([0,...(detected.get(tab.id)||[]).map(x=>x.frameId).filter(x=>Number.isInteger(x)&&x>=0),...(websiteFrames.get(tab.id)||[])])].slice(0,12);
- const scans=await Promise.all(frameIds.map(async frameId=>{
-  try{const r=await api.tabs.sendMessage(tab.id,{type:"downbound:scan-resources"},{frameId});return r&&!r.disabled&&validUrl(r.page)&&!links.socialSite(r.page)&&!sites.redditPostId(r.page)&&!sites.vimeoPageId(r.page)&&!sites.publicMediaSite(r.page)&&(frameId!==0||r.page===tab.url)?{...r,frameId}:null}catch{return null}
+ const frameMap=websiteFrames.get(tab.id)||new Map(),frames=new Map([[0,frameMap.get(0)||null]]);
+ for(const item of detected.get(tab.id)||[])if(Number.isInteger(item.frameId)&&item.frameId>=0&&!frames.has(item.frameId))frames.set(item.frameId,frameMap.get(item.frameId)||null);
+ for(const [frameId,documentId] of frameMap)if(!frames.has(frameId))frames.set(frameId,documentId);
+ const frameEntries=[...frames.entries()].slice(0,12).map(([frameId,documentId])=>({frameId,documentId}));
+ const scans=await Promise.all(frameEntries.map(async frame=>{
+  const target=frame.documentId&&browserId!=="firefox"?{documentId:frame.documentId}:{frameId:frame.frameId};
+  try{const r=await api.tabs.sendMessage(tab.id,{type:"downbound:scan-resources"},target);return r&&!r.disabled&&validUrl(r.page)&&!links.socialSite(r.page)&&!sites.redditPostId(r.page)&&!sites.vimeoPageId(r.page)&&!sites.publicMediaSite(r.page)&&(frame.frameId!==0||r.page===tab.url)?{...r,frameId:frame.frameId,documentId:frame.documentId}:null}catch{return null}
  }));
  const latest=await api.tabs.get(tab.id).catch(()=>null);
  if(!latest||latest.incognito||latest.url!==tab.url||!extensionEnabled)throw Error("The source tab changed. Scan again.");
@@ -1052,7 +1061,7 @@ async function scanWebsiteResources(message,includeEvidence=false){
  for(const scan of scans.filter(Boolean)){
   for(const s of (scan.sessions||[]).slice(0,60)){
    const rawTracks=(Array.isArray(s.mseEvidence)?s.mseEvidence:[]).slice(0,12).filter(t=>Array.isArray(t.urls)&&typeof t.mime==="string");
-   const evidence=websiteEvidence(tab.id,scan.frameId,rawTracks);
+   const evidence=websiteEvidence(tab.id,scan.frameId,scan.documentId,rawTracks);
    const {mseEvidence,...safe}=s;
    sessions.push({...safe,frameId:scan.frameId,tracks:evidence.tracks.filter(t=>t.urls.length).map(t=>({kind:t.kind,confirmed:t.urls.length})),canMatch:!s.protected&&s.active&&evidence.eligible,...(includeEvidence?{evidence,page:scan.page}:{})});
   }
@@ -1448,11 +1457,40 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
       return saved.downboundTheme || null;
     }
     if (message.type === "download") {
-      const sourceUrl = validUrl(sender.url)
+      let sourceContext = null;
+      if (ui && message.browserObserved === true) {
+        const tabId = message.tabId;
+        const frameId = message.frameId;
+        const tab =
+          Number.isInteger(tabId) && tabId >= 0
+            ? await api.tabs.get(tabId).catch(() => null)
+            : null;
+        if (
+          !tab ||
+          tab.incognito ||
+          !validUrl(message.page) ||
+          tab.url !== message.page
+        )
+          throw new Error("The source page changed. Refresh the media scan.");
+        if (
+          !Number.isInteger(frameId) ||
+          frameId < 0 ||
+          !globalThis.DownboundMediaAttribution.detectedMediaMatches(
+            detected.get(tab.id),
+            message.url,
+            frameId,
+          )
+        )
+          throw new Error("The selected media source expired. Refresh the media scan.");
+        sourceContext = { tab, page: tab.url, frameId };
+      }
+      const sourceTab = sourceContext?.tab || sender.tab;
+      const sourceFrameId = sourceContext?.frameId ?? sender.frameId;
+      const sourceUrl = sourceContext?.page || (validUrl(sender.url)
         ? sender.url
         : validUrl(sender.tab?.url)
           ? sender.tab.url
-          : undefined;
+          : undefined);
       const rawPlayback = message.playback;
       const playback = rawPlayback
         ? globalThis.DownboundSocialLinks.validatePlaybackSelection(
@@ -1505,8 +1543,8 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
         overlayAnalysisId: !ui ? message.overlayAnalysisId : undefined,
         overlayFormatId: !ui ? message.overlayFormatId : undefined,
         page: sourceUrl && !sender.tab?.incognito ? sourceUrl : undefined,
-        tabId: sender.tab?.id,
-        frameId: sender.frameId,
+        tabId: sourceContext?.tab.id ?? sender.tab?.id,
+        frameId: sourceFrameId,
         headers: {
           "User-Agent": globalThis.navigator.userAgent,
           ...(playback
@@ -1517,8 +1555,9 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
           ...(message.headers || {}),
         },
         includeSiteCookies: message.includeSiteCookies,
+        browserObserved: Boolean(sourceContext),
         privateSession:
-          sender.tab?.incognito === true ||
+          sourceTab?.incognito === true ||
           (ui && message.privateSession === true),
       });
     }

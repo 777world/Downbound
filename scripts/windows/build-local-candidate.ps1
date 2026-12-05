@@ -1,8 +1,28 @@
 [CmdletBinding()]
-param()
+param([string] $CandidateDirectory)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+$buildOutput = "installer/artifacts/raw"
+$candidateOutput = $null
+if ($CandidateDirectory) {
+  if ([IO.Path]::IsPathRooted($CandidateDirectory)) {
+    $resolvedCandidate = [IO.Path]::GetFullPath($CandidateDirectory)
+  } else {
+    $resolvedCandidate = [IO.Path]::GetFullPath((Join-Path $root $CandidateDirectory))
+  }
+  $artifactsRoot = [IO.Path]::GetFullPath((Join-Path $root "installer\artifacts")).TrimEnd([char[]]@(92, 47)) + [IO.Path]::DirectorySeparatorChar
+  if (-not $resolvedCandidate.StartsWith($artifactsRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Candidate output must stay under '$artifactsRoot'."
+  }
+  if (Test-Path -LiteralPath $resolvedCandidate) {
+    throw "Candidate output already exists: $resolvedCandidate"
+  }
+  New-Item -ItemType Directory -Path $resolvedCandidate -Force | Out-Null
+  $candidateOutput = $resolvedCandidate
+  $rawOutput = Join-Path $resolvedCandidate "raw"
+  $buildOutput = $rawOutput.Substring($root.Length).TrimStart([char[]]@(92, 47)).Replace("\", "/")
+}
 $cache = Join-Path $root 'installer\.cache'
 $temporary = Join-Path $cache 'tmp'
 $electronDist = Join-Path $root 'node_modules\electron\dist'
@@ -29,6 +49,8 @@ function Invoke-BuildTask([string] $Name, [string[]] $Arguments) {
   if ($LASTEXITCODE -ne 0) { throw "Build task '$Name' failed with exit code $LASTEXITCODE." }
 }
 
+$priorCandidateOutput = $env:DOWNBOUND_CANDIDATE_DIRECTORY
+Remove-Item Env:DOWNBOUND_CANDIDATE_DIRECTORY -ErrorAction SilentlyContinue
 Push-Location $root
 try {
   Invoke-BuildTask 'build:browser-bridge' @('run', 'build:browser-bridge')
@@ -44,15 +66,21 @@ try {
   try {
     $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '5'
     & node scripts/windows/build-nsis.js `
-    --config.directories.output=installer/artifacts/raw "--config.electronDist=$electronDist"
+    "--config.directories.output=$buildOutput" "--config.electronDist=$electronDist"
     if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
   } finally {
     $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = $priorCompressionLevel
   }
 
   Write-Host "`n> wrap-installer-candidate"
+  if ($candidateOutput) { $env:DOWNBOUND_CANDIDATE_DIRECTORY = $candidateOutput }
   & node scripts/windows/wrap-installer-candidate.js
   if ($LASTEXITCODE -ne 0) { throw "Candidate wrapper failed with exit code $LASTEXITCODE." }
 } finally {
+  if ($null -ne $priorCandidateOutput) {
+    $env:DOWNBOUND_CANDIDATE_DIRECTORY = $priorCandidateOutput
+  } else {
+    Remove-Item Env:DOWNBOUND_CANDIDATE_DIRECTORY -ErrorAction SilentlyContinue
+  }
   Pop-Location
 }

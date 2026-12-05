@@ -7,9 +7,15 @@ const path=require("node:path");
 const {wrapInstaller}=require("./installer-wrapper");
 
 const root=path.resolve(__dirname,"..","..");
+const artifactsDir=path.join(root,"installer","artifacts");
+const candidateDirectory=process.env.DOWNBOUND_CANDIDATE_DIRECTORY;
+const outputDir=candidateDirectory?path.resolve(candidateDirectory):artifactsDir;
+if(candidateDirectory){
+  const relative=path.relative(artifactsDir,outputDir);
+  if(!relative||relative===".."||relative.startsWith(".."+path.sep)||path.isAbsolute(relative))throw new Error("Candidate output must stay under installer/artifacts.");
+}
 const shell=path.join(root,"installer","publish","Downbound.Setup.exe");
-const engine=path.join(root,"installer","artifacts","raw","Downbound Setup.exe");
-const outputDir=path.join(root,"installer","artifacts");
+const engine=path.join(outputDir,"raw","Downbound Setup.exe");
 const output=path.join(outputDir,"Downbound Setup.exe");
 const uninstaller=path.join(outputDir,"Downbound Uninstall.exe");
 const reportPath=path.join(outputDir,"local-candidate-report.json");

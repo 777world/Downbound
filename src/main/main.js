@@ -89,6 +89,14 @@ if (selfTest) app.disableHardwareAcceleration();
 const setupOnly = process.argv.includes("--setup-browser-hosts");
 const unregisterOnly = process.argv.includes("--unregister-browser-hosts");
 const testDataIndex = process.argv.indexOf("--test-user-data");
+const testBrowserPortIndex = process.argv.indexOf("--test-browser-port");
+if (testBrowserPortIndex >= 0 && testDataIndex < 0)
+  throw new Error("A test browser port requires an explicit test profile.");
+const testBrowserPort = testBrowserPortIndex >= 0
+  ? Number(process.argv[testBrowserPortIndex + 1])
+  : null;
+if (testBrowserPort !== null && (!Number.isInteger(testBrowserPort) || testBrowserPort < 1024 || testBrowserPort > 65535))
+  throw new Error("The test browser port must be between 1024 and 65535.");
 const isolatedSelfTest = process.argv.includes("--isolated-self-test");
 if (isolatedSelfTest && (!selfTest || testDataIndex < 0 || !process.argv[testDataIndex + 1] ||
     setupOnly || unregisterOnly))
@@ -417,7 +425,7 @@ async function init() {
     getSystemIdleTime: () => powerMonitor.getSystemIdleTime(),
     logger: log,
     getFileIcon: app.getFileIcon.bind(app),
-    port: selfTest ? 0 : 29615,
+    port: selfTest ? 0 : testBrowserPort || 29615,
     startTransfers: true,
     onSettingChange: async (key, value) => {
       if (wakeSettingKeys.has(key) && wakeSchedule) {

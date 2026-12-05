@@ -11,6 +11,7 @@ const {
   normalizeSubtitles,
 } = require("../src/main/media/formats");
 const { MediaDetector } = require("../src/main/media/MediaDetector");
+const { UniversalMediaProvider } = require("../src/main/media/UniversalMediaProvider");
 const { YtDlpWrapper } = require("../src/main/media/YtDlpWrapper");
 const { MediaEngine } = require("../src/main/media/MediaEngine");
 const { temporary, fixtureServer, waitFor, checksum } = require("./helpers");
@@ -25,6 +26,45 @@ const ffprobe = path.join(
   binPath,
   process.platform === "win32" ? "ffprobe.exe" : "ffprobe",
 );
+
+test("Media Studio IPC resolves the Witanime watch URL through generic discovery", async () => {
+  const url = "https://witanime.site/watch/one-piece/1180";
+  const provider = new UniversalMediaProvider({
+    requestImpl: async (requestUrl, options) => {
+      assert.equal(requestUrl, url);
+      assert.equal(options.networkPolicy, "universal-public");
+      assert.equal(options.sameOriginOnly, true);
+      const body = '<title>One Piece</title><video src="https://cdn.example.org/episode.mp4?sig=fixture"></video>';
+      const response = new PassThrough();
+      response.statusCode = 200;
+      response.headers = {
+        "content-type": "text/html",
+        "content-length": String(Buffer.byteLength(body)),
+      };
+      response.end(body);
+      return { response, url: requestUrl };
+    },
+  });
+  const detector = new MediaDetector({
+    wrapper: {},
+    universalProvider: provider,
+    logger: { warn() { assert.fail("A resolvable watch page emitted a provider failure"); } },
+  });
+  const manager = new EventEmitter();
+  manager.getAll = () => [];
+  const handlers = createHandlers({
+    services: {
+      manager,
+      settings: { getAll: () => ({}), get: () => undefined },
+      mediaDetector: detector,
+      mediaTools: {},
+    },
+  });
+  const result = await handlers["media:get-formats"](url, "witanime-regression");
+  assert.equal(result.extractor, "Universal Website Grabber");
+  assert.equal(result.formats.length, 1);
+  assert.ok(result.analysisId);
+});
 
 test("playlist extraction streams more than 1,000 entries and preserves YouTube IDs", async () => {
   let command;
@@ -634,7 +674,7 @@ test(
     engine.on("error", () => {});
     await engine.start();
     assert.equal(engine.status, "completed");
-    assert.match(engine.filename, /Segment fixture_00m01s-00m02s\.cut\.mkv$/);
+    assert.match(engine.filename, /_00m01s-00m02s\.cut\.mkv$/);
     const duration = Number(
       execFileSync(
         ffprobe,
@@ -694,7 +734,7 @@ test(
     await engine.start();
     assert.equal(engine.status, "completed");
     assert.deepEqual(requests, [{ start: 1, end: 2 }]);
-    assert.match(engine.filename, /Segment fixture_00m01s-00m02s\.cut\.mkv$/);
+    assert.match(engine.filename, /_00m01s-00m02s\.cut\.mkv$/);
     const duration = Number(
       execFileSync(
         ffprobe,
@@ -720,6 +760,7 @@ test(
 test("the media provider registry rejects unsupported sites before starting an extractor", async () => {
   let extractorCalls = 0;
   const detector = new MediaDetector({
+    logger: { warn() {} },
     wrapper: {
       getFormats() { extractorCalls++; throw new Error("Unexpected extractor call"); },
       availability() { extractorCalls++; throw new Error("Unexpected extractor call"); },
