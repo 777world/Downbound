@@ -819,7 +819,8 @@
     const status=document.createElement("p");status.className="quality-status";status.textContent="Checking available qualities...";
     qualityPanel.replaceChildren(status);qualityPanel.hidden=false;button.setAttribute("aria-expanded","true");button.disabled=true;
     try{
-      const result=await api.runtime.sendMessage({type:"download",kind:"media",url:source,overlayFormats:true,includeSiteCookies:false});
+      const site=globalThis.DownboundSocialLinks?.socialSite(location.href);
+      const result=await api.runtime.sendMessage({type:"download",kind:"media",url:source,overlayFormats:true,...(site==="tiktok"?{}:{includeSiteCookies:false})});
       if(!valid()||qualityPanel.hidden)return;
       if(!result?.success||!result.analysisId||!Array.isArray(result.formats)||!result.formats.length)throw Error(result?.error||"No downloadable qualities were returned.");
       const heading=document.createElement("strong");heading.textContent="Video quality";qualityPanel.replaceChildren(heading);
@@ -871,7 +872,7 @@
         kind: media ? "media" : "file",
         ...(playback ? { playback } : {}),
         ...(overlaySelection ? { overlaySelection: true } : {}),
-        ...(overlayAnalysisId ? { overlayAnalysisId, overlayFormatId, includeSiteCookies: false } : {}),
+        ...(overlayAnalysisId ? { overlayAnalysisId, overlayFormatId, ...(globalThis.DownboundSocialLinks?.socialSite(location.href)==="tiktok"?{}:{includeSiteCookies:false}) } : {}),
       });
       shadowLabel(
         result?.success
