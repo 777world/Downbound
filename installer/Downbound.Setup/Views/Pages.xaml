@@ -279,21 +279,21 @@
             </Grid.RowDefinitions>
 
             <StackPanel>
-                <Border Width="208" Height="117" Background="{StaticResource Brush.Background}" HorizontalAlignment="Center"
-                        AutomationProperties.Name="Animated Downbound logo">
+                <Border Width="164" Height="92" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
+                        Margin="0,0,0,8" AutomationProperties.Name="Animated Downbound logo">
                     <v:AnimatedGifImage ResourceUri="pack://application:,,,/Assets/brand/downbound-logo-animation.gif"
                                         Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                                         AutomationProperties.Name="Downbound animated logo" />
                 </Border>
-                <TextBlock Style="{StaticResource Text.Title}" Text="{Binding Title}" Margin="0,14,0,0" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Style="{StaticResource Text.Title}" Text="{Binding Title}" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding VersionLine}" Margin="0,6,0,0" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                 <TextBlock Style="{StaticResource Text.Body}" Text="{Binding LocateError}" Margin="0,12,0,0" Visibility="{Binding LocateError, Converter={StaticResource VisibleWhen}}" />
             </StackPanel>
 
-            <ScrollViewer Grid.Row="1" Margin="0,12,0,8"
+            <ScrollViewer Grid.Row="1" Margin="0,12,0,0"
                           VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           Visibility="{Binding CanUninstall, Converter={StaticResource VisibleWhen}}">
-              <StackPanel Margin="0,6,8,6">
+              <StackPanel Margin="0,6,0,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -325,12 +325,12 @@
                         </StackPanel>
                     </Border>
                 </Grid>
-                <CheckBox IsChecked="{Binding RemoveAppData}" Margin="0,16,0,12" Padding="0,4"
+                <CheckBox IsChecked="{Binding RemoveAppData}" Margin="0,16,0,0" Padding="0"
                           HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                           VerticalAlignment="Top" VerticalContentAlignment="Top" MinHeight="54"
                           AutomationProperties.Name="Also remove Downbound application data"
                           AutomationProperties.HelpText="{Binding DataNote}">
-                    <StackPanel MinWidth="0" MaxWidth="480">
+                    <StackPanel MinWidth="0" MaxWidth="480" HorizontalAlignment="Left" VerticalAlignment="Top">
                         <TextBlock Text="Also remove application data" TextWrapping="Wrap" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding DataNote}"
                                    Margin="0,4,0,0" TextWrapping="Wrap" MaxWidth="440" />

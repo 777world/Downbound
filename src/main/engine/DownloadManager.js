@@ -11,7 +11,7 @@ const path = require("node:path");
 const fs = require("node:fs/promises");
 const { sftpSource, validateSftpAuth } = require("./sftp-session");
 const { mirrorPlan } = require("./mirror-plan");
-const { isMegaShare } = require("./mega-links");
+const { isMegaShare, canonicalMegaUrl, splitMegaKey, redactMegaKey } = require("./mega-links");
 const loadMegaShare = (...args) => require("./MegaDownloader").loadMegaShare(...args);
 const {
   validateUrl,
@@ -115,6 +115,7 @@ class DownloadManager extends EventEmitter {
     tempPath = null,
     engineFactory,
     sessionVault = null,
+    megaKeyVault = null,
     loadMega = loadMegaShare,
     onProgress = () => {},
     onStatusChange = () => {},
@@ -130,6 +131,7 @@ class DownloadManager extends EventEmitter {
       tempPath,
       engineFactory,
       sessionVault,
+      megaKeyVault,
       loadMega,
       onProgress,
       onStatusChange,
@@ -142,6 +144,8 @@ class DownloadManager extends EventEmitter {
     if (!this.queueConfigs.has(DEFAULT_QUEUE_ID)) this.queueConfigs.set(DEFAULT_QUEUE_ID, { id: DEFAULT_QUEUE_ID, settings: {}, paused: false });
     this.rememberedSessions = new Set();
     this.sftpAuths = new Map();
+    this.megaKeys = new Map();
+    this.megaVaulted = new Set();
     this.running = new Map();
     this.pausedEngines = new Map();
     this.queue = [];
@@ -161,15 +165,20 @@ class DownloadManager extends EventEmitter {
   }
   async addDownload(input) {
     if (!input?.url) throw new Error("A download URL is required.");
-    const url = validateDownloadUrl(input.url);
+    const url = canonicalMegaUrl(validateDownloadUrl(input.url));
     if (input.networkPolicy !== undefined) validatePublicUrl(url, input.networkPolicy);
     if (isMegaShare(url) && (input.mirrorUrls !== undefined || input.expectedSha256 !== undefined))
       throw new Error("MEGA shares do not support checksum-bound mirrors.");
     if (!isMegaShare(url))
       return this.add({ ...input, url, kind: "file" });
     const { isMegaFolderShare, listMegaFiles, megaChildLink } = require("./MegaDownloader");
-    if (!isMegaFolderShare(url))
-      return this.add({ ...input, url, kind: "file" });
+    if (!isMegaFolderShare(url)) {
+      const share = splitMegaKey(url);
+      const waiting = share && !input.privateSession
+        ? await this.attachMegaKey(share.publicUrl, share.key)
+        : null;
+      return waiting || this.add({ ...input, url, kind: "file" });
+    }
     if (input.browserTransferId || input.privateSession)
       throw new Error("Open the MEGA folder in Downbound to queue its files.");
     const queueId = input.queueId || DEFAULT_QUEUE_ID;
@@ -188,11 +197,15 @@ class DownloadManager extends EventEmitter {
     const byUrl = new Map(
       [...this.items.values()]
         .filter((item) => !["failed", "cancelled"].includes(item.status))
-        .map((item) => [item.url, item.id]),
+        .map((item) => [splitMegaKey(item.url)?.publicUrl || item.url, item.id]),
     );
     let firstId;
     for (const { node, folders } of files) {
-      const child = megaChildLink(url, node);
+      const keyedChild = megaChildLink(url, node);
+      const childShare = splitMegaKey(keyedChild);
+      const child = childShare?.publicUrl || keyedChild;
+      if (childShare && byUrl.has(child))
+        await this.attachMegaKey(child, childShare.key);
       const parent = path.join(
         input.savePath || queueSettings.defaultDownloadPath,
         ...folders,
@@ -200,7 +213,7 @@ class DownloadManager extends EventEmitter {
       const id =
         byUrl.get(child) ||
         (await this.add({
-          url: child,
+          url: keyedChild,
           savePath: parent,
           filename: node.name,
           startImmediately: input.startImmediately,
@@ -275,12 +288,15 @@ class DownloadManager extends EventEmitter {
     const priority =
       input.priority === undefined ? 0 : PRIORITIES.get(input.priority);
     if (priority === undefined) throw new Error("Invalid queue priority.");
-    const url =
+    let url =
       input.kind === "torrent"
         ? String(input.url).trim()
         : input.kind === "file"
           ? validateDownloadUrl(input.url)
           : validateUrl(input.url);
+    // Only the keyless MEGA link is kept on the item; the key stays in memory.
+    const megaShare = input.kind === "file" ? splitMegaKey(url) : null;
+    if (megaShare) url = megaShare.publicUrl;
     const mirrors = mirrorPlan(url, input);
     const isSftp = /^sftp:/i.test(url);
     let sftpAuth;
@@ -561,6 +577,7 @@ class DownloadManager extends EventEmitter {
         .catch(() => false);
       if (remembered) this.rememberedSessions.add(item.id);
     }
+    if (megaShare) await this.rememberMegaKey(item, megaShare.key);
     this.items.set(item.id, item);
     if (sftpAuth) this.sftpAuths.set(item.id, sftpAuth);
     this.persist(item);
@@ -656,7 +673,7 @@ class DownloadManager extends EventEmitter {
       ...(sftpAuth ? { sftpAuth: { ...sftpAuth } } : {}),
       // The policy is trusted app configuration, never a renderer-provided per-job option.
       customDnsServers: item.kind==="file" && /^https?:/i.test(item.url) && !item.networkPolicy && !item.playbackUrl && !item.browserPayloadPath && !isMegaShare(item.url) && Array.isArray(this.settings.customDnsServers) && this.settings.customDnsServers.length ? [...this.settings.customDnsServers] : undefined,
-      url: item.mirrorIndex > 0 ? item.mirrorUrls[item.mirrorIndex - 1] : item.playbackUrl || item.url,
+      url: item.mirrorIndex > 0 ? item.mirrorUrls[item.mirrorIndex - 1] : item.playbackUrl || this.megaSourceUrl(item),
       ...(item.mirrorUrls ? { filenameExplicit: true } : {}),
       headers: { ...(item.headers || {}), ...(item.sessionHeaders || {}) },
       timeout: (queueSettings.requestTimeoutSeconds || 30) * 1000,
@@ -687,7 +704,10 @@ class DownloadManager extends EventEmitter {
     });
     engine.on("status", (_id, status, data = {}) => {
       this.flushProgress();
-      if (status === "cancelled") this.forgetSession(item);
+      if (status === "cancelled") {
+        this.forgetSession(item);
+        this.forgetMegaKey(item);
+      }
       if (status === "cancelled" && item.playbackRequired) {
         delete item.playbackUrl;
         delete item.playbackAudioUrl;
@@ -706,6 +726,7 @@ class DownloadManager extends EventEmitter {
     engine.on("complete", (_id, data) => {
       this.flushProgress();
       this.forgetSession(item);
+      this.forgetMegaKey(item);
       if (item.playbackRequired) {
         delete item.playbackUrl;
         delete item.playbackAudioUrl;
@@ -731,6 +752,9 @@ class DownloadManager extends EventEmitter {
   }
   failItem(item, error) {
     if(item.networkPolicy==="debrid-private")error=new Error("Private Debrid transfer failed. Analyze the authorized link again if it expired.");
+    const megaKey = this.megaKeys.get(item.id) || splitMegaKey(item.url)?.key;
+    if (megaKey && typeof error?.message === "string" && error.message.includes(megaKey))
+      error = Object.assign(new Error(redactMegaKey(error.message, megaKey)), { code: error.code, retryable: error.retryable, statusCode: error.statusCode });
     this.flushProgress();
     if (/^sftp:/i.test(item.url)) {
       if (!error.retryable) this.forgetSftpAuth(item);

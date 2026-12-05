@@ -292,6 +292,8 @@ const methods = {
       throw new Error("This transfer was returned to your browser.");
     if (/^sftp:/i.test(item.url) && !this.sftpAuths?.has(id))
       throw new Error("Enter SFTP credentials in download details before resuming.");
+    if (this.megaNeedsKey?.(item))
+      throw new Error("To resume this MEGA download, paste its original MEGA link again in Add download.");
     if (item.sessionRequired && !item.sessionHeaders)
       throw new Error(
         "Session expired. Refresh this download from your browser to resume it.",
@@ -459,7 +461,10 @@ const methods = {
       }
     for (const item of this.items.values()) this.burnSession(item);
     this.running.clear();
+    // Sealed MEGA keys stay in the vault for restart; memory copies are dropped.
+    this.megaKeys?.clear();
     await this.sessionVault?.flush();
+    await this.megaKeyVault?.flush();
   }
 };
 
