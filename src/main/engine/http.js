@@ -95,7 +95,10 @@ async function request(
   }
   // The referrer is attached per hop and only to destinations in scope; a
   // redirect to any other host never receives it.
+  // Without a discovery referrer, the caller's headers (such as the Referer a
+  // browser hand-off forwards; TikTok's CDN requires it) pass through untouched.
   const applyReferer = (target) => {
+    if (refererValue === undefined) return;
     delete forwarded.Referer;
     if (refererValue && (!refererScope || refererScope(target) === true)) forwarded.Referer = refererValue;
   };
