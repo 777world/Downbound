@@ -2,3 +2,11 @@
 # allowlisted extension ID and contains no private key material.
 cd7ea77257fc412082cd125e3ea9b85fb28a06b3:src/extension/manifest.json:generic-api-key:30
 173c1fe6edb4479d880128c4a754d29ee4423de1:src/extension/manifest.json:generic-api-key:93
+
+# Public example video page IDs (viewkey=...) in extractor tests; not credentials.
+19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:8
+19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:37
+19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:38
+19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:41
+19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:42
+19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extractor-sites.test.js:generic-api-key:10
