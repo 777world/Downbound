@@ -14,6 +14,7 @@ const files = [
   "overlay-preferences.js",
   "stream-detection.js",
   "media-attribution.js",
+  "website-frame-identity.js",
   "media-mse-main.js",
   "social-links.js",
   "site-downloads.js",

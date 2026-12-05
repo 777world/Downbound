@@ -1,6 +1,6 @@
 {
   "name": "downbound",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Downbound for Windows: manage file, media, torrent and browser downloads.",
   "main": "src/main/main.js",
   "author": "Downbound Team",

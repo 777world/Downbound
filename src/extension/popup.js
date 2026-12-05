@@ -52,22 +52,35 @@ async function refresh() {
     updateConnection(error.message, false);
   } finally { refreshInFlight = false; }
 }
-async function submit(url, kind, sourceTab = null) {
+async function submit(url, kind, sourceTab = null, options = {}) {
   $("send").disabled = true;
   feedback("Waiting for desktop acknowledgement…");
   try {
     const tab = sourceTab
       ? await api.tabs.get(sourceTab.id).catch(()=>null)
       : (await api.tabs.query({ active: true, currentWindow: true }))[0];
-    if (sourceTab && (!tab || tab.incognito || tab.id !== sourceTab.id || tab.url !== sourceTab.url ||
-        !globalThis.DownboundSiteDownloads.vimeoDownloadLink(url,tab.url)))
+    const browserObserved = options.browserObserved === true;
+    if (
+      sourceTab &&
+      (!tab || tab.incognito || tab.id !== sourceTab.id || tab.url !== sourceTab.url)
+    )
+      throw new Error("The source page changed. Refresh the download options.");
+    if (
+      sourceTab &&
+      !browserObserved &&
+      !globalThis.DownboundSiteDownloads.vimeoDownloadLink(url, tab.url)
+    )
       throw new Error("The source page changed or the link expired. Refresh the download options.");
+    const frameId = options.frameId ?? 0;
+    if (browserObserved && (!tab || !Number.isInteger(frameId) || frameId < 0))
+      throw new Error("The selected media source is no longer available. Refresh the page scan.");
     const privateSession = tab?.incognito === true;
     const response = await send({
       type: "download",
       url,
       kind,
       privateSession,
+      ...(browserObserved ? { browserObserved: true, page: tab.url, tabId: tab.id, frameId } : {}),
     });
     feedback(
       response.action === "queued"
@@ -340,7 +353,7 @@ async function scanWebsite(tab){
   hint.textContent=result.items.length+" explicit resources"+(unresolved?" · "+unresolved+" unresolved or protected player(s)":"")+(attributed?" · "+attributed+" MSE player(s) with observed tracks":"")+(result.truncated?" · Scan limit reached":"");
      for(const session of result.sessions||[]){
     if(!session.canMatch)continue;
-    const control=document.createElement("button");control.type="button";control.className="detected-item";control.textContent="Match and download active player ("+session.tracks.map(t=>t.kind).join(" + ")+")";
+    const control=document.createElement("button");control.type="button";control.className="detected-item";control.textContent="Match and download active player ("+session.tracks.map(t=>t.kind).join(" + ")+") · "+(session.visibility||"visibility unknown")+(session.muted?" · muted":"");
     control.onclick=async()=>{control.disabled=true;try{const r=await send({type:"website-mse",tabId:tab.id,page:tab.url,sessionId:session.id,frameId:session.frameId,liveRecordingSeconds:Number($("#website-live-duration").value)});feedback(r.status==="already-sent"?"Already sent to Downbound.":"Player evidence verified and sent. Live streams use the selected recording limit.",false)}catch(e){feedback(e.message,true)}finally{control.disabled=false}};
     list.appendChild(control);
    }
@@ -394,7 +407,10 @@ async function renderDetected(tab) {
     button.dataset.mediaKind=/mpegurl|dash/.test(mime)?"stream":mime.startsWith("video/")?"video":mime.startsWith("audio/")?"audio":item.kind==="media"?"stream":"file";
     button.title = `${name}\nSource: ${hostname}\n${item.mimeType || "Media"}`;
     button.setAttribute("aria-label", button.title);
-    button.onclick = () => submit(item.url, item.kind);
+    button.onclick = () => submit(item.url, item.kind, tab, {
+      browserObserved: true,
+      frameId: Number.isInteger(item.frameId) ? item.frameId : 0,
+    });
     $("detected").appendChild(button);
   }
   filterDetected();

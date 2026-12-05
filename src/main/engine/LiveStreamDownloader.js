@@ -71,6 +71,10 @@ class LiveStreamDownloader extends AdaptivePlaybackDownloader {
       this.audioUrl
     )
       throw Error("Invalid native live recording source.");
+    // Live playlists are parsed with the stricter rolling-HLS parser below;
+    // the VOD parser used to authorize cross-CDN adaptive manifests rejects
+    // these intentionally open-ended playlists.
+    this.liveRecordingMode = true;
     this.durationLimit = validateDuration(options.liveRecordingSeconds);
     this.preferredVariantUrl = options.liveVariantUrl
       ? validatePublicUrl(options.liveVariantUrl, "universal-public")

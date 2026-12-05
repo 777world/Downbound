@@ -407,6 +407,11 @@
   if (globalThis.DownboundSiteDownloads?.providerFor(location.href) === "ChatGPT")
     document.addEventListener("click", captureChatGPTDownload, true);
 
+  // HTTP(S) downloads are captured from the browser's own downloads.onCreated
+  // event. Taking over the click before the browser creates that event breaks
+  // sites whose Download control opens a page or builds the request itself.
+  // Pre-click capture is limited to generated Blob files and controls that
+  // explicitly expose a download URL; ordinary navigation is never cancelled.
   document.addEventListener("click", (event) => {
     if (
       !captureDownloads ||
@@ -447,27 +452,18 @@
       /(?:descargar|baixar|t[eé]l[eé]charger|herunterladen|scarica|ダウンロード|下载|다운로드|تنزيل|تحميل)/i.test(
         label,
       );
-    const explicitTarget =
-      downloadAttribute ||
-      ["data-download-url", "data-url", "data-href"].some((name) =>
-        Boolean(link.getAttribute?.(name)),
-      );
-    const isAnchor =
-      String(link.localName || link.tagName || "").toLowerCase() === "a";
+    const declaredDownloadUrl = String(
+      link.getAttribute?.("data-download-url") || "",
+    );
     const trusted = event.isTrusted === true;
     const recentGesture =
       !trusted && Date.now() - lastDownloadGestureAt <= 10000;
     if (!trusted && !recentGesture) return;
-    const href =
-      link.href ||
-      link.getAttribute?.("data-download-url") ||
-      link.getAttribute?.("data-url") ||
-      link.getAttribute?.("data-href") ||
-      link.getAttribute?.("href");
+    const href = link.href || declaredDownloadUrl || link.getAttribute?.("href");
     if (!href) {
       // AI sites often generate detached Blob links after this button click.
       // The MAIN-world bridge and isolated listener share this gesture window.
-      if (trusted) lastDownloadGestureAt = Date.now();
+      if (trusted && downloadIntent) lastDownloadGestureAt = Date.now();
       return;
     }
     let target;
@@ -476,36 +472,16 @@
     } catch {
       return;
     }
-    const directFileLink =
-      /\.(?:torrent|zip|7z|rar|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|docx?|xlsx?|pptx?|epub)(?:$)/i.test(
-        target.pathname,
-      );
-    const downloadRoute =
-      /(?:^|\/)(?:download|downloads|export|attachment|attachments)(?:\/|$)/i.test(
-        target.pathname,
-      ) ||
-      ["download", "attachment", "filename"].some((name) =>
-        target.searchParams.has(name),
-      );
-    // Only take over actual links or controls that expose a download URL.
-    // Generic page buttons can contain words such as "save" or "download";
-    // same-site navigation links can also say "Save" or "Download".
-    if (
-      !directFileLink &&
-      !explicitTarget &&
-      !(
-        isAnchor &&
-        downloadIntent &&
-        (target.origin !== location.origin || downloadRoute)
-      )
-    )
+    const isBlob =
+      target.protocol === "blob:" && target.origin === location.origin;
+    if (!isBlob && !["http:", "https:"].includes(target.protocol)) return;
+    // A normal HTTP(S) link must reach the browser: its download event carries
+    // the real final URL, cookies and referrer. Record the gesture instead so a
+    // site-generated detached Blob can still be captured.
+    if (!isBlob && !declaredDownloadUrl) {
+      if (trusted && downloadIntent) lastDownloadGestureAt = Date.now();
       return;
-    const isBlob = target.protocol === "blob:";
-    if (
-      (isBlob && target.origin !== location.origin) ||
-      (!isBlob && !["http:", "https:"].includes(target.protocol))
-    )
-      return;
+    }
     const url = target.href;
     const filename = String(
       link.download ||

@@ -39,6 +39,7 @@ class MediaDetector {
     captureWaitMs = SOCIAL_CAPTURE_WAIT_MS,
     providerUpdateManager = null,
     universalProvider = null,
+    logger = console,
   } = {}) {
     this.ytdlp =
       wrapper ||
@@ -65,6 +66,7 @@ class MediaDetector {
     this.providers.register(new PublicMediaProvider(this.ytdlp));
     this.providers.register(universalProvider || new UniversalMediaProvider({binPath:this.binPath}));
     this.providerUpdateManager = providerUpdateManager;
+    this.logger = logger;
   }
   capture(data) {
     const capture = this.captures.record(data);
@@ -95,13 +97,17 @@ class MediaDetector {
   }
   async getFormats(url, options) {
     url = validateUrl(url);
-    const provider = this.providers.resolve(url);
+    const resolution = this.providers.resolveDetailed(url);
+    const provider = resolution.provider;
     if (!provider) {
+      this.logger?.warn?.("Media provider resolution failed", resolution.diagnostics);
       if (redditPostId(url))
         throw new Error("Open this Reddit post in a connected browser, play the video, then use the extension's Use this page action or select its detected DASH/HLS playlist.");
       if (vimeoPageId(url))
         throw new Error("Open this Vimeo video in a connected browser. Open its Download menu, then choose an offered file in the Downbound extension.");
-      throw new Error("Downbound has no media provider for this URL. Use a supported media page.");
+      const error = new Error("Downbound has no media provider for this URL. Use a supported media page.");
+      error.code = "MEDIA_PROVIDER_UNAVAILABLE";
+      throw error;
     }
     try {
       await this.providers.initialize(provider);

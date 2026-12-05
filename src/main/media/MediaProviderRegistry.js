@@ -281,8 +281,14 @@ class MediaProviderRegistry {
     return provider;
   }
   resolve(url) {
+    return this.resolveDetailed(url).provider;
+  }
+  resolveDetailed(url) {
+    const attempts = [];
     for (const provider of this.providers) {
-      if (!provider.supports(url)) continue;
+      const supported = provider.supports(url);
+      attempts.push({ id: provider.id, supported });
+      if (!supported) continue;
       const compatibility = compareVersions(
         this.coreVersion,
         provider.manifest.minimumCoreVersion,
@@ -295,11 +301,24 @@ class MediaProviderRegistry {
               ? "CORE_VERSION_INVALID"
               : "CORE_VERSION_TOO_OLD",
         });
-        return null;
+        return {
+          provider: null,
+          diagnostics: providerResolutionDiagnostics(url, attempts, {
+            incompatibleProviderId: provider.id,
+          }),
+        };
       }
-      return provider;
+      return {
+        provider,
+        diagnostics: providerResolutionDiagnostics(url, attempts, {
+          selectedProviderId: provider.id,
+        }),
+      };
     }
-    return null;
+    return {
+      provider: null,
+      diagnostics: providerResolutionDiagnostics(url, attempts),
+    };
   }
   async initialize(provider, context = {}) {
     if (!provider || this.byId.get(provider.id) !== provider)
@@ -370,6 +389,23 @@ class MediaProviderRegistry {
       (platform) => new BrowserPlaybackProvider(platform, options),
     );
   }
+}
+
+function providerResolutionDiagnostics(rawUrl, attempts, extra = {}) {
+  let url = null;
+  try {
+    url = new URL(rawUrl);
+  } catch {}
+  return Object.freeze({
+    protocol: url?.protocol || "invalid",
+    host: url?.hostname || "",
+    hasPort: Boolean(url?.port),
+    hasCredentials: Boolean(url?.username || url?.password),
+    hasQuery: Boolean(url?.search),
+    hasFragment: Boolean(url?.hash),
+    providerAttempts: Object.freeze(attempts.map((entry) => Object.freeze({ ...entry }))),
+    ...extra,
+  });
 }
 
 module.exports = {

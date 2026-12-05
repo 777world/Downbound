@@ -6,6 +6,7 @@ if (process.argv[4] === "vivaldi") process.env.PW_CHROMIUM_ATTACH_TO_OTHER = "1"
 const { chromium, expect } = require("@playwright/test");
 const { spawn, execFile } = require("node:child_process");
 const { promisify } = require("node:util");
+const net = require("node:net");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { fixtureServer, waitFor, checksum } = require("../../tests/helpers");
@@ -13,6 +14,18 @@ const { mediaFixture } = require("../../tests/media-fixture");
 const { prepareTestExtension } = require("./prepare-test-extension");
 const { CHROMIUM_ID } = require("../../src/main/browser-integration/catalog");
 const exec = promisify(execFile);
+async function availableLoopbackPort() {
+  const server = net.createServer();
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const port = server.address().port;
+  await new Promise((resolve, reject) =>
+    server.close((error) => error ? reject(error) : resolve()),
+  );
+  return port;
+}
 (async () => {
   const [executable, root, browserId = "chromium", browserExecutable] =
     process.argv.slice(2);
@@ -28,6 +41,7 @@ const exec = promisify(execFile);
   await fs.mkdir(work, { recursive: true });
   const userData = path.join(work, "extension-app-data"),
     cleanups = [];
+  const browserPort = await availableLoopbackPort();
   const t = {
     after: (fn) => cleanups.push(fn),
     skip: (reason) => {
@@ -42,7 +56,7 @@ const exec = promisify(execFile);
   const startApp = () => {
     app = spawn(
       executable,
-      ["--test-user-data", userData, "--remote-debugging-port=9223"],
+      ["--test-user-data", userData, "--test-browser-port", String(browserPort), "--remote-debugging-port=9223"],
       { stdio: ["ignore", "pipe", "pipe"] },
     );
     app.stdout.on("data", (chunk) => {
@@ -136,7 +150,7 @@ const exec = promisify(execFile);
       key: "defaultDownloadPath",
       value: path.join(work, "browser-downloads"),
     });
-    const prepared = await prepareTestExtension(executable,userData,browserId,invoke);
+    const prepared = await prepareTestExtension(executable,userData,browserId,invoke,browserPort);
     if (browserId === "vivaldi") {
       // Vivaldi exited before CDP with the generic Playwright launch flags.
       // Compare a normal baseline WITHOUT Downbound before testing its extension;
