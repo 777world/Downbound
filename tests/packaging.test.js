@@ -88,9 +88,13 @@ test("Windows packaging rejects existing but checksum-invalid tools", async (t) 
 test("real electron-builder MSI template gets safe shortcut components, OS check and real native hooks", async (t) => {
   const root = await temporary(t),
     filename = path.join(root, "project.wxs");
+  const appBuilderRoot = path.resolve(
+    path.dirname(require.resolve("app-builder-lib")),
+    "..",
+  );
   const template = (
     await fs.readFile(
-      require.resolve("app-builder-lib/templates/msi/template.xml"),
+      path.join(appBuilderRoot, "templates/msi/template.xml"),
       "utf8",
     )
   )
@@ -98,6 +102,7 @@ test("real electron-builder MSI template gets safe shortcut components, OS check
     .replace(/}}/g, "%>")
     .replace(/\${([^}]+)}/g, "<%=$1%>");
   const xml = ejs.render(template, {
+    wixNamespace: "http://wixtoolset.org/schemas/v4/wxs",
     productName: "Downbound",
     upgradeCode: "A76CA441-1688-4E23-AE86-D70D12758488",
     version: "2.0.0.1",
@@ -113,6 +118,8 @@ test("real electron-builder MSI template gets safe shortcut components, OS check
     isCreateStartMenuShortcut: true,
     programFilesId: "ProgramFiles64Folder",
     menuCategory: null,
+    companyDirectories: [],
+    componentGroupDirectoryAttribute: ' Directory="APPLICATIONFOLDER"',
     files:
       '<Component><File Id="mainExecutable" Source="Downbound.exe"><Shortcut Id="desktopShortcut" Directory="DesktopFolder" Name="Downbound" Advertise="yes" Icon="DownboundIcon.exe"/></File></Component>',
     dirs: "",
