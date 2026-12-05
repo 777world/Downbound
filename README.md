@@ -16,6 +16,8 @@
 <p align="center">
   <a href="https://github.com/777world/Downbound/releases/latest"><img src="https://img.shields.io/github/v/release/777world/Downbound?label=release&amp;color=1a7f37&amp;style=flat" alt="Latest GitHub release"></a>
   <a href="https://github.com/777world/Downbound/actions/workflows/ci.yml"><img src="https://github.com/777world/Downbound/actions/workflows/ci.yml/badge.svg?branch=main" alt="Source checks on main"></a>
+  <a href="https://github.com/777world/Downbound/actions/workflows/release.yml"><img src="https://github.com/777world/Downbound/actions/workflows/release.yml/badge.svg" alt="Windows verification"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/777world/Downbound?style=flat" alt="License"></a>
 </p>
 
 <p align="center"><sub>Windows 10/11 x64 &middot; GPL-3.0-only</sub></p>
@@ -63,7 +65,14 @@
 
 Use the installer for desktop shortcuts and browser integration, or choose the portable edition to run without installation. Verify the [SHA-256 checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt) before running either unsigned executable. Windows SmartScreen may warn.
 
-[Installation and upgrades](docs/INSTALL_WINDOWS.md) · [Release verification](docs/VERIFICATION.md) · [Troubleshooting](docs/FAQ.md)
+- **Requirements:** Windows 10 or 11, 64-bit. No administrator rights needed (per-user install).
+- **Install:** run `Downbound Setup.exe` and follow the setup screens.
+- **Upgrade:** run the newer installer over the existing one; downloads, history and settings are kept.
+- **Uninstall:** use *Settings → Apps* or the Start Menu entry. Downloaded files, history and settings are kept unless you tick *Also remove application data*.
+- **Portable:** `Downbound Portable.exe` runs without installing; it stores settings and history in `%APPDATA%\Downbound`, the same place as the installed app.
+- **MEGA:** paste `/file/`, `/folder/` or `/embed/` links in *New download*. Decryption keys are never saved in history; unfinished downloads keep them in Windows-encrypted storage.
+
+[Installation and upgrades](docs/INSTALL_WINDOWS.md) · [Release verification](docs/VERIFICATION.md) · [Troubleshooting](docs/FAQ.md) · [Wiki](https://github.com/777world/Downbound/wiki) · [Report a bug](https://github.com/777world/Downbound/issues/new/choose)
 
 ## Performance
 
@@ -71,7 +80,7 @@ Use the installer for desktop shortcuts and browser integration, or choose the p
   <a href="docs/PERFORMANCE_BENCHMARKS.md"><img src="docs/benchmarks/performance-panel.gif" alt="December 1 source-engine retests: Downbound had lower median completion time in six of seven workloads. Python ZIP: 0.850 vs 1.161 s; curl archive: 0.638 vs 1.129 s; local single stream with latency: 1.718 vs 1.607 s, favoring MDM." width="960"></a>
 </p>
 
-50 checksum-verified source-engine runs and 102 historical packaged transfers are documented, including results favoring MDM. These are not benchmarks of the released v1.0.2 installer or guarantees of internet speed.
+50 checksum-verified source-engine runs and 102 historical packaged transfers are documented, including results favoring MDM. These are not benchmarks of the current installer or guarantees of internet speed.
 
 [Full benchmarks and methodology](docs/PERFORMANCE_BENCHMARKS.md) &middot; [Interactive dashboard](https://777world.github.io/Downbound/performance.html)
 
