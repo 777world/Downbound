@@ -94,7 +94,6 @@ if (Test-Path -LiteralPath 'dist/Downbound Setup.exe.blockmap') {
   Copy-Item 'dist/Downbound Setup.exe.blockmap' 'release-assets/Downbound.Setup.exe.blockmap'
 }
 Copy-Item 'docs/INSTALL_WINDOWS.md' 'release-assets/INSTALL_WINDOWS.md'
-Copy-Item 'docs/PERFORMANCE_BENCHMARKS.md' 'release-assets/PERFORMANCE_BENCHMARKS.md'
 # Raw logs and test profiles are not public release assets.
 node scripts/write-update-metadata.js release-assets
 if ($LASTEXITCODE -ne 0) { throw 'Update metadata generation failed.' }
