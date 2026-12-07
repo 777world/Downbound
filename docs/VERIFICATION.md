@@ -6,7 +6,7 @@ Evidence is separated by scope. Local tests are not installer acceptance or host
 
 The complete local `npm test` suite passed 1,074 tests with zero failures on December 7, 2026, using Node 24.20.0. This includes the MEGA long-stream timeout, interrupted-range recovery, retry exhaustion, source-error propagation, filesystem publication fallback and bandwidth-limit cases. The run used the pinned Windows FFmpeg and Playwright dependencies. It does not certify the installer, hosted CI, every browser or live media provider.
 
-The candidate has not been published. Check the linked GitHub Actions runs and exact release asset checksums before describing it as an official release.
+These local results are historical candidate evidence. The official v1.0.6 release has separate hosted verification and asset checksums below.
 
 | Check | Recorded evidence |
 | --- | --- |
@@ -27,9 +27,9 @@ On a prepared Windows development machine:
 
 See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 
-## Current published release: 1.0.5
+## Current published release: 1.0.6
 
-The [official release](https://github.com/777world/Downbound/releases/tag/v1.0.5) is the current published build. Its verification evidence remains attached to its release and workflow history; the local v1.0.6 results above are not a substitute for hosted checks.
+The [official v1.0.6 release](https://github.com/777world/Downbound/releases/tag/v1.0.6) is published from tested commit d5f0a6e358d8934192d0bae32bd94fae18039a59. [Source checks](https://github.com/777world/Downbound/actions/runs/47877155276) and [Windows verification](https://github.com/777world/Downbound/actions/runs/47877155287) passed, including FFmpeg dependency verification and the branded installer lifecycle. All eight staged assets and uploaded SHA-256 digests matched before publication. The release includes the exact FFmpeg corresponding-source archive, build manifest, update metadata and [checksums](https://github.com/777world/Downbound/releases/download/v1.0.6/SHA256SUMS.txt). The merge into main preserved the tested source tree. Previous release tags and workflow history are retained.
 
 The [publication run](https://github.com/777world/Downbound/actions/runs/46964740510) verified the retained artifact and uploaded asset digests before publishing. The [official release](https://github.com/777world/Downbound/releases/tag/v1.0.2) includes checksums and measured results. These checks do not certify every live provider, real browser combination or cross-version upgrade.
 

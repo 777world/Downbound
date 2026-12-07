@@ -16,7 +16,7 @@
 <p align="center">
   <a href="https://github.com/777world/Downbound/releases/latest"><img src="https://img.shields.io/github/v/release/777world/Downbound?label=release&amp;color=1a7f37&amp;style=flat" alt="Latest GitHub release"></a>
   <a href="https://github.com/777world/Downbound/actions/workflows/ci.yml"><img src="https://github.com/777world/Downbound/actions/workflows/ci.yml/badge.svg?branch=main" alt="Source checks on main"></a>
-  <a href="https://github.com/777world/Downbound/actions/workflows/release.yml"><img src="https://github.com/777world/Downbound/actions/workflows/release.yml/badge.svg" alt="Windows verification"></a>
+  <a href="https://github.com/777world/Downbound/actions/runs/47877155287"><img src="https://github.com/777world/Downbound/actions/workflows/release.yml/badge.svg?branch=release%2F1.0.6-source-complete&amp;event=pull_request" alt="Windows verification workflow on the v1.0.6 release branch"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/777world/Downbound?style=flat" alt="License"></a>
 </p>
 
