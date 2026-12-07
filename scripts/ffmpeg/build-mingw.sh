@@ -183,12 +183,12 @@ pushd "$FFMPEG_SOURCE" >/dev/null
   --prefix="$PREFIX" \
   --arch=x86_64 \
   --target-os=mingw32 \
-  --cross-prefix=x86_64-w64-mingw32- \
+  --cc=gcc --cxx=g++ --ar=ar --nm=nm --ranlib=ranlib --strip=strip \
   --pkg-config=pkg-config \
   --pkg-config-flags=--static \
-  --extra-cflags="-I$PREFIX/include" \
+  --extra-cflags="-I$PREFIX/include -std=gnu11" \
   --extra-ldflags="-L$PREFIX/lib -static -static-libgcc -static-libstdc++" \
-  "${CONFIGURE_ARGS[@]}"
+  "${CONFIGURE_ARGS[@]}" || { tail -n 120 ffbuild/config.log >&2; exit 1; }
 make -j"$(nproc)" -r
 make install
 popd >/dev/null
