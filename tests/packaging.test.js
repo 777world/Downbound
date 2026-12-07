@@ -274,6 +274,32 @@ test("afterPack verifies the real SQLite N-API layout and torrent binary; missin
     );
   }
   const context = { electronPlatformName: "win32", appOutDir: root };
+  // The production hook verifies the exact source-built FFmpeg bytes when present.
+  // Exercise that real branch in hosted CI; the other resources remain structural fixtures.
+  const projectRoot = path.resolve(__dirname, "..");
+  const sourceBuild = await require("../scripts/ffmpeg/verify-build").verifyFfmpegBuild({ root: projectRoot });
+  if (sourceBuild) {
+    for (const file of ["ffmpeg.exe", "ffprobe.exe", "FFmpeg-BUILD.json", "FFmpeg-x264-LICENSE.txt", "FFmpeg-x265-LICENSE.txt", "FFmpeg-LICENSE.txt", "FFmpeg-SOURCE.txt"]) {
+      await fs.copyFile(path.join(projectRoot, "bin", file), path.join(resources, "bin", file));
+    }
+    await afterPack(context);
+    for (const file of ["FFmpeg-BUILD.json", "FFmpeg-x264-LICENSE.txt", "FFmpeg-x265-LICENSE.txt"]) {
+      const target = path.join(resources, "bin", file);
+      await fs.rm(target);
+      await assert.rejects(afterPack(context), /Packaged FFmpeg source provenance or license file is missing/);
+      await fs.copyFile(path.join(projectRoot, "bin", file), target);
+    }
+    const manifestPath = path.join(resources, "bin", "FFmpeg-BUILD.json");
+    const modified = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+    modified.sources.correspondingSourceSha256 = "0".repeat(64);
+    await fs.writeFile(manifestPath, JSON.stringify(modified));
+    await assert.rejects(afterPack(context), /Packaged FFmpeg source provenance does not match/);
+    await fs.copyFile(path.join(projectRoot, "bin", "FFmpeg-BUILD.json"), manifestPath);
+    const binary = path.join(resources, "bin", "ffmpeg.exe");
+    await fs.appendFile(binary, "tampered");
+    await assert.rejects(afterPack(context), /Packaged ffmpeg\.exe differs from the source-verified build/);
+    await fs.copyFile(path.join(projectRoot, "bin", "ffmpeg.exe"), binary);
+  }
   await afterPack(context);
   // Regression for the startup failure: the actual packaged module is required.
   const omitted=path.join(asarRoot,"src/extension/site-downloads.js");
