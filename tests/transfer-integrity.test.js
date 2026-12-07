@@ -137,15 +137,13 @@ test("an authentication page returned after the audio probe cannot be published 
   });
 });
 
-test("cross-volume publication refuses to overwrite a file created after reservation", async (t) => {
+test("file publication refuses to overwrite a destination created after link fallback", async (t) => {
   const server = await fixtureServer(t, { size: 64 });
   const dir = await temporary(t);
-  const realLink = fs.link;
   let links = 0;
-  t.mock.method(fs, "link", async (from, to) => {
-    if (++links === 1)
-      throw Object.assign(new Error("cross-device link"), { code: "EXDEV" });
-    return realLink(from, to);
+  t.mock.method(fs, "link", async () => {
+    links += 1;
+    throw Object.assign(new Error("cross-device link"), { code: "EXDEV" });
   });
   const target = path.join(dir, "server-file.bin");
   const engine = new DownloadEngine({
@@ -158,7 +156,7 @@ test("cross-volume publication refuses to overwrite a file created after reserva
   });
   assert.equal((await run(engine)).code, "EEXIST");
   assert.equal(await fs.readFile(target, "utf8"), "previous file");
-  assert.equal(links, 2);
+  assert.equal(links, 1);
   assert.equal(
     (await fs.readdir(dir)).some((name) => name.endsWith(".publishing")),
     false,

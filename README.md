@@ -27,6 +27,8 @@
   &nbsp;&middot;&nbsp;
   <a href="docs/INSTALL_WINDOWS.md">Installation guide</a>
   &nbsp;&middot;&nbsp;
+  <a href="docs/PERFORMANCE_BENCHMARKS.md">Benchmarks</a>
+  &nbsp;&middot;&nbsp;
   <a href="docs/VERIFICATION.md">Verification</a>
   &nbsp;&middot;&nbsp;
   <a href="#support">Support</a>
@@ -96,6 +98,7 @@ The [Windows development guide](docs/INSTALL_WINDOWS.md) is the canonical source
 | --- | --- |
 | [Installation](docs/INSTALL_WINDOWS.md) | [Architecture](docs/ARCHITECTURE.md) |
 | [Product gallery](docs/SHOWCASE.md) | [Verification](docs/VERIFICATION.md) |
+| [Performance benchmarks](docs/PERFORMANCE_BENCHMARKS.md) | [Command line](docs/COMMAND_LINE.md) |
 | [Browser setup](docs/NATIVE_MESSAGING.md) | [Media maintenance](docs/MEDIA_MAINTENANCE.md) |
 | [FAQ](docs/FAQ.md) | [Headless operation](docs/HEADLESS.md) |
 | [Changelog](CHANGELOG.md) | [Roadmap](docs/ROADMAP.md) |

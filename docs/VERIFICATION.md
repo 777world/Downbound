@@ -4,17 +4,17 @@ Evidence is separated by scope. Local tests are not installer acceptance or host
 
 ## 1.0.6 candidate — local Windows verification
 
-The complete local `npm test` suite passed 1,072 tests with zero failures on December 7, 2026, using Node 24.20.0. This includes the MEGA long-stream timeout, interrupted-range recovery, retry exhaustion, source-error propagation and bandwidth-limit cases. The run used the existing Windows FFmpeg and Playwright dependencies. It does not certify the installer, hosted CI, every browser or live media provider.
+The complete local `npm test` suite passed 1,074 tests with zero failures on December 7, 2026, using Node 24.20.0. This includes the MEGA long-stream timeout, interrupted-range recovery, retry exhaustion, source-error propagation, filesystem publication fallback and bandwidth-limit cases. The run used the pinned Windows FFmpeg and Playwright dependencies. It does not certify the installer, hosted CI, every browser or live media provider.
 
 The candidate has not been published. Check the linked GitHub Actions runs and exact release asset checksums before describing it as an official release.
 
 | Check | Recorded evidence |
 | --- | --- |
-| Local regression | 759 passed, 0 failed, 0 skipped; November 30, 2026 development run |
-| Locale audit | 1,142/1,142 keys in each of seven languages; no missing, empty or mismatched placeholders |
+| Local regression | 1,074 passed, 0 failed; December 7, 2026 Windows development run |
+| Locale audit | 1,199/1,199 keys in each of seven languages; no missing, empty or mismatched placeholders |
 | Historical browser image batch | 52/52 source SHA-256 matches across two batches; [report](benchmarks/browser-image-gallery.json) |
 | Historical social transfers | Four completed public-video transfers; [report](benchmarks/social-media-acceptance.json) |
-| Historical controlled HTTP comparisons | 102 recorded transfer rows; [methodology](PERFORMANCE_BENCHMARKS.md) |
+| Current MDM head-to-head | 100/100 outputs passed size and SHA-256 verification across two five-workload matrices; [methodology and raw reports](PERFORMANCE_BENCHMARKS.md) |
 
 Local regression and locale counts are recorded development results, not hosted verification of the current commit. Historical records identify their own test conditions and candidates.
 

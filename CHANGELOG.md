@@ -4,8 +4,10 @@
 
 - Keep long MEGA transfers alive with an idle-progress timeout and bounded recovery for interrupted encrypted byte ranges; preserve MEGA's authenticated completion before publishing plaintext.
 - Improve HTTP resume identity, durable partial recovery and per-site cookie scoping.
+- Preserve no-overwrite file publication when a Windows policy or removable filesystem denies hard links, including adaptive media segments.
 - Add structured media failure guidance and bounded browser scan recovery, including an optional local-language-model recommendation with deterministic fallback.
 - Add the documented headless HTTP download and resume CLI.
+- Record a reproducible local HTTP CLI comparison against MDM 0.5.2 with per-run SHA-256 results and published raw measurements.
 - Expand fault-injection, transfer-integrity, media-discovery, browser-handoff and MEGA regression coverage.
 
 [Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.6)
