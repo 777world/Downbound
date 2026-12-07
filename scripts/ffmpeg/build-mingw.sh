@@ -143,6 +143,17 @@ git_releasetagdistance: 0
 git_repositorychangeset: ${X265_COMMIT}
 EOF
 pushd "$X265_SOURCE/build/msys" >/dev/null
+node - "$X265_SOURCE/source/CMakeLists.txt" <<'NODE'
+const fs = require("node:fs");
+const file = process.argv[2];
+let source = fs.readFileSync(file, "utf8");
+for (const policy of ["CMP0025", "CMP0054"]) {
+  const before = `cmake_policy(SET ${policy} OLD)`;
+  if (!source.includes(before)) throw new Error(`Pinned x265 policy is missing: ${policy}`);
+  source = source.replace(before, `cmake_policy(SET ${policy} NEW)`);
+}
+fs.writeFileSync(file, source);
+NODE
 makeflags="-j$(nproc)"
 CMAKE_POLICY_VERSION_MINIMUM=3.5 MAKEFLAGS="$makeflags" sh -e ./multilib.sh
 popd >/dev/null
