@@ -316,6 +316,8 @@
   "settings.tab.media": "الوسائط / الأدوات",
   "settings.transfer.title": "سلوك النقل",
   "settings.transfer.description": "اختر كيف يبدأ Downbound ويتصل ويتعافى.",
+  "settings.browserIdentity.title": "التعريف باسم Downbound بدلاً من المتصفح",
+  "settings.browserIdentity.description": "ترسل التنزيلات المباشرة هوية متصفح افتراضيًا كي تقبلها مزيد من الخوادم. فعّل هذا الخيار لتعريف التطبيق باسم Downbound. تحتفظ التنزيلات المرسلة من متصفحك دائمًا بهوية المتصفح.",
   "settings.autoStart.title": "بدء التنزيلات الجديدة فورًا",
   "settings.autoStart.description": "عند الإيقاف، تُضاف التنزيلات الجديدة في حالة إيقاف مؤقت.",
   "settings.maxDownloads.title": "الحد الأقصى للتنزيلات المتزامنة",

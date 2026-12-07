@@ -369,6 +369,8 @@
   "settings.clipboardMonitor.title": "クリップボードのリンクを監視",
   "settings.clipboardMonitor.description": "サポートされているダウンロードリンクは、一度にチェックしてください。 Downboundは、この機能が有効になっている間のみクリップボードのテキストを読み込みます。",
   "settings.transfer.description": "Downboundの起動方法を選択し、接続して復元します。",
+  "settings.browserIdentity.title": "ブラウザではなく Downbound として識別する",
+  "settings.browserIdentity.description": "直接ダウンロードは既定でブラウザの識別情報を送信し、より多くのサーバーに受け入れられます。これを有効にするとアプリを Downbound として識別します。ブラウザから送られたダウンロードは常にブラウザの識別情報を保持します。",
   "settings.autoStart.title": "すぐに新しいダウンロードを始めて下さい",
   "settings.autoStart.description": "オフ時に、新しいダウンロードを一時停止状態に追加します。",
   "settings.maxDownloads.title": "最大同時ダウンロード数",

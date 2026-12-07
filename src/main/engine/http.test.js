@@ -4,6 +4,12 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 const { request } = require("./http");
+const { createRequestIdentity } = require("./request-identity");
+
+async function drain(response) {
+  response.resume();
+  await new Promise((resolve) => response.once("end", resolve));
+}
 
 async function listen(server) {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -84,4 +90,50 @@ test("HTTP redirects strip sensitive headers before crossing origins", async (t)
   assert.equal(result.headers.Authorization, undefined);
   assert.equal(result.headers.Cookie, undefined);
   assert.equal(result.headers["X-Request-Id"], "download-42");
+});
+
+async function captureHeaders(t, options = {}) {
+  let seen;
+  const server = http.createServer((incoming, response) => {
+    seen = incoming.headers;
+    response.end("ok");
+  });
+  const url = await listen(server);
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const { response } = await request(`${url}/file.bin`, options);
+  await drain(response);
+  return seen;
+}
+
+test("a direct download without a caller identity uses the browser identity", async (t) => {
+  const seen = await captureHeaders(t);
+  assert.match(seen["user-agent"], /^Mozilla\/5\.0 \(Windows NT 10\.0; Win64; x64\)/);
+  assert.match(seen["user-agent"], /Chrome\/\d+\.0\.0\.0 Safari\/537\.36$/);
+  assert.equal(seen["accept-language"], "en-US,en;q=0.9");
+  assert.equal(seen.accept, "*/*");
+  // Byte ranges require the server not to compress the payload.
+  assert.equal(seen["accept-encoding"], "identity");
+});
+
+test("a caller-supplied identity wins in any letter case", async (t) => {
+  const seen = await captureHeaders(t, {
+    headers: { "user-agent": "Browser/1.0", ACCEPT: "video/*" },
+  });
+  assert.equal(seen["user-agent"], "Browser/1.0");
+  assert.equal(seen.accept, "video/*");
+});
+
+test("identifying as Downbound replaces the browser identity", async (t) => {
+  const seen = await captureHeaders(t, {
+    requestIdentity: createRequestIdentity({ identifyAsDownbound: true }),
+  });
+  assert.match(seen["user-agent"], /^Downbound\//);
+  assert.doesNotMatch(seen["user-agent"], /Mozilla/);
+});
+
+test("the identity preference carries the interface language", async (t) => {
+  const seen = await captureHeaders(t, {
+    requestIdentity: createRequestIdentity({ language: "ja" }),
+  });
+  assert.equal(seen["accept-language"], "ja-JP,ja;q=0.9,en;q=0.8");
 });

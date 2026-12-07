@@ -1,4 +1,5 @@
 const { isSensitiveHeader } = require("../utils/sensitive-headers");
+const { DEFAULT_IDENTITY, identityHeaders } = require("./request-identity");
 const http = require("node:http");
 const https = require("node:https");
 const { validateUrl } = require("./utils");
@@ -72,9 +73,11 @@ async function request(
     connectionDemand = 0,
     referer,
     refererScope,
+    requestIdentity,
   } = {},
 ) {
   let refererValue;
+  const identity = requestIdentity || DEFAULT_IDENTITY;
   const restricted = networkPolicy !== undefined;
   const validate = restricted ? value => validatePublicUrl(value, networkPolicy) : validateUrl;
   let current = validate(url);
@@ -128,9 +131,14 @@ async function request(
           method,
           signal,
           headers: {
-            "User-Agent": networkPolicy === "commons-public" ? COMMONS_USER_AGENT : "Downbound/2.0",
             "Accept-Encoding": "identity",
+            // Restricted provider flows keep their own identity: Wikimedia asks
+            // automated clients to identify the application.
+            ...(restricted ? {} : identityHeaders(forwarded, identity)),
             ...forwarded,
+            ...(networkPolicy === "commons-public"
+              ? { "User-Agent": COMMONS_USER_AGENT }
+              : {}),
           },
         },
         (incoming) => {

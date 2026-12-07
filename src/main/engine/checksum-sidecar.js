@@ -21,7 +21,7 @@ function parseSidecar(text, names) {
 async function discoverSidecar(
   address,
   link,
-  { filename, signal, timeout, requestOptions, networkPolicy },
+  { filename, signal, timeout, requestOptions, requestIdentity, networkPolicy },
 ) {
   const source = new URL(address);
   const segment = source.pathname.split("/").at(-1);
@@ -53,6 +53,7 @@ async function discoverSidecar(
       ]),
       timeout: Math.min(timeout, 2500),
       requestOptions,
+      requestIdentity,
       networkPolicy,
       sameOriginOnly: true,
     });

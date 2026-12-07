@@ -369,6 +369,8 @@
   "settings.clipboardMonitor.title": "Monitor clipboard links",
   "settings.clipboardMonitor.description": "Check for supported download links about once a second. Downbound reads clipboard text only while this is enabled.",
   "settings.transfer.description": "Choose how Downbound starts, connects, and recovers.",
+  "settings.browserIdentity.title": "Identify as Downbound instead of a browser",
+  "settings.browserIdentity.description": "Direct downloads send a browser identity by default so more servers accept them. Turn this on to identify the app as Downbound instead. Downloads sent from your browser always keep the browser's identity.",
   "settings.autoStart.title": "Start new downloads immediately",
   "settings.autoStart.description": "When off, new downloads are added in a paused state.",
   "settings.maxDownloads.title": "Maximum simultaneous downloads",

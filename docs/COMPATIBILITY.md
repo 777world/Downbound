@@ -15,6 +15,8 @@ machine. A row without evidence does not belong in this table.
 
 | Scenario | Transport | Result | How measured | Date |
 | --- | --- | --- | --- | --- |
+| Direct download with no caller identity | Node `http`/`https` | Sends a desktop Chromium user-agent and an interface-derived `Accept-Language` instead of the application identity | `src/main/engine/http.test.js`, `src/main/engine/request-identity.test.js` | 2026-12-06 |
+| Wikimedia Commons provider download | Node `https` | Keeps the identifiable application user-agent; the provider flow never receives the browser identity | `src/main/engine/public-transfer-policy.test.js` | 2026-12-06 |
 
 ## Baseline test suite
 

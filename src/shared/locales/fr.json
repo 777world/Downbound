@@ -316,6 +316,8 @@
   "settings.tab.media": "Médias / outils",
   "settings.transfer.title": "Comportement des transferts",
   "settings.transfer.description": "Choisissez comment Downbound démarre, se connecte et récupère.",
+  "settings.browserIdentity.title": "S'identifier comme Downbound plutôt qu'un navigateur",
+  "settings.browserIdentity.description": "Les téléchargements directs envoient par défaut une identité de navigateur afin que davantage de serveurs les acceptent. Activez ceci pour identifier l'application comme Downbound. Les téléchargements transmis depuis votre navigateur conservent toujours l'identité du navigateur.",
   "settings.autoStart.title": "Démarrer immédiatement les nouveaux téléchargements",
   "settings.autoStart.description": "Désactivé, les nouveaux téléchargements sont ajoutés en pause.",
   "settings.maxDownloads.title": "Téléchargements simultanés maximum",

@@ -12,6 +12,12 @@
     "description": "settings.clipboardMonitor.description"
   },
   {
+    "id": "settings.browserIdentity.title",
+    "key": "settings.browserIdentity.title",
+    "section": "downloads",
+    "description": "settings.browserIdentity.description"
+  },
+  {
     "id": "settings.maxDownloads.title",
     "key": "settings.maxDownloads.title",
     "section": "downloads",

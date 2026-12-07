@@ -12,6 +12,7 @@ const fs = require("node:fs/promises");
 const { sftpSource, validateSftpAuth } = require("./sftp-session");
 const { mirrorPlan } = require("./mirror-plan");
 const { isMegaShare, canonicalMegaUrl, splitMegaKey, redactMegaKey } = require("./mega-links");
+const { createRequestIdentity } = require("./request-identity");
 const loadMegaShare = (...args) => require("./MegaDownloader").loadMegaShare(...args);
 const {
   validateUrl,
@@ -683,6 +684,13 @@ class DownloadManager extends EventEmitter {
         queueSettings.maxConcurrentDownloads || this.settings.maxConcurrentDownloads || 3,
       ),
       speedLimit: this.limitFor(item),
+      // The identity preference is trusted app configuration, not a per-job
+      // renderer option. Browser hand-offs still forward their own headers.
+      requestIdentity: createRequestIdentity({
+        identifyAsDownbound: this.settings.identifyAsDownbound === true,
+        language: this.settings.language,
+        chromeVersion: process.versions.chrome,
+      }),
       tempPath: this.workPath(item),
       reserveTarget: this.createTargetReservation(item, queueSettings),
     };
