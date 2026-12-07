@@ -51,8 +51,17 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
       !manifest.configure.includes("--enable-gpl") ||
       !manifest.configure.includes("--enable-version3") ||
       !manifest.configure.includes("--enable-libx264") ||
-      !manifest.configure.includes("--enable-libx265"))
-    throw new Error("FFmpeg was not built with the required GPLv3, x264 and x265 options.");
+      !manifest.configure.includes("--enable-libx265") ||
+      !manifest.configure.includes("--enable-libmp3lame") ||
+      !manifest.configure.includes("--enable-zlib"))
+    throw new Error("FFmpeg was not built with the required GPLv3, x264, x265, MP3 and PNG options.");
+
+  for (const name of ["lame", "zlib"]) {
+    if (!/^[a-f0-9]{64}$/u.test(lock[name]?.sha256 ?? "") ||
+        manifest.libraries?.[name]?.version !== lock[name]?.version ||
+        manifest.libraries?.[name]?.sha256 !== lock[name]?.sha256)
+      throw new Error("FFmpeg linked library provenance mismatch: " + name);
+  }
 
   for (const [name, record] of [["ffmpeg.exe", manifest.ffmpeg], ["ffprobe.exe", manifest.ffprobe]]) {
     if (!isRecord(record) || !/^[a-f0-9]{64}$/u.test(record.sha256 ?? ""))

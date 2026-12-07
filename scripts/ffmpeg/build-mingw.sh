@@ -35,6 +35,8 @@ const values = [
   lock.x265.commit,
   lock.x265.version,
   lock.x265.archiveSha256,
+  lock.lame.version, lock.lame.url, lock.lame.sha256,
+  lock.zlib.version, lock.zlib.url, lock.zlib.sha256,
   ...lock.ffmpeg.configure,
 ];
 if (values.some((value) => typeof value !== "string" || value.length === 0)) {
@@ -44,7 +46,7 @@ for (const value of values) process.stdout.write(`${value}\n`);
 NODE
 )
 
-if (( ${#LOCK_VALUES[@]} < 11 )); then
+if (( ${#LOCK_VALUES[@]} < 17 )); then
   printf 'The FFmpeg source lock is incomplete.\n' >&2
   exit 2
 fi
@@ -59,7 +61,13 @@ X265_REPOSITORY="${LOCK_VALUES[6]}"
 X265_COMMIT="${LOCK_VALUES[7]}"
 X265_VERSION="${LOCK_VALUES[8]}"
 X265_ARCHIVE_SHA256="${LOCK_VALUES[9]}"
-CONFIGURE_ARGS=("${LOCK_VALUES[@]:10}")
+LAME_VERSION="${LOCK_VALUES[10]}"
+LAME_URL="${LOCK_VALUES[11]}"
+LAME_SHA256="${LOCK_VALUES[12]}"
+ZLIB_VERSION="${LOCK_VALUES[13]}"
+ZLIB_URL="${LOCK_VALUES[14]}"
+ZLIB_SHA256="${LOCK_VALUES[15]}"
+CONFIGURE_ARGS=("${LOCK_VALUES[@]:16}")
 
 case "$WORK" in
   "$ROOT/work/ffmpeg-source-build") ;;
@@ -111,6 +119,25 @@ else
   done
 fi
 
+# Fetch and verify every additional statically linked source before building.
+for dependency in lame zlib; do
+  if [[ "$dependency" == lame ]]; then
+    version="$LAME_VERSION"; url="$LAME_URL"; expected="$LAME_SHA256"
+  else
+    version="$ZLIB_VERSION"; url="$ZLIB_URL"; expected="$ZLIB_SHA256"
+  fi
+  name="$dependency-$version.tar.gz"
+  if [[ -n "$OFFLINE_BUNDLE" ]]; then
+    cp "$OFFLINE_BUNDLE/$dependency/$name" "$WORK/downloads/$name"
+  else
+    curl --fail --location --retry 5 --retry-delay 2 --connect-timeout 30 --max-time 600 \
+      "$url" --output "$WORK/downloads/$name"
+  fi
+  actual="$(sha256sum "$WORK/downloads/$name" | cut -d' ' -f1)"
+  [[ "$actual" == "$expected" ]] || { printf '%s source checksum mismatch: %s\n' "$dependency" "$actual" >&2; exit 1; }
+  tar -xzf "$WORK/downloads/$name" -C "$SOURCE_ROOT"
+done
+
 actual_ffmpeg_sha256="$(sha256sum "$WORK/downloads/ffmpeg-${FFMPEG_VERSION}.tar.xz" | cut -d' ' -f1)"
 [[ "$actual_ffmpeg_sha256" == "$FFMPEG_SHA256" ]] || { printf 'FFmpeg source checksum mismatch: %s\n' "$actual_ffmpeg_sha256" >&2; exit 1; }
 actual_x264_sha256="$(sha256sum "$WORK/downloads/x264-${X264_COMMIT}.tar" | cut -d' ' -f1)"
@@ -130,6 +157,22 @@ export CXXFLAGS="-O2 -pipe"
 export PKG_CONFIG_PATH="$(cygpath -m "$PREFIX/lib/pkgconfig")"
 export PKG_CONFIG_LIBDIR="$(cygpath -m "$PREFIX/lib/pkgconfig")"
 export PKG_CONFIG_SYSROOT_DIR=""
+
+# Static libraries for the actual application's MP3 and PNG workloads.
+mkdir -p "$PREFIX/lib" "$PREFIX/include"
+LAME_SOURCE="$SOURCE_ROOT/lame-$LAME_VERSION"
+ZLIB_SOURCE="$SOURCE_ROOT/zlib-$ZLIB_VERSION"
+pushd "$ZLIB_SOURCE" >/dev/null
+make -f win32/Makefile.gcc -j"$(nproc)" libz.a
+cp libz.a "$PREFIX/lib/"
+cp zlib.h zconf.h "$PREFIX/include/"
+popd >/dev/null
+pushd "$LAME_SOURCE" >/dev/null
+CFLAGS="-O2 -pipe -std=gnu11" ./configure --prefix="$PREFIX" --enable-static --disable-shared --disable-frontend --disable-decoder --disable-dependency-tracking
+make -j"$(nproc)"
+make install
+popd >/dev/null
+[[ -s "$PREFIX/lib/libz.a" && -s "$PREFIX/lib/libmp3lame.a" ]] || { printf 'Static MP3 or PNG dependency missing.\n' >&2; exit 1; }
 
 pushd "$X264_SOURCE" >/dev/null
 ./configure --prefix="$PREFIX" --enable-static --disable-shared --disable-cli --enable-pic --bit-depth=all
@@ -204,9 +247,17 @@ FFPROBE_EXE="$PREFIX/bin/ffprobe.exe"
 "$FFMPEG_EXE" -hide_banner -loglevel error -f lavfi -i 'testsrc2=size=96x64:rate=1' -frames:v 1 -threads 1 -pix_fmt yuv420p10le -c:v libx265 -preset ultrafast -x265-params 'pools=1:frame-threads=1:log-level=error' -f hevc -y "$WORK/output/x265-10bit-smoke.hevc"
 "$FFPROBE_EXE" -v error -show_streams "$WORK/output/x264-smoke.h264" >/dev/null
 "$FFPROBE_EXE" -v error -show_streams "$WORK/output/x265-10bit-smoke.hevc" >/dev/null
+"$FFMPEG_EXE" -hide_banner -loglevel error -f lavfi -i 'sine=frequency=440' -t 1 -f mp3 -y "$WORK/output/mp3-smoke.mp3"
+"$FFPROBE_EXE" -v error -show_streams "$WORK/output/mp3-smoke.mp3" >/dev/null
+"$FFMPEG_EXE" -hide_banner -loglevel error -i "$WORK/output/x264-smoke.h264" -vf 'scale=160:100:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=160:100:(ow-iw)/2:(oh-ih)/2:color=0x171d24' -frames:v 1 -f image2 -y "$WORK/output/png-smoke.png"
+"$FFPROBE_EXE" -v error -show_streams "$WORK/output/png-smoke.png" >/dev/null
+node - "$WORK/output/png-smoke.png" <<'NODE_PNG'
+const fs = require("node:fs");
+if (fs.readFileSync(process.argv[2]).subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("PNG smoke output is invalid.");
+NODE_PNG
 strip --strip-unneeded "$FFMPEG_EXE" "$FFPROBE_EXE"
 for executable in "$FFMPEG_EXE" "$FFPROBE_EXE"; do
-  if objdump -p "$executable" | grep -Eiq 'DLL Name: (libgcc_s|libstdc\+\+|libwinpthread|libx264|libx265|msys-2\.0)[^[:space:]]*'; then
+  if objdump -p "$executable" | grep -Eiq 'DLL Name: (libgcc_s|libstdc\+\+|libwinpthread|libx264|libx265|libmp3lame|zlib1|libz-|msys-2\.0)[^[:space:]]*'; then
     printf 'The release FFmpeg has a non-system runtime DLL dependency: %s\n' "$executable" >&2
     exit 1
   fi
@@ -215,14 +266,22 @@ done
 cp "$FFMPEG_EXE" "$BIN/ffmpeg.exe"
 cp "$FFPROBE_EXE" "$BIN/ffprobe.exe"
 cp "$FFMPEG_SOURCE/COPYING.GPLv3" "$BIN/FFmpeg-LICENSE.txt"
+printf '\n--- LAME license ---\n' >> "$BIN/FFmpeg-LICENSE.txt"
+cat "$LAME_SOURCE/COPYING" >> "$BIN/FFmpeg-LICENSE.txt"
+printf '\n--- zlib license ---\n' >> "$BIN/FFmpeg-LICENSE.txt"
+cat "$ZLIB_SOURCE/LICENSE" >> "$BIN/FFmpeg-LICENSE.txt"
 cp "$X264_SOURCE/COPYING" "$BIN/FFmpeg-x264-LICENSE.txt"
 cp "$X265_SOURCE/COPYING" "$BIN/FFmpeg-x265-LICENSE.txt"
 
 SOURCE_BUNDLE="$WORK/source-bundle"
-mkdir -p "$SOURCE_BUNDLE/ffmpeg" "$SOURCE_BUNDLE/x264" "$SOURCE_BUNDLE/x265" "$SOURCE_BUNDLE/licenses"
+mkdir -p "$SOURCE_BUNDLE/ffmpeg" "$SOURCE_BUNDLE/x264" "$SOURCE_BUNDLE/x265" "$SOURCE_BUNDLE/lame" "$SOURCE_BUNDLE/zlib" "$SOURCE_BUNDLE/licenses"
 cp "$WORK/downloads/ffmpeg-${FFMPEG_VERSION}.tar.xz" "$SOURCE_BUNDLE/ffmpeg/"
 cp "$WORK/downloads/x264-${X264_COMMIT}.tar" "$SOURCE_BUNDLE/x264/"
 cp "$WORK/downloads/x265-${X265_COMMIT}.tar" "$SOURCE_BUNDLE/x265/"
+cp "$WORK/downloads/lame-$LAME_VERSION.tar.gz" "$SOURCE_BUNDLE/lame/"
+cp "$WORK/downloads/zlib-$ZLIB_VERSION.tar.gz" "$SOURCE_BUNDLE/zlib/"
+cp "$LAME_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/LAME-COPYING.txt"
+cp "$ZLIB_SOURCE/LICENSE" "$SOURCE_BUNDLE/licenses/zlib-LICENSE.txt"
 cp "$FFMPEG_SOURCE/COPYING.GPLv3" "$SOURCE_BUNDLE/licenses/FFmpeg-GPL-3.0.txt"
 cp "$X264_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/x264-COPYING.txt"
 cp "$X265_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/x265-COPYING.txt"
@@ -231,9 +290,9 @@ cp "$SCRIPT_DIR/build-mingw.sh" "$SOURCE_BUNDLE/build-mingw.sh"
 cat > "$SOURCE_BUNDLE/README.md" <<EOF
 # Downbound FFmpeg corresponding source
 
-This source bundle corresponds to the Windows x64 FFmpeg and ffprobe executables distributed with the Downbound release that includes this archive. It contains the exact FFmpeg source tarball and the x264 and x265 source snapshots at the commits in source-lock.json, their license texts, and the build script used by the release workflow.
+This source bundle corresponds to the Windows x64 FFmpeg and ffprobe executables distributed with the Downbound release that includes this archive. It contains the exact FFmpeg source tarball and the LAME and zlib source archives and x264 and x265 source snapshots at the commits in source-lock.json, their license texts, and the build script used by the release workflow.
 
-The Windows binaries are static FFmpeg 6.1.1 builds with libx264 and multilib libx265 (8-, 10-, and 12-bit). They are GPLv3 builds. Downbound uses libx264 for SDR trimming and libx265 for HDR trimming.
+The Windows binaries are static FFmpeg 6.1.1 builds with libx264 and multilib libx265 (8-, 10-, and 12-bit). They include LAME for MP3 encoding and zlib for PNG previews. They are GPLv3 builds. Downbound uses libx264 for SDR trimming and libx265 for HDR trimming.
 
 The official corresponding-source URL and exact asset checksum are recorded in the distributing release's SHA256SUMS.txt and FFmpeg-BUILD.json files.
 
@@ -243,7 +302,7 @@ Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, GNU
 
     bash scripts/ffmpeg/build-mingw.sh --offline-bundle work/ffmpeg-source-bundle
 
-The script verifies the FFmpeg archive checksum, builds the pinned encoder sources, smoke tests the 8-bit H.264 and 10-bit H.265 encoders, checks executable dependencies, and writes the corresponding binaries and build manifest under bin/.
+The script verifies the FFmpeg archive checksum, builds the pinned encoder sources, smoke tests the 8-bit H.264, 10-bit H.265, MP3 and PNG encoders, checks executable dependencies, and writes the corresponding binaries and build manifest under bin/.
 
 The compiler and MSYS2 package versions are recorded in FFmpeg-BUILD.json. Toolchain updates can change binary hashes while leaving the source revisions unchanged.
 EOF
@@ -257,6 +316,7 @@ SOURCE_BUNDLE_SHA256="$(printf '%s\n' \
   "$(sha256sum "$WORK/downloads/ffmpeg-${FFMPEG_VERSION}.tar.xz" | cut -d' ' -f1)" \
   "$(sha256sum "$WORK/downloads/x264-${X264_COMMIT}.tar" | cut -d' ' -f1)" \
   "$(sha256sum "$WORK/downloads/x265-${X265_COMMIT}.tar" | cut -d' ' -f1)" \
+  "$LAME_SHA256" "$ZLIB_SHA256" \
   | sha256sum | cut -d' ' -f1)"
 
 (cd "$SOURCE_BUNDLE" && zip -9 -q -r "$WORK/$SOURCE_ZIP_NAME" .)
@@ -269,6 +329,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const [root, appVersion, ffmpegVersion, x264Commit, x265Commit, sourceUrl, sourceName, sourceZipSha256, lockSha256, ffmpegSha256, ffprobeSha256, sourceBundleSha256] = process.argv.slice(2);
 const run = (file, args) => execFileSync(file, args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+const lock = JSON.parse(fs.readFileSync(path.join(root, "scripts", "ffmpeg", "source-lock.json"), "utf8"));
 const manifest = {
   schemaVersion: 1,
   appVersion,
@@ -276,6 +337,7 @@ const manifest = {
   ffmpeg: { version: ffmpegVersion, sha256: ffmpegSha256, sourceUrl: "https://ffmpeg.org/releases/ffmpeg-" + ffmpegVersion + ".tar.xz" },
   ffprobe: { version: ffmpegVersion, sha256: ffprobeSha256 },
   encoders: { x264Commit, x265Commit, x265BitDepths: [8, 10, 12] },
+  libraries: { lame: { version: lock.lame.version, sha256: lock.lame.sha256 }, zlib: { version: lock.zlib.version, sha256: lock.zlib.sha256 } },
   configure: run(path.join(root, "bin", "ffmpeg.exe"), ["-hide_banner", "-version"]).split(/\r?\n/u).find((line) => line.startsWith("configuration:"))?.slice("configuration:".length).trim().split(/\s+/u) ?? [],
   sources: { sourceLockSha256: lockSha256, archiveInputsSha256: sourceBundleSha256, correspondingSourceAsset: sourceName, correspondingSourceUrl: sourceUrl, correspondingSourceSha256: sourceZipSha256 },
   toolchain: {

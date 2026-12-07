@@ -19,6 +19,8 @@ async function makeFixture(t) {
     ffmpeg: { version: "6.1.1", url: "https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz", sha256: "a".repeat(64) },
     x264: { commit: "b".repeat(40), archiveSha256: "d".repeat(64) },
     x265: { commit: "c".repeat(40), archiveSha256: "e".repeat(64) },
+    lame: { version: "3.100", sha256: "1".repeat(64) },
+    zlib: { version: "1.3.2", sha256: "2".repeat(64) },
   };
   await fs.writeFile(path.join(root, "package.json"), JSON.stringify(packageInfo));
   const lockFile = path.join(root, "scripts", "ffmpeg", "source-lock.json");
@@ -38,7 +40,8 @@ async function makeFixture(t) {
     ffmpeg: { version: lock.ffmpeg.version, sourceUrl: "https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz", sha256: digest(ffmpeg) },
     ffprobe: { version: lock.ffmpeg.version, sha256: digest(ffprobe) },
     encoders: { x264Commit: lock.x264.commit, x265Commit: lock.x265.commit, x265BitDepths: [8, 10, 12] },
-    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265"],
+    libraries: { lame: lock.lame, zlib: lock.zlib },
+    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265", "--enable-libmp3lame", "--enable-zlib"],
     sources: {
       sourceLockSha256: digest(await fs.readFile(lockFile)),
       correspondingSourceAsset: sourceName,
@@ -95,4 +98,17 @@ test("dependency reuse rejects a corrupt binary before changing the manifest", a
   await fs.appendFile(path.join(root, "bin", "ffmpeg.exe"), "corrupt");
   await assert.rejects(bindRelease(root), /hash mismatch/u);
   assert.equal(JSON.parse(await fs.readFile(path.join(root, "bin", "FFmpeg-BUILD.json"), "utf8")).appVersion, "1.0.6");
+});
+
+test("release rejects missing MP3 or PNG codec configuration", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  manifest.configure = manifest.configure.filter((flag) => flag !== "--enable-libmp3lame");
+  await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /MP3 and PNG options/u);
+});
+test("release rejects mismatched linked library source provenance", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  manifest.libraries.zlib.sha256 = "0".repeat(64);
+  await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /library provenance mismatch/u);
 });
