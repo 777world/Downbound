@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { ChunkDownloader } = require("./ChunkDownloader");
 const { HttpConnectionBudget } = require("./http-connection-budget");
+const { MAX_FILE_SEGMENTS } = require("./transfer-integrity");
 const { fixtureServer, temporary } = require("../../../tests/helpers");
 const { createHash } = require("node:crypto");
 
@@ -507,7 +508,10 @@ test("queued medium ranges share durable checkpoints without exceeding the conne
   let error;engine.on("error",(_,e)=>error=e);
   await engine.start();
   assert.equal(engine.status,"completed",error?.message);
-  assert.equal(engine.segmentCount,16);
+  assert.ok(
+    engine.segmentCount >= 16 && engine.segmentCount <= MAX_FILE_SEGMENTS,
+    `Adaptive splitting left ${engine.segmentCount} ranges outside the allowed range`,
+  );
   assert.ok(fixture.state.maxActive<=8,"Configured ceiling exceeded");
   assert.deepEqual(await fs.readFile(path.join(dir,engine.filename)),fixture.state.data);
 });

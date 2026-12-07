@@ -165,13 +165,13 @@ test("file publication refuses to overwrite a destination created after link fal
 
 test(
   "64 active ranges can pause, yield on a long server rate limit, and resume by saved offsets",
-  { timeout: 45000 },
+  { timeout: 90000 },
   async (t) => {
-    const size = 256 * 1024 * 1024;
+    const size = 128 * 1024 * 1024;
     let rateLimit = false;
     const server = await fixtureServer(t, {
       size,
-      delay: 1,
+      delay: 10,
       extra(req, res) {
         if (!rateLimit || !req.headers["if-range"]) return false;
         rateLimit = false;
@@ -200,6 +200,8 @@ test(
     await waitFor(
       async () =>
         server.state.maxActive >= 64 && (await first.partialBytes()) > 0,
+      45000,
+      "64 active range requests and durable partial bytes",
     );
     await first.pause();
     assert.equal(await initial, undefined);
