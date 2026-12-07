@@ -53,10 +53,11 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
       !manifest.configure.includes("--enable-libx264") ||
       !manifest.configure.includes("--enable-libx265") ||
       !manifest.configure.includes("--enable-libmp3lame") ||
-      !manifest.configure.includes("--enable-zlib"))
-    throw new Error("FFmpeg was not built with the required GPLv3, x264, x265, MP3 and PNG options.");
+      !manifest.configure.includes("--enable-zlib") ||
+      !manifest.configure.includes("--enable-libdav1d"))
+    throw new Error("FFmpeg was not built with the required GPLv3, x264, x265, MP3 and PNG options, and software AV1 decoding.");
 
-  for (const name of ["lame", "zlib"]) {
+  for (const name of ["lame", "zlib", "dav1d"]) {
     if (!/^[a-f0-9]{64}$/u.test(lock[name]?.sha256 ?? "") ||
         manifest.libraries?.[name]?.version !== lock[name]?.version ||
         manifest.libraries?.[name]?.sha256 !== lock[name]?.sha256)
@@ -80,7 +81,7 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
       !/^[a-f0-9]{64}$/u.test(source.correspondingSourceSha256 ?? ""))
     throw new Error("FFmpeg corresponding-source asset metadata is invalid.");
   if (!isRecord(manifest.toolchain) ||
-      ["gcc", "gxx", "cmake", "make", "nasm"].some((key) => typeof manifest.toolchain[key] !== "string" || !manifest.toolchain[key]) ||
+      ["gcc", "gxx", "cmake", "make", "nasm", "meson", "ninja"].some((key) => typeof manifest.toolchain[key] !== "string" || !manifest.toolchain[key]) ||
       !Array.isArray(manifest.toolchain.msys2Packages) || manifest.toolchain.msys2Packages.length < 5)
     throw new Error("FFmpeg build toolchain provenance is incomplete.");
   const archivePath = path.join(root, "work", "ffmpeg-source-build", sourceName);

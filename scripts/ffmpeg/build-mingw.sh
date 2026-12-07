@@ -16,7 +16,7 @@ if [[ "${MSYSTEM:-}" != "UCRT64" ]]; then
   exit 2
 fi
 
-for tool in node git cmake make gcc g++ nasm pkg-config tar zip sha256sum objdump strip curl nproc realpath pacman cygpath; do
+for tool in node git cmake meson ninja make gcc g++ nasm pkg-config tar zip sha256sum objdump strip curl nproc realpath pacman cygpath; do
   command -v "$tool" >/dev/null 2>&1 || { printf 'Required build tool is missing: %s\n' "$tool" >&2; exit 2; }
 done
 
@@ -37,6 +37,7 @@ const values = [
   lock.x265.archiveSha256,
   lock.lame.version, lock.lame.url, lock.lame.sha256,
   lock.zlib.version, lock.zlib.url, lock.zlib.sha256,
+  lock.dav1d.version, lock.dav1d.url, lock.dav1d.sha256,
   ...lock.ffmpeg.configure,
 ];
 if (values.some((value) => typeof value !== "string" || value.length === 0)) {
@@ -46,7 +47,7 @@ for (const value of values) process.stdout.write(`${value}\n`);
 NODE
 )
 
-if (( ${#LOCK_VALUES[@]} < 17 )); then
+if (( ${#LOCK_VALUES[@]} < 20 )); then
   printf 'The FFmpeg source lock is incomplete.\n' >&2
   exit 2
 fi
@@ -67,7 +68,10 @@ LAME_SHA256="${LOCK_VALUES[12]}"
 ZLIB_VERSION="${LOCK_VALUES[13]}"
 ZLIB_URL="${LOCK_VALUES[14]}"
 ZLIB_SHA256="${LOCK_VALUES[15]}"
-CONFIGURE_ARGS=("${LOCK_VALUES[@]:16}")
+DAV1D_VERSION="${LOCK_VALUES[16]}"
+DAV1D_URL="${LOCK_VALUES[17]}"
+DAV1D_SHA256="${LOCK_VALUES[18]}"
+CONFIGURE_ARGS=("${LOCK_VALUES[@]:19}")
 
 case "$WORK" in
   "$ROOT/work/ffmpeg-source-build") ;;
@@ -138,6 +142,17 @@ for dependency in lame zlib; do
   tar -xzf "$WORK/downloads/$name" -C "$SOURCE_ROOT"
 done
 
+# Fetch the pinned software AV1 decoder for both online and offline rebuilds.
+DAV1D_ARCHIVE="dav1d-$DAV1D_VERSION.tar.xz"
+if [[ -n "$OFFLINE_BUNDLE" ]]; then
+  cp "$OFFLINE_BUNDLE/dav1d/$DAV1D_ARCHIVE" "$WORK/downloads/"
+else
+  curl --fail --location --retry 5 --retry-delay 2 --connect-timeout 30 --max-time 600 "$DAV1D_URL" --output "$WORK/downloads/$DAV1D_ARCHIVE"
+fi
+[[ "$(sha256sum "$WORK/downloads/$DAV1D_ARCHIVE" | cut -d' ' -f1)" == "$DAV1D_SHA256" ]] || { printf 'dav1d source checksum mismatch.\n' >&2; exit 1; }
+tar -xJf "$WORK/downloads/$DAV1D_ARCHIVE" -C "$SOURCE_ROOT"
+DAV1D_SOURCE="$SOURCE_ROOT/dav1d-$DAV1D_VERSION"
+
 actual_ffmpeg_sha256="$(sha256sum "$WORK/downloads/ffmpeg-${FFMPEG_VERSION}.tar.xz" | cut -d' ' -f1)"
 [[ "$actual_ffmpeg_sha256" == "$FFMPEG_SHA256" ]] || { printf 'FFmpeg source checksum mismatch: %s\n' "$actual_ffmpeg_sha256" >&2; exit 1; }
 actual_x264_sha256="$(sha256sum "$WORK/downloads/x264-${X264_COMMIT}.tar" | cut -d' ' -f1)"
@@ -173,6 +188,12 @@ make -j"$(nproc)"
 make install
 popd >/dev/null
 [[ -s "$PREFIX/lib/libz.a" && -s "$PREFIX/lib/libmp3lame.a" ]] || { printf 'Static MP3 or PNG dependency missing.\n' >&2; exit 1; }
+
+# Build the software AV1 decoder statically; retain both bit depths and SIMD.
+CC=gcc CXX=g++ meson setup "$WORK/dav1d-build" "$DAV1D_SOURCE" --prefix "$(cygpath -m "$PREFIX")" --libdir lib --buildtype release --default-library static -Denable_tools=false -Denable_tests=false
+meson compile -C "$WORK/dav1d-build"
+meson install -C "$WORK/dav1d-build"
+[[ -s "$PREFIX/lib/libdav1d.a" ]] && pkg-config --exists dav1d || { printf 'Static dav1d dependency missing.\n' >&2; exit 1; }
 
 pushd "$X264_SOURCE" >/dev/null
 ./configure --prefix="$PREFIX" --enable-static --disable-shared --disable-cli --enable-pic --bit-depth=all
@@ -255,9 +276,11 @@ node - "$WORK/output/png-smoke.png" <<'NODE_PNG'
 const fs = require("node:fs");
 if (fs.readFileSync(process.argv[2]).subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") throw new Error("PNG smoke output is invalid.");
 NODE_PNG
+# Validate actual CPU-decoded AV1 frames and merged AAC, not just codec registration.
+node "$SCRIPT_DIR/verify-av1.js" "$FFMPEG_EXE" "$FFPROBE_EXE" "$SCRIPT_DIR/av1-smoke.mp4" "$WORK/output"
 strip --strip-unneeded "$FFMPEG_EXE" "$FFPROBE_EXE"
 for executable in "$FFMPEG_EXE" "$FFPROBE_EXE"; do
-  if objdump -p "$executable" | grep -Eiq 'DLL Name: (libgcc_s|libstdc\+\+|libwinpthread|libx264|libx265|libmp3lame|zlib1|libz-|msys-2\.0)[^[:space:]]*'; then
+  if objdump -p "$executable" | grep -Eiq 'DLL Name: (libgcc_s|libstdc\+\+|libwinpthread|libx264|libx265|libmp3lame|libdav1d|zlib1|libz-|msys-2\.0)[^[:space:]]*'; then
     printf 'The release FFmpeg has a non-system runtime DLL dependency: %s\n' "$executable" >&2
     exit 1
   fi
@@ -270,16 +293,20 @@ printf '\n--- LAME license ---\n' >> "$BIN/FFmpeg-LICENSE.txt"
 cat "$LAME_SOURCE/COPYING" >> "$BIN/FFmpeg-LICENSE.txt"
 printf '\n--- zlib license ---\n' >> "$BIN/FFmpeg-LICENSE.txt"
 cat "$ZLIB_SOURCE/LICENSE" >> "$BIN/FFmpeg-LICENSE.txt"
+printf '\n--- dav1d license ---\n' >> "$BIN/FFmpeg-LICENSE.txt"
+cat "$DAV1D_SOURCE/COPYING" >> "$BIN/FFmpeg-LICENSE.txt"
 cp "$X264_SOURCE/COPYING" "$BIN/FFmpeg-x264-LICENSE.txt"
 cp "$X265_SOURCE/COPYING" "$BIN/FFmpeg-x265-LICENSE.txt"
 
 SOURCE_BUNDLE="$WORK/source-bundle"
-mkdir -p "$SOURCE_BUNDLE/ffmpeg" "$SOURCE_BUNDLE/x264" "$SOURCE_BUNDLE/x265" "$SOURCE_BUNDLE/lame" "$SOURCE_BUNDLE/zlib" "$SOURCE_BUNDLE/licenses"
+mkdir -p "$SOURCE_BUNDLE/ffmpeg" "$SOURCE_BUNDLE/x264" "$SOURCE_BUNDLE/x265" "$SOURCE_BUNDLE/lame" "$SOURCE_BUNDLE/zlib" "$SOURCE_BUNDLE/dav1d" "$SOURCE_BUNDLE/licenses"
 cp "$WORK/downloads/ffmpeg-${FFMPEG_VERSION}.tar.xz" "$SOURCE_BUNDLE/ffmpeg/"
 cp "$WORK/downloads/x264-${X264_COMMIT}.tar" "$SOURCE_BUNDLE/x264/"
 cp "$WORK/downloads/x265-${X265_COMMIT}.tar" "$SOURCE_BUNDLE/x265/"
 cp "$WORK/downloads/lame-$LAME_VERSION.tar.gz" "$SOURCE_BUNDLE/lame/"
 cp "$WORK/downloads/zlib-$ZLIB_VERSION.tar.gz" "$SOURCE_BUNDLE/zlib/"
+cp "$WORK/downloads/$DAV1D_ARCHIVE" "$SOURCE_BUNDLE/dav1d/"
+cp "$DAV1D_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/dav1d-COPYING.txt"
 cp "$LAME_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/LAME-COPYING.txt"
 cp "$ZLIB_SOURCE/LICENSE" "$SOURCE_BUNDLE/licenses/zlib-LICENSE.txt"
 cp "$FFMPEG_SOURCE/COPYING.GPLv3" "$SOURCE_BUNDLE/licenses/FFmpeg-GPL-3.0.txt"
@@ -287,22 +314,23 @@ cp "$X264_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/x264-COPYING.txt"
 cp "$X265_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/x265-COPYING.txt"
 cp "$LOCK_FILE" "$SOURCE_BUNDLE/source-lock.json"
 cp "$SCRIPT_DIR/build-mingw.sh" "$SOURCE_BUNDLE/build-mingw.sh"
+cp "$SCRIPT_DIR/verify-av1.js" "$SCRIPT_DIR/av1-smoke.mp4" "$SOURCE_BUNDLE/"
 cat > "$SOURCE_BUNDLE/README.md" <<EOF
 # Downbound FFmpeg corresponding source
 
-This source bundle corresponds to the Windows x64 FFmpeg and ffprobe executables distributed with the Downbound release that includes this archive. It contains the exact FFmpeg source tarball and the LAME and zlib source archives and x264 and x265 source snapshots at the commits in source-lock.json, their license texts, and the build script used by the release workflow.
+This source bundle corresponds to the Windows x64 FFmpeg and ffprobe executables distributed with the Downbound release that includes this archive. It contains the exact FFmpeg source tarball and the LAME, zlib and dav1d source archives and x264 and x265 source snapshots at the commits in source-lock.json, their license texts, and the build script used by the release workflow.
 
-The Windows binaries are static FFmpeg 6.1.1 builds with libx264 and multilib libx265 (8-, 10-, and 12-bit). They include LAME for MP3 encoding and zlib for PNG previews. They are GPLv3 builds. Downbound uses libx264 for SDR trimming and libx265 for HDR trimming.
+The Windows binaries are static FFmpeg 6.1.1 builds with libx264 and multilib libx265 (8-, 10-, and 12-bit). They include LAME for MP3 encoding, zlib for PNG previews, and dav1d for software AV1 decoding. They are GPLv3 builds. Downbound uses libx264 for SDR trimming and libx265 for HDR trimming.
 
 The official corresponding-source URL and exact asset checksum are recorded in the distributing release's SHA256SUMS.txt and FFmpeg-BUILD.json files.
 
 ## Rebuild
 
-Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, GNU Make, GCC/G++, NASM, pkg-config, GNU tar, zip, and the matching Downbound source tree at the tag of the distributing release. Extract this bundle to work/ffmpeg-source-bundle in that tree, open the MSYS2 UCRT64 shell at the tree root, and run:
+Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, Meson, Ninja, GNU Make, GCC/G++, NASM, pkg-config, GNU tar, zip, and the matching Downbound source tree at the tag of the distributing release. Extract this bundle to work/ffmpeg-source-bundle in that tree, open the MSYS2 UCRT64 shell at the tree root, and run:
 
     bash scripts/ffmpeg/build-mingw.sh --offline-bundle work/ffmpeg-source-bundle
 
-The script verifies the FFmpeg archive checksum, builds the pinned encoder sources, smoke tests the 8-bit H.264, 10-bit H.265, MP3 and PNG encoders, checks executable dependencies, and writes the corresponding binaries and build manifest under bin/.
+The script verifies the FFmpeg archive checksum, builds the pinned encoder sources, smoke tests the 8-bit H.264, 10-bit H.265, MP3 and PNG encoders and AV1/AAC decoding, checks executable dependencies, and writes the corresponding binaries and build manifest under bin/.
 
 The compiler and MSYS2 package versions are recorded in FFmpeg-BUILD.json. Toolchain updates can change binary hashes while leaving the source revisions unchanged.
 EOF
@@ -316,7 +344,7 @@ SOURCE_BUNDLE_SHA256="$(printf '%s\n' \
   "$(sha256sum "$WORK/downloads/ffmpeg-${FFMPEG_VERSION}.tar.xz" | cut -d' ' -f1)" \
   "$(sha256sum "$WORK/downloads/x264-${X264_COMMIT}.tar" | cut -d' ' -f1)" \
   "$(sha256sum "$WORK/downloads/x265-${X265_COMMIT}.tar" | cut -d' ' -f1)" \
-  "$LAME_SHA256" "$ZLIB_SHA256" \
+  "$LAME_SHA256" "$ZLIB_SHA256" "$DAV1D_SHA256" \
   | sha256sum | cut -d' ' -f1)"
 
 (cd "$SOURCE_BUNDLE" && zip -9 -q -r "$WORK/$SOURCE_ZIP_NAME" .)
@@ -337,7 +365,7 @@ const manifest = {
   ffmpeg: { version: ffmpegVersion, sha256: ffmpegSha256, sourceUrl: "https://ffmpeg.org/releases/ffmpeg-" + ffmpegVersion + ".tar.xz" },
   ffprobe: { version: ffmpegVersion, sha256: ffprobeSha256 },
   encoders: { x264Commit, x265Commit, x265BitDepths: [8, 10, 12] },
-  libraries: { lame: { version: lock.lame.version, sha256: lock.lame.sha256 }, zlib: { version: lock.zlib.version, sha256: lock.zlib.sha256 } },
+  libraries: { lame: { version: lock.lame.version, sha256: lock.lame.sha256 }, zlib: { version: lock.zlib.version, sha256: lock.zlib.sha256 }, dav1d: { version: lock.dav1d.version, sha256: lock.dav1d.sha256 } },
   configure: run(path.join(root, "bin", "ffmpeg.exe"), ["-hide_banner", "-version"]).split(/\r?\n/u).find((line) => line.startsWith("configuration:"))?.slice("configuration:".length).trim().split(/\s+/u) ?? [],
   sources: { sourceLockSha256: lockSha256, archiveInputsSha256: sourceBundleSha256, correspondingSourceAsset: sourceName, correspondingSourceUrl: sourceUrl, correspondingSourceSha256: sourceZipSha256 },
   toolchain: {
@@ -346,7 +374,9 @@ const manifest = {
     cmake: run("cmake", ["--version"]).split(/\r?\n/u)[0],
     make: run("make", ["--version"]).split(/\r?\n/u)[0],
     nasm: run("nasm", ["--version"]).split(/\r?\n/u)[0],
-    msys2Packages: run("pacman", ["-Q", "git", "make", "zip", "curl", "pkgconf", "nasm", "mingw-w64-ucrt-x86_64-gcc", "mingw-w64-ucrt-x86_64-cmake"]).split(/\r?\n/u)
+    meson: run("meson", ["--version"]),
+    ninja: run("ninja", ["--version"]),
+    msys2Packages: run("pacman", ["-Q", "git", "make", "zip", "curl", "pkgconf", "nasm", "mingw-w64-ucrt-x86_64-gcc", "mingw-w64-ucrt-x86_64-cmake", "mingw-w64-ucrt-x86_64-meson", "mingw-w64-ucrt-x86_64-ninja"]).split(/\r?\n/u)
   }
 };
 fs.writeFileSync(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest, null, 2) + "\n");

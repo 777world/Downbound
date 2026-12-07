@@ -47,7 +47,7 @@ jobs:
           msystem: UCRT64
           path-type: inherit
           update: true
-          install: git make zip curl pkgconf nasm base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
+          install: git make zip curl pkgconf nasm base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-ninja
       - name: Fingerprint installed build toolchain
         id: toolchain
         shell: msys2 {0}
@@ -76,6 +76,11 @@ jobs:
         run: bash scripts/ffmpeg/build-mingw.sh
       - name: Bind verified dependency to this app version and verify
         run: node scripts/ffmpeg/bind-release.js
+      - name: Verify AV1 software decode and AAC merge on every dependency run
+        shell: msys2 {0}
+        run: |
+          mkdir -p work/av1-verification
+          node scripts/ffmpeg/verify-av1.js bin/ffmpeg.exe bin/ffprobe.exe scripts/ffmpeg/av1-smoke.mp4 work/av1-verification
       - name: Preserve verified dependency for application build
         uses: actions/upload-artifact@v4
         with:
