@@ -231,15 +231,15 @@ cp "$SCRIPT_DIR/build-mingw.sh" "$SOURCE_BUNDLE/build-mingw.sh"
 cat > "$SOURCE_BUNDLE/README.md" <<EOF
 # Downbound FFmpeg corresponding source
 
-This source bundle corresponds to the Windows x64 FFmpeg and ffprobe executables distributed with Downbound ${PACKAGE_VERSION}. It contains the exact FFmpeg source tarball and the x264 and x265 source snapshots at the commits in source-lock.json, their license texts, and the build script used by the release workflow.
+This source bundle corresponds to the Windows x64 FFmpeg and ffprobe executables distributed with the Downbound release that includes this archive. It contains the exact FFmpeg source tarball and the x264 and x265 source snapshots at the commits in source-lock.json, their license texts, and the build script used by the release workflow.
 
 The Windows binaries are static FFmpeg 6.1.1 builds with libx264 and multilib libx265 (8-, 10-, and 12-bit). They are GPLv3 builds. Downbound uses libx264 for SDR trimming and libx265 for HDR trimming.
 
-Official corresponding source asset: ${SOURCE_RELEASE_URL}. The exact asset checksum is in the release SHA256SUMS.txt and FFmpeg-BUILD.json files.
+The official corresponding-source URL and exact asset checksum are recorded in the distributing release's SHA256SUMS.txt and FFmpeg-BUILD.json files.
 
 ## Rebuild
 
-Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, GNU Make, GCC/G++, NASM, pkg-config, GNU tar, zip, and the matching Downbound source tree at tag v${PACKAGE_VERSION}. Extract this bundle to work/ffmpeg-source-bundle in that tree, open the MSYS2 UCRT64 shell at the tree root, and run:
+Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, GNU Make, GCC/G++, NASM, pkg-config, GNU tar, zip, and the matching Downbound source tree at the tag of the distributing release. Extract this bundle to work/ffmpeg-source-bundle in that tree, open the MSYS2 UCRT64 shell at the tree root, and run:
 
     bash scripts/ffmpeg/build-mingw.sh --offline-bundle work/ffmpeg-source-bundle
 

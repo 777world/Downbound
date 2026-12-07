@@ -14,7 +14,8 @@
       "--enable-version3",
       "--enable-libx264",
       "--enable-libx265",
-      "--enable-pthreads",
+      "--disable-pthreads",
+      "--enable-w32threads",
       "--enable-runtime-cpudetect"
     ]
   },

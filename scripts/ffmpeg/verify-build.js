@@ -16,7 +16,7 @@ async function sha256(file) {
   return crypto.createHash("sha256").update(await fs.readFile(file)).digest("hex");
 }
 
-async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), required = false } = {}) {
+async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), required = false, dependencyVersion } = {}) {
   const manifestFile = path.join(root, "bin", "FFmpeg-BUILD.json");
   let manifest;
   try {
@@ -29,6 +29,8 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
     throw new Error("FFmpeg source-build manifest has an unsupported schema or platform.");
 
   const packageInfo = await readJson(path.join(root, "package.json"));
+  const version = dependencyVersion ?? packageInfo.version;
+  if (!/^\d+\.\d+\.\d+$/u.test(version)) throw new Error("Invalid FFmpeg dependency version.");
   const lockFile = path.join(root, "scripts", "ffmpeg", "source-lock.json");
   const lock = await readJson(lockFile);
   const lockHash = await sha256(lockFile);
@@ -36,7 +38,7 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
       !/^[a-f0-9]{64}$/u.test(lock.x264?.archiveSha256 ?? "") ||
       !/^[a-f0-9]{64}$/u.test(lock.x265?.archiveSha256 ?? ""))
     throw new Error("FFmpeg source lock has an invalid checksum.");
-  if (manifest.appVersion !== packageInfo.version ||
+  if (manifest.appVersion !== version ||
       manifest.ffmpeg?.version !== lock.ffmpeg?.version ||
       manifest.ffmpeg?.sourceUrl !== lock.ffmpeg?.url ||
       manifest.ffprobe?.version !== lock.ffmpeg?.version ||
@@ -62,7 +64,7 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
 
   const source = manifest.sources;
   const sourceName = `Downbound-FFmpeg-Corresponding-Source.zip`;
-  const expectedUrl = `https://github.com/777world/Downbound/releases/download/v${packageInfo.version}/${sourceName}`;
+  const expectedUrl = `https://github.com/777world/Downbound/releases/download/v${version}/${sourceName}`;
   if (!isRecord(source) || source.correspondingSourceAsset !== sourceName ||
       source.correspondingSourceUrl !== expectedUrl ||
       !/^[a-f0-9]{64}$/u.test(source.archiveInputsSha256 ?? "") ||

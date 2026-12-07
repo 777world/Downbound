@@ -31,8 +31,68 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-  windows:
+  ffmpeg:
     needs: secret-scan
+    name: Prepare verified reusable Windows FFmpeg dependency
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          update: true
+          install: git make zip curl pkgconf nasm base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
+      - name: Fingerprint installed build toolchain
+        id: toolchain
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          fingerprint="$(pacman -Q | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)"
+          [[ "$fingerprint" =~ ^[a-f0-9]{64}$ ]]
+          printf 'fingerprint=%s\n' "$fingerprint" >> "$(cygpath -u "$GITHUB_OUTPUT")"
+      - name: Restore exact source recipe and toolchain dependency only
+        id: ffmpeg-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            bin/ffmpeg.exe
+            bin/ffprobe.exe
+            bin/FFmpeg-LICENSE.txt
+            bin/FFmpeg-x264-LICENSE.txt
+            bin/FFmpeg-x265-LICENSE.txt
+            bin/FFmpeg-SOURCE.txt
+            bin/FFmpeg-BUILD.json
+            work/ffmpeg-source-build/Downbound-FFmpeg-Corresponding-Source.zip
+          key: ffmpeg-source-win64-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('scripts/ffmpeg/**') }}
+      - name: Build pinned FFmpeg, x264 and multilib x265 from corresponding source
+        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
+        shell: msys2 {0}
+        run: bash scripts/ffmpeg/build-mingw.sh
+      - name: Bind verified dependency to this app version and verify
+        run: node scripts/ffmpeg/bind-release.js
+      - name: Preserve verified dependency for application build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Downbound-verified-ffmpeg-dependency
+          path: |
+            bin/ffmpeg.exe
+            bin/ffprobe.exe
+            bin/FFmpeg-LICENSE.txt
+            bin/FFmpeg-x264-LICENSE.txt
+            bin/FFmpeg-x265-LICENSE.txt
+            bin/FFmpeg-SOURCE.txt
+            bin/FFmpeg-BUILD.json
+            work/ffmpeg-source-build/Downbound-FFmpeg-Corresponding-Source.zip
+          if-no-files-found: error
+          retention-days: 7
+  windows:
+    needs: [secret-scan, ffmpeg]
     name: Build, install, exercise and uninstall NSIS Setup EXE
     runs-on: windows-latest
     timeout-minutes: 90
@@ -58,15 +118,13 @@ jobs:
         run: npm rebuild node-datachannel
       - name: Fetch pinned, checksum-verified tools and compile Windows native host
         run: npm run prepare:tools
-      - uses: msys2/setup-msys2@v2
+      - name: Retrieve the verified dependency from this run
+        uses: actions/download-artifact@v4
         with:
-          msystem: UCRT64
-          path-type: inherit
-          update: true
-          install: git make zip curl pkgconf nasm base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
-      - name: Build pinned FFmpeg, x264 and multilib x265 from corresponding source
-        shell: msys2 {0}
-        run: bash scripts/ffmpeg/build-mingw.sh
+          name: Downbound-verified-ffmpeg-dependency
+          path: .
+      - name: Verify source-built FFmpeg after artifact transfer
+        run: node scripts/ffmpeg/verify-build.js --required
       - name: Prepare pinned media extractor for real integration tests (not redistributed)
         run: npm run download-ytdlp
       - name: Install the locked Playwright Chromium revision

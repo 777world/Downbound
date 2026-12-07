@@ -76,3 +76,23 @@ test("FFmpeg development verification permits the pinned-binary workflow when no
   assert.equal(await verifyFfmpegBuild({ root }), null);
   await assert.rejects(verifyFfmpegBuild({ root, required: true }), /manifest is missing/u);
 });
+
+const { bindRelease } = require("../scripts/ffmpeg/bind-release");
+test("verified dependency can be reused across app versions without changing binary or source hashes", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  for (const name of ["FFmpeg-LICENSE.txt", "FFmpeg-x264-LICENSE.txt", "FFmpeg-x265-LICENSE.txt", "FFmpeg-SOURCE.txt"]) await fs.writeFile(path.join(root, "bin", name), "fixture");
+  await fs.writeFile(path.join(root, "package.json"), JSON.stringify({ version: "1.0.7" }));
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /provenance does not match/u);
+  const rebound = await bindRelease(root);
+  assert.equal(rebound.appVersion, "1.0.7");
+  assert.match(rebound.sources.correspondingSourceUrl, /v1\.0\.7\//u);
+  assert.equal(rebound.ffmpeg.sha256, manifest.ffmpeg.sha256);
+  assert.equal(rebound.sources.correspondingSourceSha256, manifest.sources.correspondingSourceSha256);
+});
+test("dependency reuse rejects a corrupt binary before changing the manifest", async (t) => {
+  const { root } = await makeFixture(t);
+  await fs.writeFile(path.join(root, "package.json"), JSON.stringify({ version: "1.0.7" }));
+  await fs.appendFile(path.join(root, "bin", "ffmpeg.exe"), "corrupt");
+  await assert.rejects(bindRelease(root), /hash mismatch/u);
+  assert.equal(JSON.parse(await fs.readFile(path.join(root, "bin", "FFmpeg-BUILD.json"), "utf8")).appVersion, "1.0.6");
+});
