@@ -247,16 +247,23 @@ async function startPayloadServer(profile) {
     },
   });
   let workerError;
+  let firstRequestAt = null;
   const onWorkerError = (error) => {
     workerError = error;
   };
+  const onWorkerMessage = (message) => {
+    if (message.type === "first-request" && firstRequestAt === null)
+      firstRequestAt = performance.now();
+  };
   worker.on("error", onWorkerError);
+  worker.on("message", onWorkerMessage);
   try {
     const ready = await waitForWorker(worker, (message) => message.type === "ready");
     return {
       worker,
       url: `http://127.0.0.1:${ready.port}/benchmark.bin`,
       getWorkerError: () => workerError,
+      getFirstRequestAt: () => firstRequestAt,
     };
   } catch (error) {
     await worker.terminate();
@@ -350,13 +357,18 @@ async function measureTransfer(app, profile, run, tempRoot) {
       env,
       label: `${app} transfer`,
     });
-    const elapsedMs = performance.now() - started;
+    const processFinishedAt = performance.now();
+    const elapsedMs = processFinishedAt - started;
     if (result.timedOut)
       throw new Error(`${app} timed out in ${profile.profile} run ${run}.`);
     if (result.code !== 0)
       throw new Error(
         `${app} failed in ${profile.profile} run ${run} with exit code ${result.code ?? result.signal}. ${result.stderrTail.slice(-1_000)}`,
       );
+    const firstRequestAt = server.getFirstRequestAt();
+    if (!Number.isFinite(firstRequestAt) || firstRequestAt > processFinishedAt)
+      throw new Error(`${app} did not make a valid HTTP request in ${profile.profile} run ${run}.`);
+    const transferWindowMs = processFinishedAt - firstRequestAt;
     const file = await fs.stat(output).catch(() => null);
     if (!file?.isFile() || file.size !== profile.bytes)
       throw new Error(`${app} produced an invalid file in ${profile.profile} run ${run}.`);
@@ -366,6 +378,8 @@ async function measureTransfer(app, profile, run, tempRoot) {
     const serverStats = await readPayloadStats(server.worker);
     if (server.getWorkerError())
       throw new Error(`Benchmark payload server failed: ${server.getWorkerError().message}`);
+    if (!Number.isFinite(serverStats.requestWindowMs) || serverStats.requestWindowMs <= 0)
+      throw new Error(`Benchmark server did not observe a complete response window for ${profile.profile} run ${run}.`);
     return {
       app,
       profile: profile.profile,
@@ -375,8 +389,10 @@ async function measureTransfer(app, profile, run, tempRoot) {
       passed: true,
       sha256: actualHash,
       elapsedMs,
+      transferWindowMs,
       connectionsRequested: profile.connections,
       serverRequests: serverStats.requests,
+      serverResponseWindowMs: serverStats.requestWindowMs,
       uniqueSockets: serverStats.uniqueSockets,
       maximumConcurrentResponses: serverStats.maxActive,
       firstByteDelayMs: profile.firstByteDelayMs,
@@ -390,16 +406,16 @@ async function measureTransfer(app, profile, run, tempRoot) {
 
 function summarize(rows, runs) {
   return PROFILES.map((profile) => {
-    const downboundMs = median(
-      rows
-        .filter((row) => row.profile === profile.profile && row.app === "Downbound")
-        .map((row) => row.elapsedMs),
+    const downboundRows = rows.filter(
+      (row) => row.profile === profile.profile && row.app === "Downbound",
     );
-    const mdmMs = median(
-      rows
-        .filter((row) => row.profile === profile.profile && row.app === "MDM")
-        .map((row) => row.elapsedMs),
+    const mdmRows = rows.filter(
+      (row) => row.profile === profile.profile && row.app === "MDM",
     );
+    const downboundMs = median(downboundRows.map((row) => row.transferWindowMs));
+    const mdmMs = median(mdmRows.map((row) => row.transferWindowMs));
+    const downboundProcessMs = median(downboundRows.map((row) => row.elapsedMs));
+    const mdmProcessMs = median(mdmRows.map((row) => row.elapsedMs));
     const winner = downboundMs < mdmMs ? "Downbound" : mdmMs < downboundMs ? "MDM" : "Tie";
     const faster = Math.min(downboundMs, mdmMs);
     const slower = Math.max(downboundMs, mdmMs);
@@ -409,6 +425,8 @@ function summarize(rows, runs) {
       MiB: profile.bytes / MIB,
       downboundMs,
       mdmMs,
+      downboundProcessMs,
+      mdmProcessMs,
       runsPerApp: runs,
       winner,
       lowerMedianByPercent: slower === 0 ? 0 : ((slower - faster) / slower) * 100,
@@ -449,7 +467,7 @@ async function benchmark(config) {
           const measurement = await measureTransfer(app, profile, run, tempRoot);
           rows.push(measurement);
           process.stdout.write(
-            `${app} · ${profile.profile} · ${run}/${config.runs} · ${measurement.elapsedMs.toFixed(1)} ms · SHA-256 verified\n`,
+            `${app} · ${profile.profile} · ${run}/${config.runs} · transfer ${measurement.transferWindowMs.toFixed(1)} ms · process ${measurement.elapsedMs.toFixed(1)} ms · SHA-256 verified\n`,
           );
         }
       }
@@ -465,9 +483,9 @@ async function benchmark(config) {
     generatedAt: new Date().toISOString(),
     mdmVersion: `${mdm.version} CLI`,
     referenceLabel: `MDM ${mdm.version} CLI`,
-    metric: "elapsedMs",
+    metric: "transferWindowMs",
     scope:
-      "Fresh-process command-line transfers against an isolated 127.0.0.1 HTTP server. Five workload conditions, five alternating runs per application, identical deterministic payload bytes, requested connection count, per-run SHA-256 verification, and output-size verification. Timer runs from process spawn to process exit; checksum verification occurs after timing. Not a GUI, packaged-installer, public-internet, social-media, or universal-site comparison. The latency profile delays each GET response body by 60 ms; the bandwidth profile caps each connection at 12 MiB/s.",
+      "Fresh-process command-line transfers against an isolated 127.0.0.1 HTTP server. Five workload conditions, five alternating runs per application, identical deterministic payload bytes, requested connection count, per-run SHA-256 verification, and output-size verification. Ranked transfer window starts at the first HTTP request and ends when the download process exits; process spawn-to-exit is recorded separately. Checksum verification follows the timer. Not a GUI, packaged-installer, public-internet, social-media, or universal-site comparison. The latency profile delays each GET response body by 60 ms; the bandwidth profile caps each connection at 12 MiB/s.",
     methodology: {
       workloadCount: PROFILES.length,
       runsPerApp: config.runs * PROFILES.length,
@@ -475,7 +493,9 @@ async function benchmark(config) {
       outputBytesVerified: rows.every((row) => row.passed && row.outputBytes === row.bytes),
       allSha256Verified: rows.every((row) => row.passed),
       processOrder: "Alternated by workload and repetition.",
-      scopeLimit: "Measures headless CLI start-to-exit on local HTTP, not the graphical application or internet throughput.",
+      rankedMetric: "First HTTP request to CLI process exit; excludes process startup and the independent post-timer hash pass.",
+      secondaryMetric: "CLI process spawn-to-exit elapsed time, recorded on every run.",
+      scopeLimit: "Measures headless CLI transfers on local HTTP, not the graphical application or internet throughput.",
     },
     host: hostDetails(),
     downbound: {
@@ -497,7 +517,7 @@ async function benchmark(config) {
       downbound: summary.filter((row) => row.winner === "Downbound").length,
       mdm: summary.filter((row) => row.winner === "MDM").length,
       ties: summary.filter((row) => row.winner === "Tie").length,
-      countedBy: "Per-workload median elapsed time; individual repetitions are not counted as separate wins.",
+      countedBy: "Per-workload median transferWindowMs; individual repetitions are not counted as separate wins.",
     },
   };
   await fs.mkdir(path.dirname(config.output), { recursive: true });
@@ -515,7 +535,7 @@ async function benchmark(config) {
   process.stdout.write(`\nSummary (${report.wins.downbound}/${PROFILES.length} Downbound median wins):\n`);
   for (const row of summary)
     process.stdout.write(
-      `${row.display}: Downbound ${row.downboundMs.toFixed(1)} ms · MDM ${row.mdmMs.toFixed(1)} ms · ${row.winner}\n`,
+      `${row.display}: transfer Downbound ${row.downboundMs.toFixed(1)} ms · MDM ${row.mdmMs.toFixed(1)} ms · ${row.winner}; process ${row.downboundProcessMs.toFixed(1)} ms / ${row.mdmProcessMs.toFixed(1)} ms\n`,
     );
   process.stdout.write(`\nSaved evidence: ${config.output}\n`);
 }
