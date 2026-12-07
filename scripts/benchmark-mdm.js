@@ -73,6 +73,7 @@ function parseConfiguration(args) {
     allowPositionals: false,
     options: {
       "mdm-cli": { type: "string" },
+      "mdm-connections": { type: "string" },
       runs: { type: "string" },
       output: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -85,14 +86,22 @@ function parseConfiguration(args) {
   const rawRuns = parsed.values.runs ?? String(DEFAULT_RUNS);
   if (!/^[1-7]$/u.test(rawRuns))
     throw new Error(`--runs must be an integer from 1 to ${MAX_RUNS}.`);
-  const output = parsed.values.output ??
-    "docs/benchmarks/mdm-v0.5.2-2026-12-07.json";
+  const rawMdmConnections = parsed.values["mdm-connections"];
+  if (
+    rawMdmConnections !== undefined &&
+    (!/^[1-9]\d*$/u.test(rawMdmConnections) || Number(rawMdmConnections) > 64)
+  )
+    throw new Error("--mdm-connections must be an integer from 1 to 64.");
+  const output =
+    parsed.values.output ?? "docs/benchmarks/mdm-v0.5.2-2026-12-07.json";
   if (!output.trim() || /[\x00-\x1f\x7f]/u.test(output))
     throw new Error("--output must be a valid filesystem path.");
   return {
     help: false,
     mdmCli: path.resolve(mdmCli),
     runs: Number(rawRuns),
+    mdmConnections:
+      rawMdmConnections === undefined ? null : Number(rawMdmConnections),
     output: path.resolve(ROOT, output),
   };
 }
@@ -103,7 +112,7 @@ function printHelp() {
       "Run a controlled local HTTP benchmark against the MDM 0.5.2 CLI.",
       "",
       "Usage:",
-      "  node scripts/benchmark-mdm.js --mdm-cli <path> [--runs 5] [--output <path>]",
+      "  node scripts/benchmark-mdm.js --mdm-cli <path> [--mdm-connections 4] [--runs 5] [--output <path>]",
       "",
       "The default matrix is five workloads and five fresh-process repetitions per app.",
       "Each successful transfer is checked against the same SHA-256 digest.",
@@ -137,14 +146,17 @@ function median(values) {
 
 async function hashFile(filePath) {
   const hash = crypto.createHash("sha256");
-  for await (const chunk of fsSync.createReadStream(filePath)) hash.update(chunk);
+  for await (const chunk of fsSync.createReadStream(filePath))
+    hash.update(chunk);
   return hash.digest("hex");
 }
 
 function expectedPayloadHash(bytes) {
   const hash = crypto.createHash("sha256");
   for (let offset = 0; offset < bytes; offset += PAYLOAD_BLOCK.length)
-    hash.update(PAYLOAD_BLOCK.subarray(0, Math.min(PAYLOAD_BLOCK.length, bytes - offset)));
+    hash.update(
+      PAYLOAD_BLOCK.subarray(0, Math.min(PAYLOAD_BLOCK.length, bytes - offset)),
+    );
   return hash.digest("hex");
 }
 
@@ -180,7 +192,11 @@ function runProcess(executable, args, options = {}) {
     child.once("error", (error) => {
       clearTimeout(timeout);
       clearTimeout(forceKill);
-      reject(new Error(`Could not start ${options.label ?? "benchmark process"}: ${error.message}`));
+      reject(
+        new Error(
+          `Could not start ${options.label ?? "benchmark process"}: ${error.message}`,
+        ),
+      );
     });
     child.once("close", (code, signal) => {
       clearTimeout(timeout);
@@ -192,13 +208,16 @@ function runProcess(executable, args, options = {}) {
 
 async function verifyMdm(cliPath) {
   const stat = await fs.stat(cliPath).catch(() => null);
-  if (!stat?.isFile()) throw new Error("--mdm-cli must point to an existing file.");
+  if (!stat?.isFile())
+    throw new Error("--mdm-cli must point to an existing file.");
   const version = await runProcess(cliPath, ["--version"], {
     label: "MDM version check",
     timeoutMs: 10_000,
   });
   if (version.code !== 0 || !/mdm-cli\s+0\.5\.2\b/iu.test(version.stdoutTail))
-    throw new Error("The selected MDM executable did not identify itself as mdm-cli 0.5.2.");
+    throw new Error(
+      "The selected MDM executable did not identify itself as mdm-cli 0.5.2.",
+    );
   return {
     version: "0.5.2",
     cliSha256: await hashFile(cliPath),
@@ -226,7 +245,9 @@ function waitForWorker(worker, predicate, timeoutMs = WORKER_TIMEOUT_MS) {
     };
     const onExit = (code) => {
       cleanup();
-      reject(new Error(`Benchmark payload worker exited early with code ${code}.`));
+      reject(
+        new Error(`Benchmark payload worker exited early with code ${code}.`),
+      );
     };
     const timeout = setTimeout(() => {
       cleanup();
@@ -239,13 +260,16 @@ function waitForWorker(worker, predicate, timeoutMs = WORKER_TIMEOUT_MS) {
 }
 
 async function startPayloadServer(profile) {
-  const worker = new Worker(path.join(ROOT, "scripts", "benchmark-payload-server.js"), {
-    workerData: {
-      bytes: profile.bytes,
-      firstByteDelayMs: profile.firstByteDelayMs,
-      perConnectionMiBps: profile.perConnectionMiBps,
+  const worker = new Worker(
+    path.join(ROOT, "scripts", "benchmark-payload-server.js"),
+    {
+      workerData: {
+        bytes: profile.bytes,
+        firstByteDelayMs: profile.firstByteDelayMs,
+        perConnectionMiBps: profile.perConnectionMiBps,
+      },
     },
-  });
+  );
   let workerError;
   let firstRequestAt = null;
   const onWorkerError = (error) => {
@@ -258,7 +282,10 @@ async function startPayloadServer(profile) {
   worker.on("error", onWorkerError);
   worker.on("message", onWorkerMessage);
   try {
-    const ready = await waitForWorker(worker, (message) => message.type === "ready");
+    const ready = await waitForWorker(
+      worker,
+      (message) => message.type === "ready",
+    );
     return {
       worker,
       url: `http://127.0.0.1:${ready.port}/benchmark.bin`,
@@ -296,7 +323,11 @@ async function closePayloadServer(worker) {
   clearTimeout(timeout);
 }
 
-function commandFor(app, url, output, profile, sha256) {
+function commandFor(app, url, output, profile, sha256, mdmConnections) {
+  const connections =
+    app === "MDM" && mdmConnections !== null
+      ? Math.min(profile.connections, mdmConnections)
+      : profile.connections;
   if (app === "Downbound")
     return {
       executable: process.execPath,
@@ -307,7 +338,7 @@ function commandFor(app, url, output, profile, sha256) {
         "--output",
         output,
         "--connections",
-        String(profile.connections),
+        String(connections),
         "--sha256",
         sha256,
         "--json",
@@ -321,7 +352,7 @@ function commandFor(app, url, output, profile, sha256) {
       "--output",
       output,
       "--connections",
-      String(profile.connections),
+      String(connections),
       "--checksum",
       `sha256:${sha256}`,
       "--json",
@@ -336,7 +367,9 @@ async function measureTransfer(app, profile, run, tempRoot) {
   const server = await startPayloadServer(profile);
   let runFolder;
   try {
-    runFolder = await fs.mkdtemp(path.join(tempRoot, `${app.toLowerCase()}-${profile.profile}-${run}-`));
+    runFolder = await fs.mkdtemp(
+      path.join(tempRoot, `${app.toLowerCase()}-${profile.profile}-${run}-`),
+    );
     const output = path.join(runFolder, "benchmark.bin");
     const profileHome = path.join(runFolder, "profile");
     await fs.mkdir(profileHome, { recursive: true });
@@ -351,7 +384,14 @@ async function measureTransfer(app, profile, run, tempRoot) {
     };
     await fs.mkdir(env.APPDATA, { recursive: true });
     await fs.mkdir(env.LOCALAPPDATA, { recursive: true });
-    const command = commandFor(app, server.url, output, profile, expectedHash);
+    const command = commandFor(
+      app,
+      server.url,
+      output,
+      profile,
+      expectedHash,
+      config.mdmConnections,
+    );
     const started = performance.now();
     const result = await runProcess(command.executable, command.args, {
       env,
@@ -367,19 +407,32 @@ async function measureTransfer(app, profile, run, tempRoot) {
       );
     const firstRequestAt = server.getFirstRequestAt();
     if (!Number.isFinite(firstRequestAt) || firstRequestAt > processFinishedAt)
-      throw new Error(`${app} did not make a valid HTTP request in ${profile.profile} run ${run}.`);
+      throw new Error(
+        `${app} did not make a valid HTTP request in ${profile.profile} run ${run}.`,
+      );
     const transferWindowMs = processFinishedAt - firstRequestAt;
     const file = await fs.stat(output).catch(() => null);
     if (!file?.isFile() || file.size !== profile.bytes)
-      throw new Error(`${app} produced an invalid file in ${profile.profile} run ${run}.`);
+      throw new Error(
+        `${app} produced an invalid file in ${profile.profile} run ${run}.`,
+      );
     const actualHash = await hashFile(output);
     if (actualHash !== expectedHash)
-      throw new Error(`${app} SHA-256 mismatch in ${profile.profile} run ${run}.`);
+      throw new Error(
+        `${app} SHA-256 mismatch in ${profile.profile} run ${run}.`,
+      );
     const serverStats = await readPayloadStats(server.worker);
     if (server.getWorkerError())
-      throw new Error(`Benchmark payload server failed: ${server.getWorkerError().message}`);
-    if (!Number.isFinite(serverStats.requestWindowMs) || serverStats.requestWindowMs <= 0)
-      throw new Error(`Benchmark server did not observe a complete response window for ${profile.profile} run ${run}.`);
+      throw new Error(
+        `Benchmark payload server failed: ${server.getWorkerError().message}`,
+      );
+    if (
+      !Number.isFinite(serverStats.requestWindowMs) ||
+      serverStats.requestWindowMs <= 0
+    )
+      throw new Error(
+        `Benchmark server did not observe a complete response window for ${profile.profile} run ${run}.`,
+      );
     return {
       app,
       profile: profile.profile,
@@ -390,7 +443,10 @@ async function measureTransfer(app, profile, run, tempRoot) {
       sha256: actualHash,
       elapsedMs,
       transferWindowMs,
-      connectionsRequested: profile.connections,
+      connectionsRequested:
+        app === "MDM" && config.mdmConnections !== null
+          ? Math.min(profile.connections, config.mdmConnections)
+          : profile.connections,
       serverRequests: serverStats.requests,
       serverResponseWindowMs: serverStats.requestWindowMs,
       uniqueSockets: serverStats.uniqueSockets,
@@ -412,11 +468,16 @@ function summarize(rows, runs) {
     const mdmRows = rows.filter(
       (row) => row.profile === profile.profile && row.app === "MDM",
     );
-    const downboundMs = median(downboundRows.map((row) => row.transferWindowMs));
+    const downboundMs = median(
+      downboundRows.map((row) => row.transferWindowMs),
+    );
     const mdmMs = median(mdmRows.map((row) => row.transferWindowMs));
-    const downboundProcessMs = median(downboundRows.map((row) => row.elapsedMs));
+    const downboundProcessMs = median(
+      downboundRows.map((row) => row.elapsedMs),
+    );
     const mdmProcessMs = median(mdmRows.map((row) => row.elapsedMs));
-    const winner = downboundMs < mdmMs ? "Downbound" : mdmMs < downboundMs ? "MDM" : "Tie";
+    const winner =
+      downboundMs < mdmMs ? "Downbound" : mdmMs < downboundMs ? "MDM" : "Tie";
     const faster = Math.min(downboundMs, mdmMs);
     const slower = Math.max(downboundMs, mdmMs);
     return {
@@ -429,7 +490,8 @@ function summarize(rows, runs) {
       mdmProcessMs,
       runsPerApp: runs,
       winner,
-      lowerMedianByPercent: slower === 0 ? 0 : ((slower - faster) / slower) * 100,
+      lowerMedianByPercent:
+        slower === 0 ? 0 : ((slower - faster) / slower) * 100,
     };
   });
 }
@@ -448,23 +510,37 @@ function hostDetails() {
 
 async function benchmark(config) {
   ensureCleanCheckout();
-  const packageInfo = JSON.parse(await fs.readFile(path.join(ROOT, "package.json"), "utf8"));
+  const packageInfo = JSON.parse(
+    await fs.readFile(path.join(ROOT, "package.json"), "utf8"),
+  );
   if (!/^\d+\.\d+\.\d+$/u.test(packageInfo.version))
     throw new Error("package.json does not contain a stable semantic version.");
   const mdm = await verifyMdm(config.mdmCli);
   MDM_CLI = config.mdmCli;
   const sourceCommit = gitText(["rev-parse", "HEAD"]);
   const runnerSha256 = await hashFile(__filename);
-  const downboundCliSha256 = await hashFile(path.join(ROOT, "src", "main", "cli", "main.js"));
+  const downboundCliSha256 = await hashFile(
+    path.join(ROOT, "src", "main", "cli", "main.js"),
+  );
   const startedAt = new Date().toISOString();
-  const tempRoot = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-mdm-benchmark-"));
+  const tempRoot = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-mdm-benchmark-"),
+  );
   const rows = [];
   try {
     for (const [profileIndex, profile] of PROFILES.entries()) {
       for (let run = 1; run <= config.runs; run++) {
-        const order = (profileIndex + run) % 2 === 0 ? ["MDM", "Downbound"] : ["Downbound", "MDM"];
+        const order =
+          (profileIndex + run) % 2 === 0
+            ? ["MDM", "Downbound"]
+            : ["Downbound", "MDM"];
         for (const app of order) {
-          const measurement = await measureTransfer(app, profile, run, tempRoot);
+          const measurement = await measureTransfer(
+            app,
+            profile,
+            run,
+            tempRoot,
+          );
           rows.push(measurement);
           process.stdout.write(
             `${app} · ${profile.profile} · ${run}/${config.runs} · transfer ${measurement.transferWindowMs.toFixed(1)} ms · process ${measurement.elapsedMs.toFixed(1)} ms · SHA-256 verified\n`,
@@ -477,12 +553,15 @@ async function benchmark(config) {
   }
   const summary = summarize(rows, config.runs);
   const report = {
-    id: "mdm-current-cli-2026-12-07",
-    title: `Downbound ${packageInfo.version} CLI vs MDM ${mdm.version} CLI`,
+    id:
+      config.mdmConnections === null
+        ? "mdm-current-cli-2026-12-07"
+        : "mdm-current-cli-normalized-2026-12-07",
+    title: `Downbound ${packageInfo.version} CLI vs MDM ${mdm.version} CLI${config.mdmConnections === null ? "" : ` (MDM cap ${config.mdmConnections})`}`,
     startedAt,
     generatedAt: new Date().toISOString(),
     mdmVersion: `${mdm.version} CLI`,
-    referenceLabel: `MDM ${mdm.version} CLI`,
+    referenceLabel: `MDM ${mdm.version} CLI${config.mdmConnections === null ? "" : ` (max ${config.mdmConnections} requested connections)`}`,
     metric: "transferWindowMs",
     scope:
       "Fresh-process command-line transfers against an isolated 127.0.0.1 HTTP server. Five workload conditions, five alternating runs per application, identical deterministic payload bytes, requested connection count, per-run SHA-256 verification, and output-size verification. Ranked transfer window starts at the first HTTP request and ends when the download process exits; process spawn-to-exit is recorded separately. Checksum verification follows the timer. Not a GUI, packaged-installer, public-internet, social-media, or universal-site comparison. The latency profile delays each GET response body by 60 ms; the bandwidth profile caps each connection at 12 MiB/s.",
@@ -490,12 +569,22 @@ async function benchmark(config) {
       workloadCount: PROFILES.length,
       runsPerApp: config.runs * PROFILES.length,
       individualTransfers: rows.length,
-      outputBytesVerified: rows.every((row) => row.passed && row.outputBytes === row.bytes),
+      outputBytesVerified: rows.every(
+        (row) => row.passed && row.outputBytes === row.bytes,
+      ),
       allSha256Verified: rows.every((row) => row.passed),
       processOrder: "Alternated by workload and repetition.",
-      rankedMetric: "First HTTP request to CLI process exit; excludes process startup and the independent post-timer hash pass.",
-      secondaryMetric: "CLI process spawn-to-exit elapsed time, recorded on every run.",
-      scopeLimit: "Measures headless CLI transfers on local HTTP, not the graphical application or internet throughput.",
+      mdmConnectionCap: config.mdmConnections,
+      connectionPolicy:
+        config.mdmConnections === null
+          ? "Both applications receive the profile's requested connection count."
+          : `Downbound receives each profile's requested connection count; MDM receives the lesser of that count and ${config.mdmConnections}. The actual active HTTP responses are recorded separately.`,
+      rankedMetric:
+        "First HTTP request to CLI process exit; excludes process startup and the independent post-timer hash pass.",
+      secondaryMetric:
+        "CLI process spawn-to-exit elapsed time, recorded on every run.",
+      scopeLimit:
+        "Measures headless CLI transfers on local HTTP, not the graphical application or internet throughput.",
     },
     host: hostDetails(),
     downbound: {
@@ -517,7 +606,8 @@ async function benchmark(config) {
       downbound: summary.filter((row) => row.winner === "Downbound").length,
       mdm: summary.filter((row) => row.winner === "MDM").length,
       ties: summary.filter((row) => row.winner === "Tie").length,
-      countedBy: "Per-workload median transferWindowMs; individual repetitions are not counted as separate wins.",
+      countedBy:
+        "Per-workload median transferWindowMs; individual repetitions are not counted as separate wins.",
     },
   };
   await fs.mkdir(path.dirname(config.output), { recursive: true });
@@ -532,7 +622,9 @@ async function benchmark(config) {
     throw error;
   }
   await outputHandle.close();
-  process.stdout.write(`\nSummary (${report.wins.downbound}/${PROFILES.length} Downbound median wins):\n`);
+  process.stdout.write(
+    `\nSummary (${report.wins.downbound}/${PROFILES.length} Downbound median wins):\n`,
+  );
   for (const row of summary)
     process.stdout.write(
       `${row.display}: transfer Downbound ${row.downboundMs.toFixed(1)} ms · MDM ${row.mdmMs.toFixed(1)} ms · ${row.winner}; process ${row.downboundProcessMs.toFixed(1)} ms / ${row.mdmProcessMs.toFixed(1)} ms\n`,
