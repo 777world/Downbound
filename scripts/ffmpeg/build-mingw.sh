@@ -105,7 +105,7 @@ else
     git -C "$clone" fetch --depth 1 origin "$commit"
     actual_commit="$(git -C "$clone" rev-parse FETCH_HEAD)"
     [[ "$actual_commit" == "$commit" ]] || { printf '%s source commit mismatch.\n' "$source" >&2; exit 1; }
-    git -C "$clone" archive --format=tar --prefix="${source}-${commit}/" "$commit" > "$WORK/downloads/${source}-${commit}.tar"
+    git -C "$clone" -c core.autocrlf=false archive --format=tar --prefix="${source}-${commit}/" "$commit" > "$WORK/downloads/${source}-${commit}.tar"
     actual_source_hash="$(sha256sum "$WORK/downloads/${source}-${commit}.tar" | cut -d' ' -f1)"
     [[ "$actual_source_hash" == "$expected_source_hash" ]] || { printf '%s source archive checksum mismatch: %s\n' "$source" "$actual_source_hash" >&2; exit 1; }
   done
@@ -144,7 +144,7 @@ git_repositorychangeset: ${X265_COMMIT}
 EOF
 pushd "$X265_SOURCE/build/msys" >/dev/null
 makeflags="-j$(nproc)"
-MAKEFLAGS="$makeflags" ./multilib.sh
+CMAKE_POLICY_VERSION_MINIMUM=3.5 MAKEFLAGS="$makeflags" sh -e ./multilib.sh
 popd >/dev/null
 X265_BUILD="$X265_SOURCE/build/msys/8bit"
 mkdir -p "$PREFIX/include" "$PREFIX/lib/pkgconfig"
@@ -228,11 +228,11 @@ Official corresponding source asset: ${SOURCE_RELEASE_URL}. The exact asset chec
 
 ## Rebuild
 
-Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, GNU Make, GCC/G++, NASM, pkg-config, GNU tar, zip, and the matching Downbound source tree at tag v${PACKAGE_VERSION}. Extract this bundle to `work/ffmpeg-source-bundle` in that tree, open the MSYS2 UCRT64 shell at the tree root, and run:
+Use a clean Windows 10/11 x64 system with MSYS2 UCRT64, Git, Node.js, CMake, GNU Make, GCC/G++, NASM, pkg-config, GNU tar, zip, and the matching Downbound source tree at tag v${PACKAGE_VERSION}. Extract this bundle to work/ffmpeg-source-bundle in that tree, open the MSYS2 UCRT64 shell at the tree root, and run:
 
     bash scripts/ffmpeg/build-mingw.sh --offline-bundle work/ffmpeg-source-bundle
 
-The script verifies the FFmpeg archive checksum, builds the pinned encoder sources, smoke tests the 8-bit H.264 and 10-bit H.265 encoders, checks executable dependencies, and writes the corresponding binaries and build manifest under `bin/`.
+The script verifies the FFmpeg archive checksum, builds the pinned encoder sources, smoke tests the 8-bit H.264 and 10-bit H.265 encoders, checks executable dependencies, and writes the corresponding binaries and build manifest under bin/.
 
 The compiler and MSYS2 package versions are recorded in FFmpeg-BUILD.json. Toolchain updates can change binary hashes while leaving the source revisions unchanged.
 EOF

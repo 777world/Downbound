@@ -21,14 +21,14 @@
   "x264": {
     "repository": "https://code.videolan.org/videolan/x264.git",
     "commit": "b35605ace3ddf7c1a5d67a2eb553f034aef41d55",
-    "archiveSha256": "38d34b2799fa1cdba95cd79e212449dabde3631a5207b1402a1099d2c511164c",
+    "archiveSha256": "df62afece4eecef8ddf196f115dfec6e936a21b04ec2117a0f4e412de29b20e5",
     "license": "GPL-2.0-or-later"
   },
   "x265": {
     "repository": "https://github.com/videolan/x265.git",
     "commit": "ce8642f22123f0b8cf105c88fc1e8af9888bd345",
     "version": "3.5",
-    "archiveSha256": "84a5259a7a8bc2437809d3d9041b908b37afd512a9fc33c87d592cf7286ab5a7",
+    "archiveSha256": "0fd2092edf7f79aad8d8c6310908b7fee1d7fc7fd2f80ef326c10357e4e3b4a0",
     "license": "GPL-2.0-or-later"
   }
 }
