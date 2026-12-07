@@ -21,6 +21,7 @@ async function makeFixture(t) {
     x265: { commit: "c".repeat(40), archiveSha256: "e".repeat(64) },
     lame: { version: "3.100", sha256: "1".repeat(64) },
     zlib: { version: "1.3.2", sha256: "2".repeat(64) },
+    dav1d: { version: "1.5.5", sha256: "3".repeat(64) },
   };
   await fs.writeFile(path.join(root, "package.json"), JSON.stringify(packageInfo));
   const lockFile = path.join(root, "scripts", "ffmpeg", "source-lock.json");
@@ -40,8 +41,8 @@ async function makeFixture(t) {
     ffmpeg: { version: lock.ffmpeg.version, sourceUrl: "https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz", sha256: digest(ffmpeg) },
     ffprobe: { version: lock.ffmpeg.version, sha256: digest(ffprobe) },
     encoders: { x264Commit: lock.x264.commit, x265Commit: lock.x265.commit, x265BitDepths: [8, 10, 12] },
-    libraries: { lame: lock.lame, zlib: lock.zlib },
-    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265", "--enable-libmp3lame", "--enable-zlib"],
+    libraries: { lame: lock.lame, zlib: lock.zlib, dav1d: lock.dav1d },
+    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265", "--enable-libmp3lame", "--enable-zlib", "--enable-libdav1d"],
     sources: {
       sourceLockSha256: digest(await fs.readFile(lockFile)),
       correspondingSourceAsset: sourceName,
@@ -49,7 +50,7 @@ async function makeFixture(t) {
       archiveInputsSha256: digest(Buffer.from("archive inputs")),
       correspondingSourceSha256: digest(archive),
     },
-    toolchain: { gcc: "gcc", gxx: "g++", cmake: "cmake", make: "make", nasm: "nasm", msys2Packages: ["a", "b", "c", "d", "e"] },
+    toolchain: { gcc: "gcc", gxx: "g++", cmake: "cmake", make: "make", nasm: "nasm", meson: "meson", ninja: "ninja", msys2Packages: ["a", "b", "c", "d", "e"] },
   };
   await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
   return { root, manifest };
@@ -111,4 +112,17 @@ test("release rejects mismatched linked library source provenance", async (t) =>
   manifest.libraries.zlib.sha256 = "0".repeat(64);
   await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
   await assert.rejects(verifyFfmpegBuild({ root, required: true }), /library provenance mismatch/u);
+});
+
+test("release rejects missing software AV1 decoder configuration", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  manifest.configure = manifest.configure.filter((flag) => flag !== "--enable-libdav1d");
+  await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /software AV1 decoding/u);
+});
+test("release rejects mismatched dav1d source provenance", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  manifest.libraries.dav1d.sha256 = "0".repeat(64);
+  await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /library provenance mismatch: dav1d/u);
 });

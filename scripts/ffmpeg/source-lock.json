@@ -18,7 +18,8 @@
       "--enable-w32threads",
       "--enable-runtime-cpudetect",
       "--enable-libmp3lame",
-      "--enable-zlib"
+      "--enable-zlib",
+      "--enable-libdav1d"
     ]
   },
   "x264": {
@@ -45,5 +46,11 @@
     "url": "https://zlib.net/fossils/zlib-1.3.2.tar.gz",
     "sha256": "bb329a0a2cd0274d05519d61c667c062e06990d72e125ee2dfa8de64f0119d16",
     "license": "Zlib"
+  },
+  "dav1d": {
+    "version": "1.5.5",
+    "url": "https://download.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz",
+    "sha256": "ca96b1d0ba3f01f55de7231d775892b64994ba061aaeeaaa4f662a390b3abf9e",
+    "license": "BSD-2-Clause"
   }
 }

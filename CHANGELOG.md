@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.7 - Unreleased
+
+- Add pinned, statically linked dav1d software AV1 decoding to the Windows media tools. This addresses failed validation of Facebook AV1 video and separate AAC audio without changing transfer engines or relaxing integrity checks.
+- Require actual AV1 frame decoding and AV1/AAC stream-copy merge tests in the release dependency workflow.
+
 ## 1.0.6 - December 7, 2026
 
 - Keep long MEGA transfers alive with an idle-progress timeout and bounded recovery for interrupted encrypted byte ranges; preserve MEGA's authenticated completion before publishing plaintext.
