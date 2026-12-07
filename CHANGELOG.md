@@ -1,9 +1,12 @@
 # Changelog
 
-## 1.0.7 - Unreleased
+## 1.0.7 - December 7, 2026
 
 - Add pinned, statically linked dav1d software AV1 decoding to the Windows media tools. This addresses failed validation of Facebook AV1 video and separate AAC audio without changing transfer engines or relaxing integrity checks.
 - Require actual AV1 frame decoding and AV1/AAC stream-copy merge tests in the release dependency workflow.
+- Synchronize browser extension release versions with the desktop application.
+
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.7)
 
 ## 1.0.6 - December 7, 2026
 
