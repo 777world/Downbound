@@ -362,7 +362,7 @@ function commandFor(app, url, output, profile, sha256, mdmConnections) {
 
 let MDM_CLI = "";
 
-async function measureTransfer(app, profile, run, tempRoot) {
+async function measureTransfer(app, profile, run, tempRoot, mdmConnections) {
   const expectedHash = expectedPayloadHash(profile.bytes);
   const server = await startPayloadServer(profile);
   let runFolder;
@@ -390,7 +390,7 @@ async function measureTransfer(app, profile, run, tempRoot) {
       output,
       profile,
       expectedHash,
-      config.mdmConnections,
+      mdmConnections,
     );
     const started = performance.now();
     const result = await runProcess(command.executable, command.args, {
@@ -444,8 +444,8 @@ async function measureTransfer(app, profile, run, tempRoot) {
       elapsedMs,
       transferWindowMs,
       connectionsRequested:
-        app === "MDM" && config.mdmConnections !== null
-          ? Math.min(profile.connections, config.mdmConnections)
+        app === "MDM" && mdmConnections !== null
+          ? Math.min(profile.connections, mdmConnections)
           : profile.connections,
       serverRequests: serverStats.requests,
       serverResponseWindowMs: serverStats.requestWindowMs,
@@ -540,6 +540,7 @@ async function benchmark(config) {
             profile,
             run,
             tempRoot,
+            config.mdmConnections,
           );
           rows.push(measurement);
           process.stdout.write(
