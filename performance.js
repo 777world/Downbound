@@ -128,7 +128,9 @@
 
     const metric = dataset.metric === "durableCompletionMs"
       ? "Durable completion time, including the separately measured external file sync."
-      : "Completed-file timer; checksum verification followed the timer.";
+      : dataset.metric === "transferWindowMs"
+      ? "Transfer window from first HTTP request through download-process exit; checksum verification followed the timer."
+      : "Completed-file timer; checksum verification followed the timer."
     status.textContent = "Metric: " + metric + " Lower is better. Shared chart scale: 0–" + formatTime(max) + ". Recorded workload measurements, not current-release certification.";
   }
 

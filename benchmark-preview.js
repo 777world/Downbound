@@ -77,6 +77,8 @@
 
     const timing = dataset.metric === "durableCompletionMs"
       ? "durable completion, including the separately measured file sync"
+      : dataset.metric === "transferWindowMs"
+      ? "transfer window from the first HTTP request through CLI exit, then checksum verification"
       : "completed-file time, with checksum verification after the timer";
     const scopeText = dataset.label + " · " + dataset.summary[0].runsPerApp +
       " runs per app · " + timing + ". Shared scale: 0–" + formatTime(max) + ". " + dataset.scope;
@@ -102,7 +104,7 @@
         option.value = dataset.id;
         select.append(option);
       });
-      const preferred = datasets.find(dataset => dataset.id === "dec01-fresh-http");
+      const preferred = datasets.find(dataset => dataset.id === "dec07-same-requested");
       select.value = preferred ? preferred.id : datasets[0].id;
       select.addEventListener("change", render);
       render();
