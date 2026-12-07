@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.6 - December 7, 2026
+
+- Keep long MEGA transfers alive with an idle-progress timeout and bounded recovery for interrupted encrypted byte ranges; preserve MEGA's authenticated completion before publishing plaintext.
+- Improve HTTP resume identity, durable partial recovery and per-site cookie scoping.
+- Add structured media failure guidance and bounded browser scan recovery, including an optional local-language-model recommendation with deterministic fallback.
+- Add the documented headless HTTP download and resume CLI.
+- Expand fault-injection, transfer-integrity, media-discovery, browser-handoff and MEGA regression coverage.
+
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.6)
+
 ## 1.0.3 - December 5, 2026
 
 - Expand bounded public-page media discovery for declared media, lazy attributes, recognized player metadata, structured JSON and embedded players.

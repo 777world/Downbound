@@ -84,6 +84,8 @@ Download only content you are authorized to save. No DRM bypass or platform affi
 
 ## Development
 
+[Downbound command line](docs/COMMAND_LINE.md) covers direct HTTP(S) downloads, resume, destination inspection, and JSON output for scripts.
+
 The [Windows development guide](docs/INSTALL_WINDOWS.md) is the canonical source for prerequisites, tool preparation, tests and local builds. Follow its complete setup sequence before running tests or packaging; a plain dependency install is not sufficient.
 
 [Verification](docs/VERIFICATION.md) · [Contributing](CONTRIBUTING.md) · [Brand assets](assets/brand)

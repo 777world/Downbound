@@ -50,3 +50,34 @@ test('a closed retained body falls back to a fresh verified request',async t=>{
  assert.equal(await run(d),undefined);assert.equal(files,2);assert.equal(d.initialFullResponse,null);
  assert.deepEqual(await fs.readFile(path.join(dir,'file.bin')),data)
 });
+
+for (const advertised of [false, true]) {
+ test(`trusted SHA-256 ${advertised ? "checks an advertised sidecar" : "skips a guessed sidecar"}`, async t => {
+  const data = Buffer.from("payload with independently verified checksum");
+  const expectedSha256 = createHash("sha256").update(data).digest("hex");
+  const requests = [];
+  const {url,dir} = await setup(t,(req,res) => {
+   requests.push(req.url);
+   if (req.url === "/digest.sha256" || req.url === "/file.bin.sha256")
+    return res.end("0".repeat(64));
+   res.writeHead(200,{
+    "Content-Type":"application/octet-stream",
+    "Content-Length":data.length,
+    ETag:'"stable"',
+    ...(advertised ? {Link:'</digest.sha256>; rel="checksum"'} : {}),
+   });
+   res.end(data);
+  });
+  const engine = new DownloadEngine({url:url+"/file.bin",savePath:dir,filename:"file.bin",expectedSha256});
+  const error = await run(engine);
+  if (advertised) {
+   assert.equal(error?.code,"CHECKSUM_MISMATCH");
+   assert.deepEqual(requests,["/file.bin","/digest.sha256"]);
+   assert.deepEqual(await fs.readdir(dir),[]);
+  } else {
+   assert.equal(error,undefined);
+   assert.deepEqual(requests,["/file.bin"]);
+   assert.deepEqual(await fs.readFile(path.join(dir,"file.bin")),data);
+  }
+ });
+}

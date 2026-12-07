@@ -16,6 +16,7 @@ function get(url, headers = {}) {
     const req = http.get(url, { headers }, (response) => {
       const chunks = [];
       response.on("data", (chunk) => chunks.push(chunk));
+      response.on("error", reject);
       response.on("end", () =>
         resolve({
           status: response.statusCode,
@@ -113,6 +114,23 @@ test("a dropped connection reports fewer bytes than the file", async (t) => {
     }),
   );
   assert.equal(received, 4096);
+  assert.equal(fixture.state.dropped, 1);
+});
+
+test("fault scheduling leaves probe ranges intact and cuts only the selected long response", async (t) => {
+  const fixture = await startFaultServer(t, {
+    size: 16 * 1024,
+    dropAfterBytes: 4096,
+    dropEvery: 2,
+    latencyMs: 30,
+  });
+  const source = `${fixture.url}/file.bin`;
+  await get(source, { Range: "bytes=0-0" });
+  const probe = await get(source, { Range: "bytes=0-0" });
+  assert.equal(probe.body.length, 1);
+  const requests = await Promise.allSettled([get(source), get(source)]);
+  assert.equal(requests.filter((result) => result.status === "fulfilled").length, 1);
+  assert.equal(requests.filter((result) => result.status === "rejected").length, 1);
   assert.equal(fixture.state.dropped, 1);
 });
 

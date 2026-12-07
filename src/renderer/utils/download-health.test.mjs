@@ -10,6 +10,7 @@ const cases=[
  ["blocked site",{errorCode:"SITE_BLOCKED"},"healthDenied"],
  ["source page",{errorCode:"SOURCE_PAGE"},"healthSourcePage"],
  ["playback expired",{errorCode:"PLAYBACK_EXPIRED"},"healthPlaybackExpired"],
+ ["unverified replacement",{errorCode:"RECOVERY_FILE_UNVERIFIED"},"healthChanged"],
  ["explicit browser authentication",{errorCode:"AUTH_REQUIRED"},"healthAuth"],
  ["untrusted certificate",{errorCode:"CERTIFICATE_ERROR"},"healthTls"],
  ["TLS failure",{errorCode:"ERR_TLS_CERT_ALTNAME_INVALID",error:"403"},"healthTls"],

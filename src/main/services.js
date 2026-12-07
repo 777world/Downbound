@@ -499,6 +499,7 @@ async function createServices({
         url: request.url,
         filename: request.filename,
         headers: request.headers,
+        cookieJar: request.cookieJar,
         privateSession: request.privateSession,
         browserTransferId: request.transferId || undefined,
         retainsBrowserCopy:

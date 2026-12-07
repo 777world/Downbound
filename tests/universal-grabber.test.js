@@ -1,6 +1,51 @@
 ﻿"use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),{Readable}=require("node:stream"),{UniversalMediaProvider,parseMarkup}=require("../src/main/media/UniversalMediaProvider"),{MediaDetector}=require("../src/main/media/MediaDetector"),{validatePublicUrl,createPublicLookup}=require("../src/main/engine/public-transfer-policy"),{AdaptivePlaybackDownloader}=require("../src/main/engine/AdaptivePlaybackDownloader"),{PlaybackDownloadRouter}=require("../src/main/media/PlaybackDownloadRouter"),{AttributionEngine,matchSelection,detectedMediaMatches,normalize}=require("../src/extension/media-attribution");
+
+test("open web components report a selected native source and revoke it on encrypted playback", () => {
+ const url="https://video.example.org/component.mp4";
+ const document={URL:"https://video.example.org/watch",querySelectorAll:()=>[]};
+ const events=new EventTarget();
+ const player=Object.assign(events,{ownerDocument:document,querySelectorAll:()=>[],matches:selector=>selector==="video,audio",tagName:"VIDEO",readyState:2,paused:false,src:url,currentSrc:url});
+ const root={mode:"open"};
+ const host={shadowRoot:root};
+ document.createTreeWalker=parent=>{
+  const candidates=(parent===root?[player]:[host]).values();
+  return {nextNode:()=>candidates.next().value||null};
+ };
+ const engine=new AttributionEngine();
+ const first=engine.scan(document,document.URL);
+ assert.equal(first.items[0].url,url);
+ assert.equal(first.items[0].attribution,"active-player");
+ player.readyState=0;
+ assert.deepEqual(engine.scan(document,document.URL).items,[]);
+ player.readyState=2;
+ player.dispatchEvent(new Event("encrypted"));
+ const protectedScan=engine.scan(document,document.URL);
+ assert.equal(protectedScan.sessions[0].protected,true);
+ assert.equal(matchSelection(protectedScan,first.items[0]),null);
+ root.mode="closed";
+ assert.deepEqual(engine.scan(document,document.URL).sessions,[]);
+});
 const page="https://public-media.example.org/catalog";
+
+test("failed playback withdraws the native source while preserving explicit adaptive format support",()=>{
+ const engine=new AttributionEngine();
+ const player={tagName:"VIDEO",src:"https://public-media.example.org/clip.mp4",readyState:2,paused:false,querySelectorAll:()=>[]};
+ const document={querySelectorAll:selector=>selector==="video,audio"?[player]:[]};
+ const first=engine.scan(document,page);
+ assert.equal(first.items.length,1);
+ player.error={code:2};
+ const failed=engine.scan(document,page);
+ assert.equal(failed.sessions[0].failed,true);
+ assert.equal(failed.sessions[0].active,false);
+ assert.equal(failed.sessions[0].loading,false);
+ assert.equal(matchSelection(failed,first.items[0]),null);
+ player.src="https://public-media.example.org/playlist.m3u8";
+ player.error={code:4};
+ const adaptive=engine.scan(document,page);
+ assert.equal(adaptive.sessions[0].failed,false);
+ assert.equal(adaptive.items[0].resourceType,"hls");
+});
 function fixture(body,mime="text/html",url=page,status=200){
  const response=Readable.from([Buffer.from(body)]);response.statusCode=status;response.headers={"content-type":mime,"content-length":String(Buffer.byteLength(body))};return {response,url};
 }
@@ -31,6 +76,27 @@ test("provider-resolution diagnostics expose decisions but never URL paths or qu
  assert.equal(serialized.includes("/private/watch"),false);assert.equal(serialized.includes("secret"),false);
  assert.equal(logged[0][1].host,"127.0.0.1");assert.equal(logged[0][1].hasQuery,true);assert.equal(logged[0][1].hasFragment,true);
  assert.ok(logged[0][1].providerAttempts.some(item=>item.id==="universal-public"&&item.supported===false));
+});
+
+test("website analysis validates at most three HLS candidates at once and keeps display order", async () => {
+ const manifest = "#EXTM3U\n#EXTINF:1,\nseg.ts\n#EXT-X-ENDLIST\n";
+ const urls = Array.from({length: 9}, (_, index) => `${page}/clip-${index}.m3u8`);
+ const checked = [];
+ let active = 0, highest = 0;
+ const provider = new UniversalMediaProvider({requestImpl: async url => {
+  if (url === page) return fixture(urls.map(source => `<video src="${source}"></video>`).join(""), "text/html", url);
+  checked.push(url);
+  active++;
+  highest = Math.max(highest, active);
+  await new Promise(resolve => setTimeout(resolve, url === urls[0] ? 15 : 5));
+  active--;
+  return fixture(manifest, "application/vnd.apple.mpegurl", url);
+ }});
+ const {result} = await provider.getFormats(page);
+ assert.equal(highest, 3);
+ assert.deepEqual(checked, urls.slice(0, 8));
+ assert.deepEqual(result.formats.map(format => format.transfer.url), urls);
+ assert.equal(result.formats.at(-1).unavailableReason, "not checked");
 });
 test("rejects protected adaptive manifest and private origins; no provider fallback for social sites",async()=>{
  const provider=new UniversalMediaProvider({requestImpl:async(url)=>fixture('#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI="key"\n#EXTINF:1,\nseg.ts\n#EXT-X-ENDLIST\n',"application/vnd.apple.mpegurl",url)});

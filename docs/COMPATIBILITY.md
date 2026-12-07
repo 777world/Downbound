@@ -17,6 +17,7 @@ machine. A row without evidence does not belong in this table.
 | --- | --- | --- | --- | --- |
 | Direct download with no caller identity | Node `http`/`https` | Sends a desktop Chromium user-agent and an interface-derived `Accept-Language` instead of the application identity | `src/main/engine/http.test.js`, `src/main/engine/request-identity.test.js` | 2026-12-06 |
 | Wikimedia Commons provider download | Node `https` | Keeps the identifiable application user-agent; the provider flow never receives the browser identity | `src/main/engine/public-transfer-policy.test.js` | 2026-12-06 |
+| Browser hand-off that redirects to another host | Node `http`/`https` | Each hop receives only the cookies its own domain, path and scheme allow; with a jar, the legacy single `Cookie` header is not sent | `src/main/engine/http.test.js`, `src/main/engine/cookie-jar.test.js`, `tests/interceptor.test.js` | 2026-12-06 |
 | HTTPS with a certificate the device does not trust | Node `https` | Refused with `CERTIFICATE_ERROR`, naming the certificate problem; no bytes are published | `src/main/engine/http.test.js`, `src/main/engine/tls-certificates.test.js` | 2026-12-06 |
 
 ## Baseline test suite

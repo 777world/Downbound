@@ -332,6 +332,14 @@ function formatBytes(n = 0) {
   return `${(n / 1024 ** i).toFixed(i ? 1 : 0)} ${units[i]}`;
 }
 
+/** @param {unknown} error */
+function isTransferInterruption(error) {
+  return typeof error === "object" && error !== null && "code" in error &&
+    (error.code === "ECONNRESET" ||
+      error.code === "ETIMEDOUT" ||
+      error.code === "ERR_STREAM_PREMATURE_CLOSE");
+}
+
 module.exports = {
   AUTH_REQUIRED_MESSAGE,
   sanitizeFilename,
@@ -350,4 +358,5 @@ module.exports = {
   validateHeaders,
   categoryFor,
   formatBytes,
+  isTransferInterruption,
 };

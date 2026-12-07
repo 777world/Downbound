@@ -339,18 +339,73 @@ async function savePreference(input, key) {
 })().catch((error) => feedback(error.message, true));
 
 const websiteRows=new Map();
+let websiteScanGeneration = 0;
+const recoveryControls = globalThis.DownboundScanRecoveryControls({
+ help:$("website-resource-help"), advice:$("website-resource-advice"), actions:$("website-resource-actions"),
+ recommend:globalThis.DownboundScanAssistant.recommendScan, feedback,
+});
+window.addEventListener("pagehide", () => recoveryControls.reset());
+const hasWebsiteVideo = result => result.items.some(item => ["media","hls","dash"].includes(item.resourceType)) ||
+ (result.sessions || []).some(session => session.canMatch);
 async function scanWebsite(tab){
  const panel=$("website-resources"),list=$("website-resource-list"),hint=$("website-resource-hint"),button=$("queue-website-resources");
+ const scan = ++websiteScanGeneration;
+ recoveryControls.reset();
+ const offerHelp = (outcome, result = {}) => {
+  const sessions = result.sessions || [];
+  recoveryControls.offer({outcome, canAnalyzePublic:result.canAnalyzePublic === true, playerCount:sessions.length,
+   loadingCount:sessions.filter(session=>session.loading===true).length,
+   activeCount:sessions.filter(session=>session.active===true).length,
+   protectedCount:sessions.filter(session=>session.protected===true).length}, globalThis.LanguageModel, async (action, signal) => {
+    if (action === "rescan") { await scanWebsite(tab); return; }
+    if (action === "analyze") {
+     const next = await send({type:"website-analyze",tabId:tab.id,page:tab.url});
+     if (!signal.aborted) feedback(next.action === "analyze" ? "Media page opened in Downbound. Choose a format there." : "Check Downbound to review this page.");
+     return;
+    }
+    hint.textContent="Watching the current page for video evidence…";
+    const watchSignal = AbortSignal.any([signal, AbortSignal.timeout(6500)]);
+    for (let attempt = 0; attempt < 4; attempt++) {
+     await new Promise(resolve=>setTimeout(resolve,750));
+     if (watchSignal.aborted) break;
+     let current;
+     try {
+      current = await globalThis.DownboundScanAssistant.beforeAbort(send({type:"website-scan",tabId:tab.id,page:tab.url}),watchSignal);
+     } catch {
+      if (!signal.aborted) hint.textContent="The browser could not finish watching. Refresh to check the current player.";
+      return;
+     }
+     if (watchSignal.aborted || !current) break;
+     if (current.restricted || current.scanUnavailable || hasWebsiteVideo(current) || (current.sessions || []).some(session=>session.protected===true||session.failed===true)) break;
+    }
+    if (signal.aborted) return;
+    if (watchSignal.aborted) { hint.textContent="The watch window ended. Refresh to check the current player."; return; }
+    await scanWebsite(tab);
+  });
+ };
  list.replaceChildren();websiteRows.clear();button.disabled=true;
  panel.hidden=!tab?.id||tab.incognito===true;
  if(panel.hidden)return;
  const refresh=$("website-resource-refresh");refresh.disabled=true;refresh.onclick=()=>scanWebsite(tab);
+ hint.textContent="Scanning the current page…";
  try{
   const result=await send({type:"website-scan",tabId:tab.id,page:tab.url});
+  if(scan !== websiteScanGeneration)return;
   if(result.restricted){panel.hidden=true;return}
-  const unresolved=(result.sessions||[]).filter(s=>!s.resolved).length;
-  const attributed=(result.sessions||[]).filter(s=>s.tracks?.length).length;
-  hint.textContent=result.items.length+" explicit resources"+(unresolved?" · "+unresolved+" unresolved or protected player(s)":"")+(attributed?" · "+attributed+" MSE player(s) with observed tracks":"")+(result.truncated?" · Scan limit reached":"");
+  if(result.scanUnavailable){
+   hint.textContent="The browser could not reach the page scanner.";
+   offerHelp("scan-unavailable",result);
+   return;
+  }
+  const sessions = result.sessions || [];
+  const failed=sessions.filter(s=>s.failed===true).length;
+  const unresolved=sessions.filter(s=>!s.resolved&&!s.failed).length;
+  const attributed=sessions.filter(s=>s.tracks?.length).length;
+  hint.textContent=result.items.length+" explicit resources"+(failed?" · "+failed+" playback error(s) reported by the browser":"")+(unresolved?" · "+unresolved+" unresolved or protected player(s)":"")+(attributed?" · "+attributed+" MSE player(s) with observed tracks":"")+(result.truncated?" · Scan limit reached":"");
+  if (!hasWebsiteVideo(result)) {
+   offerHelp(sessions.length && sessions.every(session => session.protected === true)
+    ? "protected" : failed && failed === sessions.length ? "playback-failed" : result.truncated ? "truncated" : unresolved ? "unresolved" : "empty", result);
+  }
      for(const session of result.sessions||[]){
     if(!session.canMatch)continue;
     const control=document.createElement("button");control.type="button";control.className="detected-item";control.textContent="Match and download active player ("+session.tracks.map(t=>t.kind).join(" + ")+") · "+(session.visibility||"visibility unknown")+(session.muted?" · muted":"");
@@ -374,7 +429,7 @@ async function scanWebsite(tab){
    catch(error){feedback(error.message,true)}
    finally{for(const c of websiteRows.keys())c.disabled=false;button.disabled=![...websiteRows.keys()].some(c=>c.checked)}
   }
- }catch(error){hint.textContent="Scan unavailable. "+error.message}finally{refresh.disabled=false}
+ }catch(error){if(scan === websiteScanGeneration){hint.textContent="Scan unavailable. "+error.message;offerHelp("failed")}}finally{if(scan === websiteScanGeneration)refresh.disabled=false}
 }
 
 async function renderDetected(tab) {

@@ -1,29 +1,14 @@
 const { Readable, Transform } = require("node:stream");
 const { DownloadEngine } = require("./DownloadEngine");
 const { sanitizeFilename } = require("./utils");
+const { createMegaFetch } = require("./mega-stream");
 
 const { isMegaShare, canonicalMegaUrl } = require("./mega-links");
-
-function requireHttps(input) {
-  const address = new URL(input);
-  if (address.protocol !== "https:")
-    throw new Error("MEGA returned an insecure transfer URL.");
-  return address;
-}
 
 async function loadMegaShare(url, signal, timeout = 30000) {
   const { API, File } = require("megajs");
   const api = new API(false, {
-    fetch: (input, options) =>
-      fetch(requireHttps(input), {
-        ...options,
-        redirect: "error",
-        signal: AbortSignal.any([
-          signal,
-          AbortSignal.timeout(timeout),
-          ...(options?.signal ? [options.signal] : []),
-        ]),
-      }),
+    fetch: createMegaFetch({ fetchImpl: fetch, signal, timeout }),
   });
   try {
     const file = File.fromURL(canonicalMegaUrl(url), { api });

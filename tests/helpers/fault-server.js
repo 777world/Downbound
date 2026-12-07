@@ -130,7 +130,7 @@ async function startFaultServer(t, options = {}) {
   };
 
   const handle = async (req, res) => {
-    state.requests++;
+    const requestNumber = ++state.requests;
     state.active++;
     state.maxActive = Math.max(state.maxActive, state.active);
     res.once("close", () => {
@@ -228,11 +228,12 @@ async function startFaultServer(t, options = {}) {
     res.writeHead(status, headers);
     if (req.method === "HEAD") return res.end();
 
-    if (settings.dropAfterBytes && state.requests % settings.dropEvery === 0) {
-      const prefix = data.subarray(
-        start,
-        Math.min(end + 1, start + settings.dropAfterBytes),
-      );
+    if (
+      settings.dropAfterBytes > 0 &&
+      end - start + 1 > settings.dropAfterBytes &&
+      requestNumber % settings.dropEvery === 0
+    ) {
+      const prefix = data.subarray(start, start + settings.dropAfterBytes);
       state.bytesWritten += prefix.length;
       res.write(prefix, () => {
         state.dropped++;
@@ -243,7 +244,7 @@ async function startFaultServer(t, options = {}) {
 
     const rate =
       settings.perConnectionBytesPerSecond &&
-      (slow.has(state.requests) ||
+      (slow.has(requestNumber) ||
         (settings.slowConnectionRatio > 0 &&
           Math.random() < settings.slowConnectionRatio))
         ? settings.slowConnectionBytesPerSecond
@@ -265,7 +266,7 @@ async function startFaultServer(t, options = {}) {
     };
     // Reserved for deterministic slow-connection scenarios in benchmarks.
     if (settings.slowConnectionRatio > 0 && throttled < 1) {
-      slow.add(state.requests);
+      slow.add(requestNumber);
       throttled++;
     }
     write();

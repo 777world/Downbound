@@ -7,6 +7,7 @@ const { persistentHeaders } = require("./DownloadManagerShared");
 const { validatePublicUrl } = require("./public-transfer-policy");
 const { sftpSource, validateSftpAuth } = require("./sftp-session");
 const { validateUrl, validateDownloadUrl, validateHeaders } = require("./utils");
+const { normalizeCookieJar } = require("./cookie-jar");
 const { isMegaShare, splitMegaKey, joinMegaKey, isKeylessMegaShare } = require("./mega-links");
 
 const MEGA_KEY_REQUIRED =
@@ -147,9 +148,12 @@ const methods = {
       throw new Error(
         "The download is no longer waiting for browser confirmation.",
       );
-    await this.recover(id, { url: request.url });
     const headers = validateHeaders(request.headers);
+    const cookieJar = normalizeCookieJar(request.cookieJar);
+    await this.recover(id, { url: request.url });
     this.forgetSession(item);
+    if (cookieJar) this.cookieJars.set(id, cookieJar);
+    else this.cookieJars.delete(id);
     item.headers = persistentHeaders(headers);
     item.sessionHeaders = Object.fromEntries(
       Object.entries(headers).filter(([key]) => isSensitiveHeader(key)),
@@ -190,6 +194,8 @@ const methods = {
       if(item.networkPolicy==="debrid-private")throw Error("Analyze a fresh Debrid link rather than replacing a private source.");
       if (item.kind === "torrent")
         throw new Error("Torrent sources cannot be replaced.");
+      if (typeof url !== "string" || url.length > 16_384)
+        throw new Error("Enter a valid replacement URL.");
       const next =
         item.kind === "file" ? validateDownloadUrl(url) : validateUrl(url);
       if (item.networkPolicy !== undefined) validatePublicUrl(next, item.networkPolicy);
@@ -202,16 +208,23 @@ const methods = {
         // Same MEGA file: only its key is supplied again; partial state stays.
         await this.rememberMegaKey(item, megaShare.key);
       } else if (megaShare || next !== item.url) {
-        // A replacement URL can mean different bytes; don't reuse old partials.
         const work = this.workPath(item);
         if (!work)
           throw new Error("Add the replacement source as a new download.");
-        await fs.rm(work, { recursive: true, force: true });
-        item.downloadedSize = 0;
-        item.totalSize = 0;
+        const preserve = item.kind === "file" && !megaShare &&
+          !isMegaShare(item.url) && /^https?:/i.test(item.url) && /^https?:/i.test(next) &&
+          !item.playbackRequired && !item.playbackUrl && !item.browserPayloadPath &&
+          !item.playbackSourceType && item.networkPolicy === undefined;
+        if (!preserve) {
+          await fs.rm(work, { recursive: true, force: true });
+          item.downloadedSize = 0;
+          item.totalSize = 0;
+        }
         this.forgetSession(item);
         this.forgetMegaKey(item);
+        this.cookieJars.delete(item.id);
         item.url = megaShare ? megaShare.publicUrl : next;
+        item.preserveHttpProgress = preserve || undefined;
         if (megaShare) await this.rememberMegaKey(item, megaShare.key);
         item.sessionRequired = false;
         item.headers = {};
@@ -231,6 +244,7 @@ const methods = {
     }
     item.targetReserved = false;
     item.error = null;
+    item.errorCode = null;
     item.status = "paused";
     this.persist(item);
     this.snapshot();

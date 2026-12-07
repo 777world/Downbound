@@ -100,6 +100,23 @@ test("rate limits suppress the latency-based connection jump", async () => {
   assert.equal(budget.active, 0);
 });
 
+test("429s in a single wave leave the two admitted transfer lanes usable", async (t) => {
+  let now = 100_000;
+  t.mock.method(Date, "now", () => now);
+  const budget = new HttpConnectionBudget({ global: 8, initial: 8, maximum: 8 });
+  const origin = "https://two-lane.example";
+  const wave = await Promise.all(Array.from({ length: 8 }, () => budget.acquire(origin)));
+  for (const release of wave.slice(2)) release({statusCode:429,retryAfterMs:1000});
+  const state = budget.origins.get(origin);
+  assert.equal(state.limit, 2);
+  assert.equal(state.retryAt, now + 1000);
+  for (const release of wave.slice(0, 2)) release();
+  now += 1001;
+  const resumed = await Promise.all([budget.acquire(origin), budget.acquire(origin)]);
+  resumed.forEach(release => release());
+  assert.equal(budget.active, 0);
+});
+
 test("downloads requesting fewer than sixteen connections never jump to sixteen", async () => {
   const budget = new HttpConnectionBudget({ global: 64, initial: 8, maximum: 64 });
   const origin = "https://small-transfer.example";

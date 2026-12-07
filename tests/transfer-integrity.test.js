@@ -166,7 +166,7 @@ test("cross-volume publication refuses to overwrite a file created after reserva
 });
 
 test(
-  "64 active ranges can pause, survive a server rate limit, and resume by saved offsets",
+  "64 active ranges can pause, yield on a long server rate limit, and resume by saved offsets",
   { timeout: 45000 },
   async (t) => {
     const size = 256 * 1024 * 1024;
@@ -177,7 +177,7 @@ test(
       extra(req, res) {
         if (!rateLimit || !req.headers["if-range"]) return false;
         rateLimit = false;
-        res.writeHead(429, { "Retry-After": "1" }).end();
+        res.writeHead(429, { "Retry-After": "6" }).end();
         return true;
       },
     });
@@ -212,7 +212,7 @@ test(
     rateLimit = true;
     const rejected = await run(new ChunkDownloader(options));
     assert.equal(rejected.statusCode, 429);
-    assert.equal(rejected.retryAfterMs, 1000);
+    assert.equal(rejected.retryAfterMs, 6000);
     const resumed = new ChunkDownloader(options);
     assert.equal(await run(resumed), undefined);
     assert.equal(resumed.segmentCount, 64);

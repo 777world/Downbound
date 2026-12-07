@@ -1,5 +1,6 @@
 const { isSensitiveHeader } = require("../utils/sensitive-headers");
 const { DEFAULT_IDENTITY, identityHeaders } = require("./request-identity");
+const { cookieHeaderFor } = require("./cookie-jar");
 const {
   caBundle,
   certificateError,
@@ -99,6 +100,7 @@ async function request(
     refererScope,
     requestIdentity,
     trustSystemCertificates = true,
+    cookieJar,
   } = {},
 ) {
   let refererValue;
@@ -133,6 +135,16 @@ async function request(
   applyReferer(current);
   for (let redirects = 0; redirects <= 10; redirects++) {
     signal?.throwIfAborted();
+    // A browser cookie jar scopes cookies to each hop. The forwarded single
+    // Cookie header would otherwise carry the first host's cookies into a
+    // redirect to a different host.
+    const hopHeaders = { ...forwarded };
+    if (cookieJar) {
+      for (const name of Object.keys(hopHeaders))
+        if (name.toLowerCase() === "cookie") delete hopHeaders[name];
+      const scopedCookies = cookieHeaderFor(cookieJar, current);
+      if (scopedCookies) hopHeaders.Cookie = scopedCookies;
+    }
     const parsed = new URL(current);
     const release = await budget.acquire(
       parsed.origin,
@@ -161,8 +173,8 @@ async function request(
             "Accept-Encoding": "identity",
             // Restricted provider flows keep their own identity: Wikimedia asks
             // automated clients to identify the application.
-            ...(restricted ? {} : identityHeaders(forwarded, identity)),
-            ...forwarded,
+            ...(restricted ? {} : identityHeaders(hopHeaders, identity)),
+            ...hopHeaders,
             ...(networkPolicy === "commons-public"
               ? { "User-Agent": COMMONS_USER_AGENT }
               : {}),
@@ -252,7 +264,13 @@ async function request(
       applyReferer(current);
       continue;
     }
-    return { response, url: current, headers: forwarded };
+    // The caller only needs the identity and validator headers. A jar-derived
+    // Cookie is scoped here and must not travel further into job state.
+    const returnedHeaders = { ...hopHeaders };
+    if (cookieJar)
+      for (const name of Object.keys(returnedHeaders))
+        if (name.toLowerCase() === "cookie") delete returnedHeaders[name];
+    return { response, url: current, headers: returnedHeaders };
   }
   throw new Error("The server redirected this download too many times.");
 }

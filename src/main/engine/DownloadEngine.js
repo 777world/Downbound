@@ -4,6 +4,7 @@ const path = require("node:path");
 const { createHash, randomUUID } = require("node:crypto");
 const { Transform } = require("node:stream");
 const { DurablePartials, STATE_VERSION } = require("./durable-partials");
+const { matchesResumeIdentity } = require("./http-resume-identity");
 const { request, httpError, parseRange, validateRange } = require("./http");
 const { isSensitiveHeader } = require("../utils/sensitive-headers");
 const { validateMediaOutput } = require("../media/media-integrity");
@@ -41,8 +42,10 @@ function createSegmentRanges(totalSize, segments) {
 }
 
 function validSegmentRanges(ranges, segments, totalSize) {
+  if (!Array.isArray(ranges)) return false;
   if (totalSize <= 0) return segments === 1 && ranges.length === 0;
-  if (!Array.isArray(ranges) || ranges.length !== segments) return false;
+  if (ranges.length !== segments) return false;
+  if (ranges.some((range) => !range || !Number.isSafeInteger(range.start))) return false;
   const ordered = ranges
     .slice()
     .sort((left, right) => left.start - right.start);
@@ -95,6 +98,7 @@ class DownloadEngine extends EventEmitter {
     this.url = this.validateSourceUrl(options.url);
     this.originalSourceUrl = this.url;
     this.expectedSha256 = options.expectedSha256;
+    this.preserveHttpProgress = options.preserveHttpProgress === true;
     if (this.expectedSha256 !== undefined && !/^[a-f0-9]{64}$/.test(this.expectedSha256))
       throw new Error("Invalid expected SHA-256 checksum.");
     this.savePath = options.savePath;
@@ -110,6 +114,7 @@ class DownloadEngine extends EventEmitter {
     this.requestOptions = options.requestOptions || {};
     this.requestIdentity = options.requestIdentity;
     this.trustSystemCertificates = options.trustSystemCertificates !== false;
+    this.cookieJar = options.cookieJar;
     this.networkPolicy = options.networkPolicy;
     this.debridExpectedSize=options.debridExpectedSize;
     if(this.networkPolicy==="debrid-private"&&(!Number.isSafeInteger(this.debridExpectedSize)||this.debridExpectedSize<=0))throw Error("Invalid private Debrid size.");
@@ -146,6 +151,7 @@ class DownloadEngine extends EventEmitter {
       requestOptions: this.requestOptions,
       requestIdentity: this.requestIdentity,
       trustSystemCertificates: this.trustSystemCertificates,
+      cookieJar: this.cookieJar,
       networkPolicy: this.networkPolicy,
       budget: this.requestBudget,
     });
@@ -158,6 +164,7 @@ class DownloadEngine extends EventEmitter {
         requestOptions: this.requestOptions,
         requestIdentity: this.requestIdentity,
         trustSystemCertificates: this.trustSystemCertificates,
+        cookieJar: this.cookieJar,
         networkPolicy: this.networkPolicy,
         budget: this.requestBudget,
       });
@@ -264,7 +271,10 @@ class DownloadEngine extends EventEmitter {
           requestOptions: this.requestOptions,
           requestIdentity: this.requestIdentity,
           trustSystemCertificates: this.trustSystemCertificates,
+          cookieJar: this.cookieJar,
           networkPolicy: this.networkPolicy,
+          allowGuess: !(typeof this.expectedSha256 === "string" &&
+            /^[a-f0-9]{64}$/i.test(this.expectedSha256)),
         }))) ||
       null;
     const info = {
@@ -341,6 +351,13 @@ class DownloadEngine extends EventEmitter {
     if (!this.task) this.task = this.run();
     return this.task;
   }
+  verifyTransferChecksum() {
+    return this.transferChecksum ??= verifyChecksum(
+      this.partialPath,
+      this.expectedSha256 || this.sha256,
+      this.controller.signal,
+    );
+  }
   desiredSegments() {
     return 1;
   }
@@ -351,22 +368,27 @@ class DownloadEngine extends EventEmitter {
     return this.tempPath || this.savePath;
   }
   async prepare(info) {
-    if (this.reserveTarget) Object.assign(this, await this.reserveTarget(info));
-    await fsp.mkdir(this.savePath, { recursive: true });
-    await fsp.mkdir(this.workPath(), { recursive: true });
-    this.partialPath = path.join(this.workPath(), `.downbound-${this.id}.part`);
-    this.stateFile = path.join(this.workPath(), `.downbound-${this.id}.json`);
-    const state = await DurablePartials.read(this.stateFile);
+    const partialName = `.downbound-${this.id}`;
+    // Older callers without private work folders can change the destination
+    // during reservation, so only refreshed jobs with private work can check first.
+    const verifyBeforeReservation = this.preserveHttpProgress && this.tempPath;
+    if (this.reserveTarget && !verifyBeforeReservation)
+      Object.assign(this, await this.reserveTarget(info));
+    const stateFile = path.join(this.workPath(), `${partialName}.json`);
+    const state = await DurablePartials.read(stateFile);
     const resource = createHash("sha256").update(this.expectedSha256 ? this.originalSourceUrl + "\n" + info.url : info.url).digest("hex");
+    const identity = {
+      resource,
+      totalSize: info.totalSize,
+      etag: info.etag,
+      sha256: info.sha256,
+      lastModified: info.lastModified,
+    };
     const valid =
       state?.version === STATE_VERSION &&
       (info.etag || info.responseChecksum) &&
       info.resumable &&
-      state.resource === resource &&
-      state.totalSize === info.totalSize &&
-      state.etag === info.etag &&
-      (state.sha256 ?? null) === info.sha256 &&
-      state.lastModified === info.lastModified &&
+      matchesResumeIdentity(state, identity, this.preserveHttpProgress && info.responseChecksum === true) &&
       Number.isInteger(state.segments) &&
       state.segments >= 1 &&
       state.segments <= MAX_FILE_SEGMENTS &&
@@ -375,6 +397,22 @@ class DownloadEngine extends EventEmitter {
         state.storage === "positioned") &&
       (state.ranges === undefined ||
         validSegmentRanges(state.ranges, state.segments, info.totalSize));
+    if (
+      this.preserveHttpProgress && !valid &&
+      Array.isArray(state?.offsets) &&
+      state.offsets.some((offset) => Number.isSafeInteger(offset) && offset > 0)
+    ) {
+      throw Object.assign(new Error(
+        "Downbound could not verify this link against the saved bytes. Try another link for the same file, or add the link as a new download.",
+      ), { code: "RECOVERY_FILE_UNVERIFIED" });
+    }
+    this.controller.signal.throwIfAborted();
+    if (this.reserveTarget && verifyBeforeReservation)
+      Object.assign(this, await this.reserveTarget(info));
+    await fsp.mkdir(this.savePath, { recursive: true });
+    await fsp.mkdir(this.workPath(), { recursive: true });
+    this.partialPath = path.join(this.workPath(), `${partialName}.part`);
+    this.stateFile = stateFile;
     if (!valid) await this.cleanupPartials();
     this.segmentCount = valid ? state.segments : this.desiredSegments();
     this.segmentRanges = valid
@@ -385,13 +423,7 @@ class DownloadEngine extends EventEmitter {
       : this.partialStorageFor(info, this.segmentCount);
     this.partials = new DurablePartials(
       this.stateFile,
-      {
-        resource,
-        totalSize: info.totalSize,
-        etag: info.etag,
-        sha256: info.sha256,
-        lastModified: info.lastModified,
-      },
+      identity,
       this.segmentCount,
       valid ? state : null,
       this.segmentRanges,
@@ -444,11 +476,7 @@ class DownloadEngine extends EventEmitter {
         throw new Error(
           `Incomplete file: received ${size} of ${this.totalSize} bytes.`,
         );
-      await verifyChecksum(
-        this.partialPath,
-        this.expectedSha256 || this.sha256,
-        this.controller.signal,
-      );
+      await this.verifyTransferChecksum();
       if (this.expectedSha256 && this.sha256 && this.expectedSha256 !== this.sha256)
         throw Object.assign(new Error("The server checksum disagrees with the trusted SHA-256."), { code: "CHECKSUM_MISMATCH" });
       this.controller.signal.throwIfAborted();
@@ -563,6 +591,7 @@ class DownloadEngine extends EventEmitter {
       requestOptions: this.requestOptions,
       requestIdentity: this.requestIdentity,
       trustSystemCertificates: this.trustSystemCertificates,
+      cookieJar: this.cookieJar,
       networkPolicy: this.networkPolicy,
       budget: this.requestBudget,
     });

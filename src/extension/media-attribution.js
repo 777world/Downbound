@@ -43,7 +43,7 @@ function associateMse(snapshot,records,doc,page,engine){
  }
  for(const r of records){
   if(!r||typeof r.blob!=="string"||!Array.isArray(r.tracks))continue;
-  const player=byBlob.get(r.blob),session=player&&snapshot.sessions.find(s=>s.id===player.id);if(!session)continue;
+  const player=byBlob.get(r.blob),session=player&&snapshot.sessions.find(s=>s.id===player.id);if(!session||session.failed)continue;
   const tracks=[];
   for(const t of r.tracks.slice(0,12)){
    if(!t||typeof t.mime!=="string"||!Array.isArray(t.urls))continue;
@@ -58,7 +58,7 @@ function associateMse(snapshot,records,doc,page,engine){
 }
 
 class AttributionEngine{
- constructor({id=randomId}={}){this.id=id;this.players=new WeakMap()}
+ constructor({id=randomId}={}){this.id=id;this.players=new WeakMap();this.watchedPlayers=new WeakSet()}
  read(player,page){
   const declared=String(player.src||""),src=String(player.currentSrc||declared||""),kind=String(player.tagName||"").toLowerCase();
   let s=this.players.get(player);
@@ -70,30 +70,45 @@ class AttributionEngine{
  }
  reset(player){const old=this.players.get(player);if(old){old.id=this.id();/* Keep protection sticky for same source. */}}
  encrypted(player,page){this.read(player,page);this.players.get(player).protected=true}
+ watchShadowPlayer(player){
+  if(this.watchedPlayers.has(player))return;
+  this.watchedPlayers.add(player);
+  // The encrypted event does not cross a shadow boundary. Bind directly so
+  // later scans and the handoff recheck see the protected state of this source.
+  player.addEventListener("encrypted",()=>this.encrypted(player,player.ownerDocument.URL));
+  for(const event of ["emptied","loadstart"])player.addEventListener(event,()=>this.reset(player));
+ }
  scan(doc,page){
   const items=[],seen=new Set(),sessions=[];let truncated=false;
   const add=x=>{if(!x.url||seen.has(x.url))return;if(items.length>=MAX_ITEMS){truncated=true;return}seen.add(x.url);items.push(x)};
-  const players=doc.querySelectorAll("video,audio");
-  for(let i=0;i<Math.min(players.length,MAX_PLAYERS);i++){
-   const player=players[i],s=this.read(player,page);sessions.push({id:s.id,kind:s.kind,protected:s.protected,mse:s.mse,active:s.active,visibility:s.visibility,visibleArea:s.visibleArea,muted:s.muted,resolved:!!s.url});
-   if(s.url){const declared=Array.from(player.querySelectorAll("source")).find(x=>normalize(x.src,page)===s.url);
-    const type=typeFor(s.url,declared?.type)||"media";
-    add({id:s.id,url:s.url,kind:type==="hls"||type==="dash"?"media":"file",resourceType:type,attribution:s.active?"active-player":"player-source",label:(s.kind==="audio"?"Audio":"Video")+(s.height?" · "+s.height+"p":""),sessionId:s.id})}
+  const addPlayer=(player,shadow=false)=>{
+   if(sessions.length>=MAX_PLAYERS){truncated=true;return}
+   if(shadow)this.watchShadowPlayer(player);
+   const s=this.read(player,page);
+   const declared=s.url&&Array.from(player.querySelectorAll("source")).find(x=>normalize(x.src,page)===s.url);
+   const type=s.url&&typeFor(s.url,declared?.type);
+   // The desktop handles explicit manifests when the browser lacks a native parser.
+   const failed=!s.protected&&Boolean(player.error)&&!(player.error.code===4&&(type==="hls"||type==="dash"));
+   const resolved=Boolean(!failed&&s.url&&(!shadow||(player.readyState>=2&&normalize(player.currentSrc,page)===s.url&&["hls","dash","media"].includes(type))));
+   sessions.push({id:s.id,kind:s.kind,protected:s.protected,mse:s.mse,active:s.active&&!failed,visibility:s.visibility,visibleArea:s.visibleArea,muted:s.muted,resolved,failed,loading:!resolved&&!s.protected&&!player.error&&player.networkState===2&&player.readyState<2});
+   if(resolved)
+    add({id:s.id,url:s.url,kind:type==="hls"||type==="dash"?"media":"file",resourceType:type||"media",attribution:s.active?"active-player":"player-source",label:(s.kind==="audio"?"Audio":"Video")+(s.height?" · "+s.height+"p":""),sessionId:s.id});
    // No guessed pairing of adjacent network requests; blob/MSE and encrypted sessions remain unresolved.
-  }
+  };
+  const players=doc.querySelectorAll("video,audio");
+  for(let i=0;i<Math.min(players.length,MAX_PLAYERS);i++)addPlayer(players[i]);
   if(players.length>MAX_PLAYERS)truncated=true;
   const addLink=(e,shadow=false)=>{
    const image=String(e.tagName).toLowerCase()==="img";
    const url=normalize(image?(e.currentSrc||e.src):e.href,page);if(!url)return;
    const t=typeFor(url);
    if(!image&&!t&&!e.hasAttribute("download"))return;
-   // Open component roots are supported for ordinary files and images only.
-   // Their player protection/identity events are not yet tracked across roots.
+   // Media inside an open component must come from a verified native player.
    if((shadow||sessions.some(s=>s.protected))&&t&&["media","hls","dash"].includes(t))return;
    add({id:"link:"+url,url,kind:["hls","dash"].includes(t)?"media":"file",resourceType:t||"file",attribution:image?"page-image":"declared-link",label:String(image?(e.alt||"Image"):(e.textContent||"Download link")).trim().replace(/\s+/g," ").slice(0,100)||"File"})
   };
   const links=doc.querySelectorAll("a[href],img[src],img[srcset]");
-  for(let i=0;i<Math.min(links.length,MAX_SCAN_NODES);i++)addLink(links[i]);
+  const shadowLinks=[];
   if(links.length>MAX_SCAN_NODES)truncated=true;
   if(typeof doc.createTreeWalker==="function"){
    const roots=[doc];let visited=0;
@@ -101,7 +116,8 @@ class AttributionEngine{
     const walker=doc.createTreeWalker(roots[r],1);let node;
     while((node=walker.nextNode())){
      if(++visited>MAX_SCAN_NODES){truncated=true;break}
-     if(r>0&&node.matches?.("a[href],img[src],img[srcset]"))addLink(node,true);
+     if(r>0&&node.matches?.("video,audio"))addPlayer(node,true);
+     if(r>0&&node.matches?.("a[href],img[src],img[srcset]"))shadowLinks.push(node);
      if(node.shadowRoot?.mode==="open"){
       if(roots.length<33)roots.push(node.shadowRoot);
       else truncated=true;
@@ -110,6 +126,8 @@ class AttributionEngine{
    }
    if(visited>=MAX_SCAN_NODES)truncated=true;
   }
+  for(let i=0;i<Math.min(links.length,MAX_SCAN_NODES);i++)addLink(links[i]);
+  for(const link of shadowLinks)addLink(link,true);
 
   return {page,items,sessions,truncated};
  }

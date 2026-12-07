@@ -2214,6 +2214,36 @@ html.theme-transition *::after {
 .error-banner span {
   min-width: 0;
 }
+.media-recovery {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+}
+.media-recovery > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.media-recovery strong {
+  color: var(--text);
+  font-size: 12px;
+}
+.media-recovery p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.media-recovery .button {
+  flex: 0 0 auto;
+}
 .notice {
   display: flex;
   align-items: center;

@@ -1,6 +1,6 @@
 {
   "name": "downbound",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "Downbound for Windows: manage file, media, torrent and browser downloads.",
   "main": "src/main/main.js",
   "author": "Downbound Team",
@@ -11,6 +11,7 @@
     "welcome:prepare": "node scripts/prepare-welcome-motion.js",
     "build:renderer": "npm run welcome:prepare && vite build",
     "build-extension": "node scripts/build-extension.js",
+    "cli": "node src/main/cli/main.js",
     "verify:branding": "node scripts/brand/verify-rendered-official-assets.js",
     "download-ytdlp": "node scripts/download-ytdlp.js",
     "prepare:tools": "node scripts/prepare-tools.js",

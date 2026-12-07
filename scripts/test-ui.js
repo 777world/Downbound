@@ -336,9 +336,24 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     if ((await fs.stat(emptyItem.filePath)).size !== 0)
       throw new Error("Empty-file completion did not produce zero bytes");
     await nav("Media studio").click();
+    const mediaUrlField = page.getByLabel("VIDEO OR AUDIO PAGE");
+    const megaEmbedUrl =
+      "https://mega.nz/embed/testHandle#TestOnlyKey0-NotARealMegaKey_abcdefghijklmn";
+    await mediaUrlField.fill(megaEmbedUrl);
     await page
-      .getByLabel("VIDEO OR AUDIO PAGE")
-      .fill(media.server.url + "/watch.html");
+      .getByRole("button", { name: "Analyze link", exact: true })
+      .click();
+    const megaDownloadDialog = page.getByRole("dialog", {
+      name: "New download",
+      exact: true,
+    });
+    await expect(megaDownloadDialog).toBeVisible();
+    await expect(megaDownloadDialog.locator("#download-url")).toHaveValue(
+      megaEmbedUrl,
+    );
+    await page.keyboard.press("Escape");
+    await expect(megaDownloadDialog).toHaveCount(0);
+    await mediaUrlField.fill(media.server.url + "/watch.html");
     await page
       .getByRole("button", { name: "Analyze link", exact: true })
       .click();
@@ -452,8 +467,8 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     await expect(providers.getByRole("heading", { name: "Internet Archive", exact: true })).toBeVisible();
     await expect(providers.locator(".provider-row").filter({hasText:"Internet Archive"})).toContainText("Native network provider");
     await expect(providers.locator(".provider-row").filter({hasText:"TikTok"})).toContainText("Browser capture");
-    await expect(providers.getByRole("button",{name:"Refresh status",exact:true})).toBeEnabled();
-    await providers.getByRole("button",{name:"Refresh status",exact:true}).click();
+    await expect(providers.getByRole("button",{name:"Check status",exact:true})).toBeEnabled();
+    await providers.getByRole("button",{name:"Check status",exact:true}).click();
     await expect(providers).toHaveAttribute("aria-busy","false");
     await page.screenshot({path:path.join(output,"settings-providers-1320.png")});
     await page

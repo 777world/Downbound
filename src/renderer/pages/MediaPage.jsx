@@ -36,6 +36,7 @@ import useSettingsStore from "../stores/useSettingsStore";
 import useUIStore from "../stores/useUIStore";
 import { bytes, duration } from "../utils/format";
 import { choosePlaylistFormat } from "../utils/playlist-formats.mjs";
+import { mediaRecoveryFor } from "../utils/media-recovery.mjs";
 import { captureForPost } from "../utils/playback-capture.mjs";
 import { isArchiveItem, isPeerTubeItem, commonsFileTitle, redditManifestIdentity } from "../utils/link-intake.mjs";
 import {
@@ -72,6 +73,7 @@ export default function MediaPage({
     [group, setGroup] = useState("video"),
     [folderOverride, setFolder] = useState(null),
     [error, setError] = useState(""),
+    [mediaRecovery, setMediaRecovery] = useState(null),
     [busy, setBusy] = useState(false),
     [analysisElapsed, setAnalysisElapsed] = useState(0),
     [preview, setPreview] = useState(null),
@@ -184,6 +186,7 @@ export default function MediaPage({
     setResult(null);
     setPreview(null);
     setCaptured(null);
+    setMediaRecovery(null);
     setSelected(null);
     setSegment(null);
     setError("");
@@ -292,8 +295,17 @@ export default function MediaPage({
       setSelected(preferred?.formatId || null);
       if (!info.formats.length) setError(t("media.noFormats"));
     } catch (error) {
-      if (current === generation.current && !analysisCaptureReady.current)
+      if (current === generation.current && !analysisCaptureReady.current) {
+        if (error?.code === "MEGA_SHARE_NOT_MEDIA") {
+          useUIStore.getState().setAddModal({
+            url: url.trim(),
+            queueId: mediaQueueId,
+          });
+          return;
+        }
         setError(errorMessage(error));
+        setMediaRecovery(mediaRecoveryFor(error?.code));
+      }
     } finally {
       if (analysisRequest.current === requestId) analysisRequest.current = null;
       if (current === generation.current) setBusy(false);
@@ -777,6 +789,19 @@ export default function MediaPage({
         </div>
       </form>
       {error && <ErrorBanner>{error}</ErrorBanner>}
+      {error && mediaRecovery && (
+        <section className="media-recovery" role="status" aria-live="polite">
+          <div>
+            <strong>{t("media.recovery.title")}</strong>
+            <p>{t(mediaRecovery.messageKey)}</p>
+          </div>
+          {mediaRecovery.retryable && (
+            <Button busy={busy} onClick={() => analyze()}>
+              {t("media.recovery.retry")}
+            </Button>
+          )}
+        </section>
+      )}
       {playlistProgress && (
         <div className="playlist-progress" role="status">
           <span>

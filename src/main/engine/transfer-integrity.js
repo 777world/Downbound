@@ -58,7 +58,7 @@ function validateRepresentation(
 async function verifyChecksum(file, expected, signal) {
   if (!expected) return;
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(file, { signal }))
+  for await (const chunk of createReadStream(file, { signal, highWaterMark: 1024 * 1024 }))
     hash.update(chunk);
   if (hash.digest("hex") !== expected) {
     const error = new Error(

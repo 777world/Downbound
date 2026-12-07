@@ -6,6 +6,7 @@ const http = require("node:http");
 const { fixtureServer } = require("../../../tests/helpers");
 const { request } = require("./http");
 const { createRequestIdentity } = require("./request-identity");
+const { normalizeCookieJar } = require("./cookie-jar");
 
 async function drain(response) {
   response.resume();
@@ -165,4 +166,62 @@ test("a supplied CA makes the same connection usable", async (t) => {
   });
   assert.equal(response.statusCode, 200);
   await drain(response);
+});
+
+test("a cookie jar follows the redirect without carrying the first host's cookie", async (t) => {
+  const seen = {};
+  const target = http.createServer((incoming, response) => {
+    seen.target = incoming.headers.cookie;
+    response.end("ok");
+  });
+  await new Promise((resolve) => target.listen(0, resolve));
+  t.after(() => new Promise((resolve) => target.close(resolve)));
+  const origin = http.createServer((incoming, response) => {
+    seen.origin = incoming.headers.cookie;
+    response.writeHead(302, {
+      location: `http://localhost:${target.address().port}/file.bin`,
+    });
+    response.end();
+  });
+  await new Promise((resolve) => origin.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => origin.close(resolve)));
+
+  const jar = normalizeCookieJar([
+    { name: "origin", value: "1", domain: "127.0.0.1", path: "/" },
+    { name: "cdn", value: "2", domain: "localhost", path: "/" },
+  ]);
+  const { response, headers } = await request(
+    `http://127.0.0.1:${origin.address().port}/start`,
+    { headers: { Cookie: "legacy=yes" }, cookieJar: jar },
+  );
+  await drain(response);
+  // The jar is authoritative for every hop, so the legacy header is not sent.
+  assert.equal(seen.origin, "origin=1");
+  assert.equal(seen.target, "cdn=2");
+  assert.equal(headers.Cookie, undefined);
+});
+
+test("a jar never appears in the returned request description", async (t) => {
+  const server = http.createServer((_incoming, response) => {
+    response.writeHead(403);
+    response.end("refused");
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const jar = normalizeCookieJar([
+    {
+      name: "session",
+      value: "super-secret-value",
+      domain: "127.0.0.1",
+      path: "/",
+    },
+  ]);
+  const { response, headers } = await request(
+    `http://127.0.0.1:${server.address().port}/file.bin`,
+    { cookieJar: jar },
+  );
+  await drain(response);
+  assert.equal(response.statusCode, 403);
+  assert.equal(headers.Cookie, undefined);
+  assert.doesNotMatch(JSON.stringify(headers), /super-secret-value/);
 });

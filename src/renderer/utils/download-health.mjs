@@ -5,6 +5,7 @@ const categories = new Map([
   ["SOURCE_PAGE","healthSourcePage"], ["PLAYBACK_EXPIRED","healthPlaybackExpired"],
   ["CHECKSUM_MISMATCH","healthVerification"], ["INVALID_MEDIA","healthVerification"],
   ["SOURCE_CHANGED","healthChanged"], ["FTP_SOURCE_CHANGED","healthChanged"],
+  ["RECOVERY_FILE_UNVERIFIED","healthChanged"],
   ["ENOSPC","healthDisk"], ["EDQUOT","healthDisk"], ["EACCES","healthDisk"],
   ["EPERM","healthDisk"], ["EROFS","healthDisk"], ["TORRENT_SAVE_FAILED","healthDisk"],
   ["EEXIST","healthDestinationConflict"],
