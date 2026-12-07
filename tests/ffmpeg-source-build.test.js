@@ -1,0 +1,78 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const fs = require("node:fs/promises");
+const os = require("node:os");
+const path = require("node:path");
+const test = require("node:test");
+const { verifyFfmpegBuild } = require("../scripts/ffmpeg/verify-build");
+
+async function makeFixture(t) {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-ffmpeg-verify-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  await fs.mkdir(path.join(root, "bin"), { recursive: true });
+  await fs.mkdir(path.join(root, "scripts", "ffmpeg"), { recursive: true });
+  await fs.mkdir(path.join(root, "work", "ffmpeg-source-build"), { recursive: true });
+  const packageInfo = { version: "1.0.6" };
+  const lock = {
+    ffmpeg: { version: "6.1.1", url: "https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz", sha256: "a".repeat(64) },
+    x264: { commit: "b".repeat(40), archiveSha256: "d".repeat(64) },
+    x265: { commit: "c".repeat(40), archiveSha256: "e".repeat(64) },
+  };
+  await fs.writeFile(path.join(root, "package.json"), JSON.stringify(packageInfo));
+  const lockFile = path.join(root, "scripts", "ffmpeg", "source-lock.json");
+  await fs.writeFile(lockFile, JSON.stringify(lock));
+  const ffmpeg = Buffer.from("ffmpeg executable fixture");
+  const ffprobe = Buffer.from("ffprobe executable fixture");
+  const archive = Buffer.from("corresponding source fixture");
+  await fs.writeFile(path.join(root, "bin", "ffmpeg.exe"), ffmpeg);
+  await fs.writeFile(path.join(root, "bin", "ffprobe.exe"), ffprobe);
+  const sourceName = "Downbound-FFmpeg-Corresponding-Source.zip";
+  await fs.writeFile(path.join(root, "work", "ffmpeg-source-build", sourceName), archive);
+  const digest = (buffer) => crypto.createHash("sha256").update(buffer).digest("hex");
+  const manifest = {
+    schemaVersion: 1,
+    appVersion: packageInfo.version,
+    platform: "win32-x64",
+    ffmpeg: { version: lock.ffmpeg.version, sourceUrl: "https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz", sha256: digest(ffmpeg) },
+    ffprobe: { version: lock.ffmpeg.version, sha256: digest(ffprobe) },
+    encoders: { x264Commit: lock.x264.commit, x265Commit: lock.x265.commit, x265BitDepths: [8, 10, 12] },
+    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265"],
+    sources: {
+      sourceLockSha256: digest(await fs.readFile(lockFile)),
+      correspondingSourceAsset: sourceName,
+      correspondingSourceUrl: `https://github.com/777world/Downbound/releases/download/v${packageInfo.version}/${sourceName}`,
+      archiveInputsSha256: digest(Buffer.from("archive inputs")),
+      correspondingSourceSha256: digest(archive),
+    },
+    toolchain: { gcc: "gcc", gxx: "g++", cmake: "cmake", make: "make", nasm: "nasm", msys2Packages: ["a", "b", "c", "d", "e"] },
+  };
+  await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
+  return { root, manifest };
+}
+
+test("FFmpeg release verification accepts matching binaries and corresponding source", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  const actual = await verifyFfmpegBuild({ root, required: true });
+  assert.equal(actual.sources.correspondingSourceSha256, manifest.sources.correspondingSourceSha256);
+});
+
+test("FFmpeg release verification rejects a modified executable", async (t) => {
+  const { root } = await makeFixture(t);
+  await fs.appendFile(path.join(root, "bin", "ffmpeg.exe"), "modified");
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /hash mismatch for ffmpeg\.exe/u);
+});
+
+test("FFmpeg release verification rejects a modified corresponding-source archive", async (t) => {
+  const { root } = await makeFixture(t);
+  await fs.appendFile(path.join(root, "work", "ffmpeg-source-build", "Downbound-FFmpeg-Corresponding-Source.zip"), "modified");
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /source archive is missing or has a different/u);
+});
+
+test("FFmpeg development verification permits the pinned-binary workflow when no build manifest exists", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-ffmpeg-dev-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  assert.equal(await verifyFfmpegBuild({ root }), null);
+  await assert.rejects(verifyFfmpegBuild({ root, required: true }), /manifest is missing/u);
+});

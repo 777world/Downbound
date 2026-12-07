@@ -1,0 +1,13 @@
+# Windows FFmpeg release build
+
+Official Windows packages use the FFmpeg 6.1.1 source tarball and the exact x264/x265 commits in [source-lock.json](source-lock.json). The release build is a static UCRT64 build with GPLv3 enabled, libx264 enabled for SDR trimming, and multilib libx265 enabled for 8-, 10-, and 12-bit video.
+
+The GitHub Windows verification workflow builds and smoke-tests these binaries before running the application tests and installer lifecycle. It retains the exact corresponding source archives, licenses, build recipe, source-lock file, generated toolchain manifest and SHA-256 checksums as release assets.
+
+For an exact source rebuild, use the Downbound source tag for the release, unpack that release's `Downbound-FFmpeg-Corresponding-Source.zip` into `work/ffmpeg-source-bundle`, open the MSYS2 UCRT64 shell at the repository root, and run:
+
+```sh
+bash scripts/ffmpeg/build-mingw.sh --offline-bundle work/ffmpeg-source-bundle
+```
+
+The source script refuses other MSYS2 environments, verifies the FFmpeg archive hash, pins x264 and x265 by commit, smoke-tests both encoders including 10-bit H.265, and rejects executable dependencies on the non-system MinGW runtime DLLs.

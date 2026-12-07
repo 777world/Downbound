@@ -1,0 +1,34 @@
+{
+  "ffmpeg": {
+    "version": "6.1.1",
+    "url": "https://ffmpeg.org/releases/ffmpeg-6.1.1.tar.xz",
+    "sha256": "8684f4b00f94b85461884c3719382f1261f0d9eb3d59640a1f4ac0873616f968",
+    "configure": [
+      "--disable-autodetect",
+      "--disable-debug",
+      "--disable-doc",
+      "--disable-ffplay",
+      "--disable-shared",
+      "--enable-static",
+      "--enable-gpl",
+      "--enable-version3",
+      "--enable-libx264",
+      "--enable-libx265",
+      "--enable-pthreads",
+      "--enable-runtime-cpudetect"
+    ]
+  },
+  "x264": {
+    "repository": "https://code.videolan.org/videolan/x264.git",
+    "commit": "b35605ace3ddf7c1a5d67a2eb553f034aef41d55",
+    "archiveSha256": "38d34b2799fa1cdba95cd79e212449dabde3631a5207b1402a1099d2c511164c",
+    "license": "GPL-2.0-or-later"
+  },
+  "x265": {
+    "repository": "https://github.com/videolan/x265.git",
+    "commit": "ce8642f22123f0b8cf105c88fc1e8af9888bd345",
+    "version": "3.5",
+    "archiveSha256": "84a5259a7a8bc2437809d3d9041b908b37afd512a9fc33c87d592cf7286ab5a7",
+    "license": "GPL-2.0-or-later"
+  }
+}

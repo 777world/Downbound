@@ -144,6 +144,31 @@ module.exports = async (context) => {
     await fs.access(path.join(resources, file)).catch(() => {
       throw new Error(`Packaged resource missing: ${file}`);
     });
+  const sourceBuild = await require("./ffmpeg/verify-build").verifyFfmpegBuild({
+    root: path.resolve(__dirname, ".."),
+  });
+  if (sourceBuild) {
+    for (const file of [
+      "bin/FFmpeg-BUILD.json",
+      "bin/FFmpeg-x264-LICENSE.txt",
+      "bin/FFmpeg-x265-LICENSE.txt",
+    ]) {
+      await fs.access(path.join(resources, file)).catch(() => {
+        throw new Error(`Packaged FFmpeg source provenance or license file is missing: ${file}`);
+      });
+    }
+    const packagedBuild = JSON.parse(
+      await fs.readFile(path.join(resources, "bin", "FFmpeg-BUILD.json"), "utf8"),
+    );
+    if (packagedBuild.sources?.correspondingSourceSha256 !== sourceBuild.sources.correspondingSourceSha256)
+      throw new Error("Packaged FFmpeg source provenance does not match the tested build.");
+    for (const [name, expected] of [["ffmpeg.exe", sourceBuild.ffmpeg.sha256], ["ffprobe.exe", sourceBuild.ffprobe.sha256]]) {
+      const actual = require("node:crypto").createHash("sha256")
+        .update(await fs.readFile(path.join(resources, "bin", name)))
+        .digest("hex");
+      if (actual !== expected) throw new Error(`Packaged ${name} differs from the source-verified build.`);
+    }
+  }
   for (const file of [
     "ffmpeg.exe",
     "ffprobe.exe",

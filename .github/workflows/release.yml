@@ -58,6 +58,14 @@ jobs:
         run: npm rebuild node-datachannel
       - name: Fetch pinned, checksum-verified tools and compile Windows native host
         run: npm run prepare:tools
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: git make zip curl pkgconf nasm base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake
+      - name: Build pinned FFmpeg, x264 and multilib x265 from corresponding source
+        shell: msys2 {0}
+        run: bash scripts/ffmpeg/build-mingw.sh
       - name: Prepare pinned media extractor for real integration tests (not redistributed)
         run: npm run download-ytdlp
       - name: Install the locked Playwright Chromium revision

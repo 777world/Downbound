@@ -5,14 +5,24 @@ const { createHash } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const { resolveOpenSSL } = require("../tests/helpers");
 const manifest = require("../src/shared/tools-manifest.json");
+const { verifyFfmpegBuild } = require("./ffmpeg/verify-build");
 
 async function verifyTestPrerequisites() {
   const key = process.platform + "-" + process.arch;
   const extractor = manifest.ytDlp.assets[key];
   const ffmpeg = manifest.ffmpeg.assets[key];
   if (!extractor || !ffmpeg) throw new Error("Unsupported test platform: " + key);
+  const sourceBuild = process.platform === "win32"
+    ? await verifyFfmpegBuild({ root: path.resolve(__dirname, "..") })
+    : null;
   const tools = [
-    ...ffmpeg.map(asset => ({ name: asset.output, sha256: asset.sha256, args: ["-version"] })),
+    ...ffmpeg.map(asset => ({
+      name: asset.output,
+      sha256: sourceBuild
+        ? (asset.output === "ffmpeg.exe" ? sourceBuild.ffmpeg.sha256 : sourceBuild.ffprobe.sha256)
+        : asset.sha256,
+      args: ["-version"],
+    })),
     { name: process.platform === "linux" ? "yt-dlp" : extractor.name, sha256: extractor.sha256, args: ["--version"] },
   ];
   for (const tool of tools) {
