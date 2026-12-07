@@ -18,7 +18,7 @@
     "summary": [
       {
         "profile": "small-single",
-        "display": "16 MiB · single connection",
+        "display": "single connection",
         "MiB": 16,
         "downboundMs": 415.4906000000001,
         "mdmMs": 575.5922,
@@ -31,7 +31,7 @@
       },
       {
         "profile": "single-stream",
-        "display": "64 MiB · single stream",
+        "display": "single stream",
         "MiB": 64,
         "downboundMs": 1601.3364000000001,
         "mdmMs": 1558.9429999999993,
@@ -44,7 +44,7 @@
       },
       {
         "profile": "loopback-parallel",
-        "display": "64 MiB · 8-connection loopback",
+        "display": "8-connection loopback",
         "MiB": 64,
         "downboundMs": 2509.2730999999985,
         "mdmMs": 1577.8873999999996,
@@ -57,7 +57,7 @@
       },
       {
         "profile": "bandwidth-limited",
-        "display": "64 MiB · 8 connections · 12 MiB/s each",
+        "display": "8 connections · 12 MiB/s each",
         "MiB": 64,
         "downboundMs": 2375.462900000013,
         "mdmMs": 2264.147300000004,
@@ -70,7 +70,7 @@
       },
       {
         "profile": "latency-and-bandwidth",
-        "display": "64 MiB · 8 connections · 60 ms body delay · 12 MiB/s each",
+        "display": "8 connections · 60 ms body delay · 12 MiB/s each",
         "MiB": 64,
         "downboundMs": 2155.4367000000057,
         "mdmMs": 2319.2391999999963,
@@ -1004,7 +1004,7 @@
     "summary": [
       {
         "profile": "small-single",
-        "display": "16 MiB · single connection",
+        "display": "single connection",
         "MiB": 16,
         "downboundMs": 422.5607,
         "mdmMs": 568.9786999999999,
@@ -1017,7 +1017,7 @@
       },
       {
         "profile": "single-stream",
-        "display": "64 MiB · single stream",
+        "display": "single stream",
         "MiB": 64,
         "downboundMs": 1758.0146000000004,
         "mdmMs": 1560.4961999999978,
@@ -1030,7 +1030,7 @@
       },
       {
         "profile": "loopback-parallel",
-        "display": "64 MiB · 8-connection loopback",
+        "display": "8-connection loopback",
         "MiB": 64,
         "downboundMs": 1934.2296999999962,
         "mdmMs": 1209.913099999998,
@@ -1043,7 +1043,7 @@
       },
       {
         "profile": "bandwidth-limited",
-        "display": "64 MiB · 8 connections · 12 MiB/s each",
+        "display": "8 connections · 12 MiB/s each",
         "MiB": 64,
         "downboundMs": 2180.9927000000025,
         "mdmMs": 2681.195099999997,
@@ -1056,7 +1056,7 @@
       },
       {
         "profile": "latency-and-bandwidth",
-        "display": "64 MiB · 8 connections · 60 ms body delay · 12 MiB/s each",
+        "display": "8 connections · 60 ms body delay · 12 MiB/s each",
         "MiB": 64,
         "downboundMs": 2523.5773999999947,
         "mdmMs": 3555.555699999997,

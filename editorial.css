@@ -337,3 +337,50 @@ a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,s
 .demo-frame img{display:block;width:100%;height:auto;aspect-ratio:1200/764;object-fit:contain}
 .product-demo p{font-size:11px;line-height:1.7;color:#a5afb5;margin:12px 0 0}
 @media(max-width:600px){.product-demo summary span{display:block;margin-left:0}}
+
+.release-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.release-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.7rem;
+  border: 1px solid #30363d;
+  border-radius: 999px;
+  background: #101316;
+  color: #e5e7eb;
+  font-size: 0.82rem;
+  text-decoration: none;
+}
+
+.release-check strong {
+  padding: 0.16rem 0.48rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  letter-spacing: 0.015em;
+}
+
+.release-check strong[data-state="passed"] {
+  background: #14532d;
+  color: #dcfce7;
+}
+
+.release-check strong[data-state="running"] {
+  background: #713f12;
+  color: #fef3c7;
+}
+
+.release-check strong[data-state="pending"] {
+  background: #374151;
+  color: #e5e7eb;
+}
+
+.release-check:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
