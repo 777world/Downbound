@@ -3,6 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
+const { fixtureServer } = require("../../../tests/helpers");
 const { request } = require("./http");
 const { createRequestIdentity } = require("./request-identity");
 
@@ -136,4 +137,32 @@ test("the identity preference carries the interface language", async (t) => {
     requestIdentity: createRequestIdentity({ language: "ja" }),
   });
   assert.equal(seen["accept-language"], "ja-JP,ja;q=0.9,en;q=0.8");
+});
+
+test("an untrusted local certificate fails as a certificate error", async (t) => {
+  const fixture = await fixtureServer(t, { tls: true, size: 4096 });
+  await assert.rejects(request(`${fixture.url}/file.bin`), (error) => {
+    assert.equal(error.code, "CERTIFICATE_ERROR");
+    assert.equal(error.retryable, false);
+    assert.equal(typeof error.certificateCode, "string");
+    assert.match(error.message, /certificate/i);
+    return true;
+  });
+});
+
+test("turning system certificate trust off still verifies the bundled roots", async (t) => {
+  const fixture = await fixtureServer(t, { tls: true, size: 4096 });
+  await assert.rejects(
+    request(`${fixture.url}/file.bin`, { trustSystemCertificates: false }),
+    (error) => error.code === "CERTIFICATE_ERROR",
+  );
+});
+
+test("a supplied CA makes the same connection usable", async (t) => {
+  const fixture = await fixtureServer(t, { tls: true, size: 4096 });
+  const { response } = await request(`${fixture.url}/file.bin`, {
+    requestOptions: { ca: fixture.cert },
+  });
+  assert.equal(response.statusCode, 200);
+  await drain(response);
 });

@@ -18,6 +18,7 @@ const OPTIONS = [
   "filenameExplicit",
   "headers",
   "requestIdentity",
+  "trustSystemCertificates",
   "playbackSourceType",
   "playbackAudioUrl",
   "requirePlaybackAudio",

@@ -316,6 +316,8 @@
   "settings.tab.media": "Médias / outils",
   "settings.transfer.title": "Comportement des transferts",
   "settings.transfer.description": "Choisissez comment Downbound démarre, se connecte et récupère.",
+  "settings.certificateTrust.title": "Faire confiance aux certificats du magasin Windows",
+  "settings.certificateTrust.description": "Lorsque cette option est activée, les téléchargements HTTPS font aussi confiance aux certificats installés dans Windows, afin que les connexions analysées par un antivirus ou un réseau d'entreprise puissent fonctionner. Désactivez-la pour ne faire confiance qu'aux certificats fournis avec l'application.",
   "settings.browserIdentity.title": "S'identifier comme Downbound plutôt qu'un navigateur",
   "settings.browserIdentity.description": "Les téléchargements directs envoient par défaut une identité de navigateur afin que davantage de serveurs les acceptent. Activez ceci pour identifier l'application comme Downbound. Les téléchargements transmis depuis votre navigateur conservent toujours l'identité du navigateur.",
   "settings.autoStart.title": "Démarrer immédiatement les nouveaux téléchargements",

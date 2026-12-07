@@ -691,6 +691,8 @@ class DownloadManager extends EventEmitter {
         language: this.settings.language,
         chromeVersion: process.versions.chrome,
       }),
+      trustSystemCertificates:
+        this.settings.trustSystemCertificates !== false,
       tempPath: this.workPath(item),
       reserveTarget: this.createTargetReservation(item, queueSettings),
     };

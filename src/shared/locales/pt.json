@@ -369,6 +369,8 @@
   "settings.clipboardMonitor.title": "Monitorar as ligações da área de transferência",
   "settings.clipboardMonitor.description": "Verifique se existem links de download suportados cerca de uma vez por segundo. O Downbound só lê o texto da área de transferência enquanto isto estiver activo.",
   "settings.transfer.description": "Escolha como Downbound começa, conecta e recupera.",
+  "settings.certificateTrust.title": "Confiar nos certificados do repositório do Windows",
+  "settings.certificateTrust.description": "Quando ativado, os downloads HTTPS também confiam nos certificados instalados no Windows, para que as ligações verificadas por antivírus ou inspecionadas por uma rede corporativa possam funcionar. Desative para confiar apenas nos certificados incluídos com a aplicação.",
   "settings.browserIdentity.title": "Identificar-se como Downbound em vez de um navegador",
   "settings.browserIdentity.description": "Os downloads diretos enviam uma identidade de navegador por padrão para que mais servidores os aceitem. Ative isto para identificar o aplicativo como Downbound. Os downloads enviados pelo navegador mantêm sempre a identidade do navegador.",
   "settings.autoStart.title": "Iniciar os novos downloads imediatamente",

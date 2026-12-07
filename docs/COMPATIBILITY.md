@@ -17,6 +17,7 @@ machine. A row without evidence does not belong in this table.
 | --- | --- | --- | --- | --- |
 | Direct download with no caller identity | Node `http`/`https` | Sends a desktop Chromium user-agent and an interface-derived `Accept-Language` instead of the application identity | `src/main/engine/http.test.js`, `src/main/engine/request-identity.test.js` | 2026-12-06 |
 | Wikimedia Commons provider download | Node `https` | Keeps the identifiable application user-agent; the provider flow never receives the browser identity | `src/main/engine/public-transfer-policy.test.js` | 2026-12-06 |
+| HTTPS with a certificate the device does not trust | Node `https` | Refused with `CERTIFICATE_ERROR`, naming the certificate problem; no bytes are published | `src/main/engine/http.test.js`, `src/main/engine/tls-certificates.test.js` | 2026-12-06 |
 
 ## Baseline test suite
 
@@ -46,3 +47,18 @@ post-install steps npm 11 no longer runs implicitly
 Limitations of this record: one machine, one run. It is not evidence about any
 individual website, transfer speed, or a Windows certificate store modified by a
 third-party TLS inspector.
+
+## Windows certificate store (manual check)
+
+The certificate bundle is assembled from the runtime's roots plus the ones
+installed on the device, and that assembly is unit-tested. Whether a specific
+antivirus product's root is readable is a property of the machine, so it stays a
+manual check:
+
+1. Install the TLS-inspecting product (or add a test root to *Trusted Root
+   Certification Authorities* with `certutil -addstore Root <file>.cer`).
+2. Keep **Settings → Downloads → Trust certificates from the Windows store** on
+   and download an HTTPS file. The transfer should complete.
+3. Turn the setting off and retry. The download should fail with a
+   `CERTIFICATE_ERROR` that names the certificate problem.
+4. Remove the test root with `certutil -delstore Root <thumbprint>`.

@@ -1,5 +1,10 @@
 const { isSensitiveHeader } = require("../utils/sensitive-headers");
 const { DEFAULT_IDENTITY, identityHeaders } = require("./request-identity");
+const {
+  caBundle,
+  certificateError,
+  isCertificateError,
+} = require("./tls-certificates");
 const http = require("node:http");
 const https = require("node:https");
 const { validateUrl } = require("./utils");
@@ -40,6 +45,25 @@ const COMMONS_AGENT = new https.Agent({
   scheduling: "lifo", lookup: createPublicLookup(),
 });
 const COMMONS_USER_AGENT = `Downbound/${require("../../../package.json").version} (${require("../../../package.json").homepage})`;
+// Agents that also trust roots installed on this device. Built lazily so a
+// machine with an unreadable store keeps the bundled roots unchanged.
+const TRUSTED_AGENTS = new Map();
+function trustedAgent(protocol) {
+  if (!TRUSTED_AGENTS.has(protocol)) {
+    const Agent = protocol === "https:" ? https.Agent : http.Agent;
+    TRUSTED_AGENTS.set(
+      protocol,
+      new Agent({
+        keepAlive: true,
+        maxSockets: MAX_CONNECTIONS_PER_ORIGIN,
+        maxFreeSockets: 8,
+        scheduling: "lifo",
+        ...(protocol === "https:" ? { ca: caBundle() } : {}),
+      }),
+    );
+  }
+  return TRUSTED_AGENTS.get(protocol);
+}
 
 function httpError(status, detail = "", retryAfterMs = 0) {
   const error = new Error(`HTTP ${status}${detail ? `: ${detail}` : ""}`);
@@ -74,6 +98,7 @@ async function request(
     referer,
     refererScope,
     requestIdentity,
+    trustSystemCertificates = true,
   } = {},
 ) {
   let refererValue;
@@ -124,7 +149,9 @@ async function request(
           agent: restricted ? (networkPolicy === "commons-public" ? COMMONS_AGENT : PUBLIC_AGENT) :
             requestOptions.ca || requestOptions.cert || requestOptions.key
               ? undefined
-              : AGENTS[parsed.protocol],
+              : trustSystemCertificates === false
+                ? AGENTS[parsed.protocol]
+                : trustedAgent(parsed.protocol),
           ...requestOptions,
           // Keep receive buffers bounded while reducing fragmented response reads.
           highWaterMark: requestOptions.highWaterMark ?? 256 * 1024,
@@ -187,7 +214,7 @@ async function request(
       req.end();
     }).catch((error) => {
       release();
-      throw error;
+      throw isCertificateError(error) ? certificateError(error) : error;
     });
     response.retryAfterMs = retryDelay(response.headers["retry-after"]);
     if ((networkPolicy === "commons-public" || networkPolicy?.startsWith("reddit-public:")) && [429, 503].includes(response.statusCode))

@@ -18,6 +18,12 @@
     "description": "settings.browserIdentity.description"
   },
   {
+    "id": "settings.certificateTrust.title",
+    "key": "settings.certificateTrust.title",
+    "section": "downloads",
+    "description": "settings.certificateTrust.description"
+  },
+  {
     "id": "settings.maxDownloads.title",
     "key": "settings.maxDownloads.title",
     "section": "downloads",

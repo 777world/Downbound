@@ -26,6 +26,9 @@ test("settings return validated defaults, execute behavioral hooks, persist thro
   // Direct downloads identify as a browser unless the user opts out.
   assert.equal(service.get("identifyAsDownbound"), false);
   await assert.rejects(service.set("identifyAsDownbound", "yes"), /on or off/);
+  // The Windows certificate store is trusted unless the user opts out.
+  assert.equal(service.get("trustSystemCertificates"), true);
+  await assert.rejects(service.set("trustSystemCertificates", "yes"), /on or off/);
   await service.set("maxConcurrentDownloads", 5);
   await service.set("theme", "midnight");
   await service.set("defaultDownloadPath", path.join(dir, "new-folder"));

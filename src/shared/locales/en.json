@@ -369,6 +369,8 @@
   "settings.clipboardMonitor.title": "Monitor clipboard links",
   "settings.clipboardMonitor.description": "Check for supported download links about once a second. Downbound reads clipboard text only while this is enabled.",
   "settings.transfer.description": "Choose how Downbound starts, connects, and recovers.",
+  "settings.certificateTrust.title": "Trust certificates from the Windows store",
+  "settings.certificateTrust.description": "When on, HTTPS downloads also trust certificates installed in Windows, so connections scanned by antivirus software or inspected by a corporate network can work. Turn off to trust only the certificates bundled with the app.",
   "settings.browserIdentity.title": "Identify as Downbound instead of a browser",
   "settings.browserIdentity.description": "Direct downloads send a browser identity by default so more servers accept them. Turn this on to identify the app as Downbound instead. Downloads sent from your browser always keep the browser's identity.",
   "settings.autoStart.title": "Start new downloads immediately",

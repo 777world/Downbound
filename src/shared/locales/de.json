@@ -369,6 +369,8 @@
   "settings.clipboardMonitor.title": "Überwachungs-Zwischenabdeckungen",
   "settings.clipboardMonitor.description": "Achten Sie etwa einmal pro Sekunde auf unterstützte Download-Links. Downbound liest den Zwischenablagetext nur, solange dieser aktiviert ist.",
   "settings.transfer.description": "Wählen Sie aus, wie Downbound startet, verbindet und wiederhergestellt wird.",
+  "settings.certificateTrust.title": "Zertifikaten aus dem Windows-Speicher vertrauen",
+  "settings.certificateTrust.description": "Wenn aktiviert, vertrauen HTTPS-Downloads auch in Windows installierten Zertifikaten, damit von Antivirensoftware oder einem Unternehmensnetzwerk geprüfte Verbindungen funktionieren können. Deaktivieren Sie dies, um nur den mitgelieferten Zertifikaten zu vertrauen.",
   "settings.browserIdentity.title": "Als Downbound statt als Browser ausweisen",
   "settings.browserIdentity.description": "Direkte Downloads senden standardmäßig eine Browser-Kennung, damit mehr Server sie annehmen. Aktivieren Sie dies, um die App stattdessen als Downbound auszuweisen. Aus dem Browser übergebene Downloads behalten immer die Identität Ihres Browsers.",
   "settings.autoStart.title": "Starten Sie sofort neue Downloads",

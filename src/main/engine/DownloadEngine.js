@@ -109,6 +109,7 @@ class DownloadEngine extends EventEmitter {
     this.timeout = options.timeout || 30000;
     this.requestOptions = options.requestOptions || {};
     this.requestIdentity = options.requestIdentity;
+    this.trustSystemCertificates = options.trustSystemCertificates !== false;
     this.networkPolicy = options.networkPolicy;
     this.debridExpectedSize=options.debridExpectedSize;
     if(this.networkPolicy==="debrid-private"&&(!Number.isSafeInteger(this.debridExpectedSize)||this.debridExpectedSize<=0))throw Error("Invalid private Debrid size.");
@@ -144,6 +145,7 @@ class DownloadEngine extends EventEmitter {
       signal: this.controller.signal,
       requestOptions: this.requestOptions,
       requestIdentity: this.requestIdentity,
+      trustSystemCertificates: this.trustSystemCertificates,
       networkPolicy: this.networkPolicy,
       budget: this.requestBudget,
     });
@@ -155,6 +157,7 @@ class DownloadEngine extends EventEmitter {
         signal: this.controller.signal,
         requestOptions: this.requestOptions,
         requestIdentity: this.requestIdentity,
+        trustSystemCertificates: this.trustSystemCertificates,
         networkPolicy: this.networkPolicy,
         budget: this.requestBudget,
       });
@@ -260,6 +263,7 @@ class DownloadEngine extends EventEmitter {
           timeout: this.timeout,
           requestOptions: this.requestOptions,
           requestIdentity: this.requestIdentity,
+          trustSystemCertificates: this.trustSystemCertificates,
           networkPolicy: this.networkPolicy,
         }))) ||
       null;
@@ -558,6 +562,7 @@ class DownloadEngine extends EventEmitter {
       signal: this.controller.signal,
       requestOptions: this.requestOptions,
       requestIdentity: this.requestIdentity,
+      trustSystemCertificates: this.trustSystemCertificates,
       networkPolicy: this.networkPolicy,
       budget: this.requestBudget,
     });

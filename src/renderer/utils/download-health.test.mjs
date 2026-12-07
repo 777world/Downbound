@@ -11,6 +11,7 @@ const cases=[
  ["source page",{errorCode:"SOURCE_PAGE"},"healthSourcePage"],
  ["playback expired",{errorCode:"PLAYBACK_EXPIRED"},"healthPlaybackExpired"],
  ["explicit browser authentication",{errorCode:"AUTH_REQUIRED"},"healthAuth"],
+ ["untrusted certificate",{errorCode:"CERTIFICATE_ERROR"},"healthTls"],
  ["TLS failure",{errorCode:"ERR_TLS_CERT_ALTNAME_INVALID",error:"403"},"healthTls"],
  ["destination conflict",{errorCode:"EEXIST"},"healthDestinationConflict"],
  ["connection reset",{errorCode:"ECONNRESET"},"healthRetry"],

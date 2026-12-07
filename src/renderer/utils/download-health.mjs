@@ -12,7 +12,7 @@ const categories = new Map([
   ["ERR_STREAM_PREMATURE_CLOSE","healthRetry"], ["ECONNREFUSED","healthRetry"],
   ["ENOTFOUND","healthRetry"], ["EAI_AGAIN","healthRetry"],
   ["ENETUNREACH","healthRetry"], ["EHOSTUNREACH","healthRetry"],
-  ["CERT_HAS_EXPIRED","healthTls"], ["DEPTH_ZERO_SELF_SIGNED_CERT","healthTls"],
+  ["CERTIFICATE_ERROR","healthTls"], ["CERT_HAS_EXPIRED","healthTls"], ["DEPTH_ZERO_SELF_SIGNED_CERT","healthTls"],
   ["SELF_SIGNED_CERT_IN_CHAIN","healthTls"], ["UNABLE_TO_VERIFY_LEAF_SIGNATURE","healthTls"],
   ["UNABLE_TO_GET_ISSUER_CERT_LOCALLY","healthTls"], ["ERR_TLS_CERT_ALTNAME_INVALID","healthTls"],
   ["CAPTION_RATE_LIMIT","healthThrottled"]

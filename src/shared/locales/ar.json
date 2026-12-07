@@ -316,6 +316,8 @@
   "settings.tab.media": "الوسائط / الأدوات",
   "settings.transfer.title": "سلوك النقل",
   "settings.transfer.description": "اختر كيف يبدأ Downbound ويتصل ويتعافى.",
+  "settings.certificateTrust.title": "الثقة بشهادات مخزن Windows",
+  "settings.certificateTrust.description": "عند التفعيل، تثق تنزيلات HTTPS أيضًا بالشهادات المثبَّتة في Windows، كي تعمل الاتصالات التي يفحصها برنامج مكافحة الفيروسات أو شبكة مؤسسية. عطّل هذا الخيار للثقة بالشهادات المرفقة مع التطبيق فقط.",
   "settings.browserIdentity.title": "التعريف باسم Downbound بدلاً من المتصفح",
   "settings.browserIdentity.description": "ترسل التنزيلات المباشرة هوية متصفح افتراضيًا كي تقبلها مزيد من الخوادم. فعّل هذا الخيار لتعريف التطبيق باسم Downbound. تحتفظ التنزيلات المرسلة من متصفحك دائمًا بهوية المتصفح.",
   "settings.autoStart.title": "بدء التنزيلات الجديدة فورًا",

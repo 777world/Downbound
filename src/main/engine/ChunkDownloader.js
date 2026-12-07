@@ -422,6 +422,7 @@ class ChunkDownloader extends DownloadEngine {
         signal,
         requestOptions: this.requestOptions,
         requestIdentity: this.requestIdentity,
+        trustSystemCertificates: this.trustSystemCertificates,
         networkPolicy: this.networkPolicy,
         budget: this.requestBudget,
         connectionDemand: Math.min(this.workerCount, this.segmentCount),
