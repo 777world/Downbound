@@ -2,13 +2,19 @@
 
 Evidence is separated by scope. Local tests are not installer acceptance or hosted CI certification.
 
+## 1.0.6 candidate — local Windows verification
+
+The complete local `npm test` suite passed 1,074 tests with zero failures on December 7, 2026, using Node 24.20.0. This includes the MEGA long-stream timeout, interrupted-range recovery, retry exhaustion, source-error propagation, filesystem publication fallback and bandwidth-limit cases. The run used the pinned Windows FFmpeg and Playwright dependencies. It does not certify the installer, hosted CI, every browser or live media provider.
+
+The candidate has not been published. Check the linked GitHub Actions runs and exact release asset checksums before describing it as an official release.
+
 | Check | Recorded evidence |
 | --- | --- |
-| Local regression | 759 passed, 0 failed, 0 skipped; November 30, 2026 development run |
-| Locale audit | 1,142/1,142 keys in each of seven languages; no missing, empty or mismatched placeholders |
+| Local regression | 1,074 passed, 0 failed; December 7, 2026 Windows development run |
+| Locale audit | 1,199/1,199 keys in each of seven languages; no missing, empty or mismatched placeholders |
 | Historical browser image batch | 52/52 source SHA-256 matches across two batches; [report](benchmarks/browser-image-gallery.json) |
 | Historical social transfers | Four completed public-video transfers; [report](benchmarks/social-media-acceptance.json) |
-| Historical controlled HTTP comparisons | 102 recorded transfer rows; [methodology](PERFORMANCE_BENCHMARKS.md) |
+| Current MDM head-to-head | 100/100 outputs passed size and SHA-256 verification across two five-workload matrices; [methodology and raw reports](PERFORMANCE_BENCHMARKS.md) |
 
 Local regression and locale counts are recorded development results, not hosted verification of the current commit. Historical records identify their own test conditions and candidates.
 
@@ -21,9 +27,9 @@ On a prepared Windows development machine:
 
 See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 
-## Current published release: 1.0.2
+## Current published release: 1.0.5
 
-The [Windows verification run](https://github.com/777world/Downbound/actions/runs/46959123333) passed 899 automated tests with zero failures or skips, plus dependency and secret checks, installer lifecycle, portable runtime and executable branding checks. The [source checks](https://github.com/777world/Downbound/actions/runs/46959123227) also passed.
+The [official release](https://github.com/777world/Downbound/releases/tag/v1.0.5) is the current published build. Its verification evidence remains attached to its release and workflow history; the local v1.0.6 results above are not a substitute for hosted checks.
 
 The [publication run](https://github.com/777world/Downbound/actions/runs/46964740510) verified the retained artifact and uploaded asset digests before publishing. The [official release](https://github.com/777world/Downbound/releases/tag/v1.0.2) includes checksums and measured results. These checks do not certify every live provider, real browser combination or cross-version upgrade.
 

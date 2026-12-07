@@ -60,10 +60,43 @@ test("Media Studio IPC resolves the Witanime watch URL through generic discovery
       mediaTools: {},
     },
   });
-  const result = await handlers["media:get-formats"](url, "witanime-regression");
+  const response = await handlers["media:get-formats"](url, "witanime-regression");
+  assert.equal(response.ok, true);
+  const result = response.value;
   assert.equal(result.extractor, "Universal Website Grabber");
   assert.equal(result.formats.length, 1);
   assert.ok(result.analysisId);
+});
+
+test("Media Studio IPC returns a safe retryable failure envelope", async () => {
+  const manager = new EventEmitter();
+  manager.getAll = () => [];
+  const handlers = createHandlers({
+    services: {
+      manager,
+      settings: { getAll: () => ({}), get: () => undefined },
+      mediaDetector: {
+        async getFormats() {
+          throw Object.assign(new Error("https://cdn.example/video?token=private"), {
+            code: "PROVIDER_EXTRACTION_FAILED",
+            cause: Object.assign(new Error("socket timeout"), { code: "ETIMEDOUT" }),
+          });
+        },
+      },
+      mediaTools: {},
+    },
+  });
+
+  const result = await handlers["media:get-formats"]("https://media.example/watch", "failed-request");
+  assert.deepEqual(result, {
+    ok: false,
+    error: {
+      code: "MEDIA_NETWORK_FAILURE",
+      message: "Downbound could not reach the media source. Check your connection and try again.",
+      retryable: true,
+    },
+  });
+  assert.doesNotMatch(JSON.stringify(result), /cdn\.example|token=private/);
 });
 
 test("playlist extraction streams more than 1,000 entries and preserves YouTube IDs", async () => {
@@ -394,7 +427,9 @@ test("TikTok, Facebook, and Instagram thumbnails queue with clean names and sour
       active: true,
       source: "chrome",
     });
-    const result = await handlers["media:get-formats"](entry.url);
+    const response = await handlers["media:get-formats"](entry.url);
+    assert.equal(response.ok, true);
+    const result = response.value;
     await handlers["media:download-thumbnail"]({
       analysisId: result.analysisId,
       thumbnailId: result.thumbnails[0].id,

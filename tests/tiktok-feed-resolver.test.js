@@ -7,6 +7,35 @@ test("explicit TikTok share target accepts only exact HTTPS video permalinks",()
  for(const input of ["",feed,"https://vm.tiktok.com/test","http://www.tiktok.com/@creator/video/7653601301460159764","https://www.tiktok.com.evil.test/@creator/video/7653601301460159764","https://user:pw@www.tiktok.com/@creator/video/7653601301460159764","https://www.tiktok.com:444/@creator/video/7653601301460159764","javascript:alert(1)","/@creator/video/7653601301460159764","https://www.tiktok.com/@creator/photo/7653601301460159764"])assert.equal(tiktokSharePost(input,feed),null,input);
  assert.equal(tiktokSharePost(post,"https://example.com"),null);
 });
+test("the TikTok permalink picker uses exact embedded renditions without a fetch or bridge lookup", {timeout:30000}, async t => {
+ const browser = await chromium.launch({channel:"chromium",headless:true});
+ t.after(() => browser.close());
+ const page = await browser.newPage({viewport:{width:900,height:600}});
+ const stream = "https://v16.tiktokcdn.com/exact.mp4";
+ const item = {id:post.split("/").at(-1),author:{uniqueId:"creator"},video:{playAddr:stream,width:720,height:1280}};
+ const data = JSON.stringify({__DEFAULT_SCOPE__:{"webapp.video-detail":{statusCode:0,itemInfo:{itemStruct:item}}}});
+ await page.route("**/*", route => route.request().isNavigationRequest() ? route.fulfill({
+  contentType: "text/html",
+  body: `<video style="width:400px;height:480px"></video><script type="application/json" id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${data}</script>`,
+ }) : route.abort());
+ await page.goto(post);
+ await page.evaluate(() => {
+  const attach = Element.prototype.attachShadow;
+  Element.prototype.attachShadow = function(options) { return attach.call(this,{...options,mode:"open"}); };
+  const video = document.querySelector("video");
+  Object.defineProperties(video,{paused:{get:()=>false},ended:{get:()=>false},readyState:{get:()=>4},currentSrc:{get:()=>"blob:https://www.tiktok.com/current"}});
+  window.lookups = [];
+  window.fetch = async () => { window.lookups.push("fetch"); throw new Error("Unexpected fetch"); };
+  window.chrome = {storage:{local:{get:async()=>({})},onChanged:{addListener(){}}},runtime:{getURL:p=>p,sendMessage:async message=>{window.lookups.push(message);return {success:true,id:"fixture"}}}};
+ });
+ for (const file of ["social-links.js","overlay-preferences.js","injector.js"])
+  await page.addScriptTag({path:path.join(__dirname,"../src/extension",file)});
+ await page.getByRole("button",{name:"Send media to Downbound"}).click();
+ await page.getByRole("button",{name:/1280p.*Quick download/}).click();
+ const lookups = await page.evaluate(() => window.lookups);
+ assert.equal(lookups.some(call => call === "fetch" || call.type === "downbound:resolve-playback"), false);
+ assert.ok(lookups.some(call => call.type === "download" && call.playback?.streamUrl === stream && call.playback?.postUrl === post));
+});
 test("real overlay fallback requires explicit paste and click; reused source invalidates selection",{timeout:30000},async t=>{
  const browser=await chromium.launch({channel:"chromium",headless:true});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:900,height:600}});

@@ -72,6 +72,35 @@
       .join("; ");
   }
 
+  // A redirect chain can need another host's cookies, which a single Cookie
+  // header cannot express. The desktop keeps this list in memory only and
+  // attaches each cookie to the hops its own domain and path allow.
+  function cookieJarFrom(cookies) {
+    return (Array.isArray(cookies) ? cookies : [])
+      .slice(0, 200)
+      .filter(
+        (cookie) =>
+          cookie &&
+          typeof cookie.name === "string" &&
+          cookie.name &&
+          typeof cookie.value === "string" &&
+          typeof cookie.domain === "string" &&
+          cookie.domain,
+      )
+      .map(
+        ({ name, value, domain, path, secure, httpOnly, hostOnly, expirationDate }) => ({
+          name,
+          value,
+          domain,
+          path: path || "/",
+          secure: secure === true,
+          hostOnly: hostOnly !== false,
+          ...(httpOnly === true ? { httpOnly: true } : {}),
+          ...(Number.isFinite(expirationDate) ? { expirationDate } : {}),
+        }),
+      );
+  }
+
   const filename = (item, url) => {
     // Chrome normally supplies an absolute path; Firefox may supply a name.
     const nativeName = String(item.filename || "")
@@ -230,6 +259,7 @@
 
     async metadata(item, url, privateContext, siteCookies) {
       const headers = {};
+      let jar;
       if (!privateContext && !item.referrer && this.api.tabs?.query) {
         try {
           const [tab] = await this.api.tabs.query({
@@ -260,6 +290,8 @@
           });
           const cookie = cookieHeader(cookies);
           if (cookie) headers.Cookie = cookie;
+          jar = cookieJarFrom(cookies);
+          if (!jar.length) jar = undefined;
         } catch (error) {
           if (privateContext)
             throw new Error(
@@ -269,7 +301,7 @@
           // A normal handoff can still succeed without cookies.
         }
       }
-      return { headers, siteCookies };
+      return { headers, siteCookies, cookieJar: jar };
     }
 
     async created(item) {
@@ -302,7 +334,7 @@
         await this.save();
         await this.pause(entry);
         await this.save();
-        const { headers, siteCookies } = await this.metadata(
+        const { headers, siteCookies, cookieJar: jar } = await this.metadata(
           item,
           url,
           privateContext,
@@ -327,6 +359,7 @@
           headers,
           page: validUrl(item.referrer) ? item.referrer : undefined,
           includeSiteCookies: siteCookies,
+          ...(jar ? { cookieJar: jar } : {}),
           ...(isPrivate ? { privateSession: true } : {}),
           mimeType: item.mime || item.mimeType || null,
           intercepted: true,
@@ -532,6 +565,6 @@
 
   globalThis.DownboundDownloadInterceptor = Object.assign(
     DownboundDownloadInterceptor,
-    { getCookies, cookieHeader },
+    { getCookies, cookieHeader, cookieJarFrom },
   );
 })();

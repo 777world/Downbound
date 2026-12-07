@@ -386,6 +386,7 @@ const methods = {
       this.pausedEngines.delete(id);
     } else {
       item.status = "cancelled";
+      delete item.preserveHttpProgress;
       item.speed = 0;
       item.eta = null;
       this.forgetSession(item);

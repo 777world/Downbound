@@ -434,7 +434,7 @@ const validUrl = (value) => {
 const validPairingKey = (value) => /^[a-f0-9]{64}$/i.test(value || "");
 const hasHeader = (headers, name) =>
   Object.keys(headers || {}).some((key) => key.toLowerCase() === name);
-async function withSiteCookies(url, headers = {}, context = {}) {
+async function withSiteCookies(url, headers = {}, context = {}, onCookies) {
   if (hasHeader(headers, "cookie") || !api.cookies?.getAll) return headers;
   try {
     const { includeSiteCookies } =
@@ -449,6 +449,10 @@ async function withSiteCookies(url, headers = {}, context = {}) {
       url,
       context,
     );
+    if (typeof onCookies === "function")
+      onCookies(
+        globalThis.DownboundDownloadInterceptor.cookieJarFrom(cookies),
+      );
     const cookie = globalThis.DownboundDownloadInterceptor.cookieHeader(cookies);
     if (!cookie) return headers;
     return { ...headers, Cookie: cookie };
@@ -924,6 +928,10 @@ function request(message) {
             message.url,
             outgoing.headers,
             cookieContext,
+            (jar) => {
+              // Per-host cookies for redirect hops; never a shared header.
+              if (jar?.length) outgoing.cookieJar = jar;
+            },
           ),
         };
         checkDeadline();
@@ -1057,13 +1065,14 @@ async function scanWebsiteResources(message,includeEvidence=false){
  }));
  const latest=await api.tabs.get(tab.id).catch(()=>null);
  if(!latest||latest.incognito||latest.url!==tab.url||!extensionEnabled)throw Error("The source tab changed. Scan again.");
+ const availableScans=scans.filter(Boolean);
  const items=[],sessions=[],seen=new Set();
- for(const scan of scans.filter(Boolean)){
+ for(const scan of availableScans){
   for(const s of (scan.sessions||[]).slice(0,60)){
    const rawTracks=(Array.isArray(s.mseEvidence)?s.mseEvidence:[]).slice(0,12).filter(t=>Array.isArray(t.urls)&&typeof t.mime==="string");
    const evidence=websiteEvidence(tab.id,scan.frameId,scan.documentId,rawTracks);
    const {mseEvidence,...safe}=s;
-   sessions.push({...safe,frameId:scan.frameId,tracks:evidence.tracks.filter(t=>t.urls.length).map(t=>({kind:t.kind,confirmed:t.urls.length})),canMatch:!s.protected&&s.active&&evidence.eligible,...(includeEvidence?{evidence,page:scan.page}:{})});
+   sessions.push({...safe,frameId:scan.frameId,tracks:evidence.tracks.filter(t=>t.urls.length).map(t=>({kind:t.kind,confirmed:t.urls.length})),canMatch:!s.protected&&!s.failed&&s.active&&evidence.eligible,...(includeEvidence?{evidence,page:scan.page}:{})});
   }
   for(const x of (scan.items||[]).slice(0,200)){
    if(!validUrl(x.url)||typeof x.id!=="string"||x.id.length>8250||!["file","media"].includes(x.kind)||seen.has(x.url))continue;
@@ -1072,7 +1081,15 @@ async function scanWebsiteResources(message,includeEvidence=false){
    items.push({...x,label:String(x.label||"Resource").slice(0,100),frameId:scan.frameId,page:scan.page});
   }
  }
- return {page:tab.url,items,sessions,truncated:scans.some(x=>x?.truncated)||items.length>=200};
+ const canAnalyzePublic = new URL(tab.url).protocol === "https:" && Boolean(scans[0]) && !sessions.some(session=>session.protected===true||session.failed===true);
+ return {page:tab.url,items,sessions,canAnalyzePublic,scanUnavailable:availableScans.length===0,truncated:availableScans.some(x=>x.truncated)||items.length>=200};
+}
+async function analyzeWebsitePage(message) {
+ if (!Number.isSafeInteger(message.tabId) || message.tabId < 0 || typeof message.page !== "string" || message.page.length > 8192)
+  throw Error("Choose a current website tab to analyze.");
+ const scan = await scanWebsiteResources(message);
+ if (!scan.canAnalyzePublic) throw Error("Public analysis is unavailable for this page. Scan it again in the browser.");
+ return request({type:"download",kind:"media",url:scan.page,page:scan.page,tabId:message.tabId,includeSiteCookies:false,privateSession:false});
 }
 async function queueWebsiteMse(message){
  if(![60,300,900,1800,3600].includes(message.liveRecordingSeconds))throw Error("Choose a supported live recording duration.");
@@ -1408,6 +1425,7 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
       return { success: Number.isInteger(downloadId), browserManaged: true };
     }
     if(message.type==="website-scan"&&ui)return scanWebsiteResources(message);
+    if(message.type==="website-analyze"&&ui)return analyzeWebsitePage(message);
     if(message.type==="website-queue"&&ui)return queueWebsiteResources(message);
     if(message.type==="website-mse"&&ui)return queueWebsiteMse(message);
     if(message.type==="image-batch"&&ui)return queueImageBatch(message);
@@ -1723,6 +1741,7 @@ async function downloadFromContext(info, tab) {
       return;
     }
     const frameId = info.frameId ?? 0;
+    let cookieJar;
     const headers = await withSiteCookies(
       playback.streamUrl,
       {
@@ -1730,6 +1749,9 @@ async function downloadFromContext(info, tab) {
         Referer: post,
       },
       { pageUrl: post, tabId: tab.id, frameId },
+      (jar) => {
+        if (jar?.length) cookieJar = jar;
+      },
     );
     await request({
       type: "download",
@@ -1741,6 +1763,7 @@ async function downloadFromContext(info, tab) {
       tabId: tab.id,
       frameId,
       headers,
+      ...(cookieJar ? { cookieJar } : {}),
     });
     return;
   }

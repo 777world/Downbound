@@ -12,6 +12,8 @@ const fs = require("node:fs/promises");
 const { sftpSource, validateSftpAuth } = require("./sftp-session");
 const { mirrorPlan } = require("./mirror-plan");
 const { isMegaShare, canonicalMegaUrl, splitMegaKey, redactMegaKey } = require("./mega-links");
+const { createRequestIdentity } = require("./request-identity");
+const { normalizeCookieJar } = require("./cookie-jar");
 const loadMegaShare = (...args) => require("./MegaDownloader").loadMegaShare(...args);
 const {
   validateUrl,
@@ -145,6 +147,8 @@ class DownloadManager extends EventEmitter {
     this.rememberedSessions = new Set();
     this.sftpAuths = new Map();
     this.megaKeys = new Map();
+    // Browser cookies for a live job only; never persisted or logged.
+    this.cookieJars = new Map();
     this.megaVaulted = new Set();
     this.running = new Map();
     this.pausedEngines = new Map();
@@ -578,6 +582,8 @@ class DownloadManager extends EventEmitter {
       if (remembered) this.rememberedSessions.add(item.id);
     }
     if (megaShare) await this.rememberMegaKey(item, megaShare.key);
+    const cookieJar = normalizeCookieJar(input.cookieJar);
+    if (cookieJar) this.cookieJars.set(item.id, cookieJar);
     this.items.set(item.id, item);
     if (sftpAuth) this.sftpAuths.set(item.id, sftpAuth);
     this.persist(item);
@@ -683,6 +689,16 @@ class DownloadManager extends EventEmitter {
         queueSettings.maxConcurrentDownloads || this.settings.maxConcurrentDownloads || 3,
       ),
       speedLimit: this.limitFor(item),
+      // The identity preference is trusted app configuration, not a per-job
+      // renderer option. Browser hand-offs still forward their own headers.
+      requestIdentity: createRequestIdentity({
+        identifyAsDownbound: this.settings.identifyAsDownbound === true,
+        language: this.settings.language,
+        chromeVersion: process.versions.chrome,
+      }),
+      trustSystemCertificates:
+        this.settings.trustSystemCertificates !== false,
+      cookieJar: this.cookieJars.get(item.id),
       tempPath: this.workPath(item),
       reserveTarget: this.createTargetReservation(item, queueSettings),
     };
@@ -705,8 +721,10 @@ class DownloadManager extends EventEmitter {
     engine.on("status", (_id, status, data = {}) => {
       this.flushProgress();
       if (status === "cancelled") {
+        delete item.preserveHttpProgress;
         this.forgetSession(item);
         this.forgetMegaKey(item);
+        this.cookieJars.delete(item.id);
       }
       if (status === "cancelled" && item.playbackRequired) {
         delete item.playbackUrl;
@@ -725,6 +743,7 @@ class DownloadManager extends EventEmitter {
     });
     engine.on("complete", (_id, data) => {
       this.flushProgress();
+      delete item.preserveHttpProgress;
       this.forgetSession(item);
       this.forgetMegaKey(item);
       if (item.playbackRequired) {
@@ -740,6 +759,7 @@ class DownloadManager extends EventEmitter {
         errorCode: null,
       });
       this.persist(item);
+      this.cookieJars.delete(item.id);
       this.onComplete(item.id, data);
       this.emit("complete", { id: item.id, ...data });
       this.snapshot();

@@ -533,7 +533,7 @@ class AdaptivePlaybackDownloader extends EventEmitter {
         if (task.minLength && received < task.minLength)
           throw new Error("The DASH representation is shorter than its declared initialization and index data.");
         const segmentHash = digest.digest("hex");
-        await fs.link(partialPath, finalPath);
+        await publishFile(partialPath, finalPath, `${this.id}-${task.index}`);
         await fs.rm(partialPath, { force: true });
         this.state.files[task.filename] = { sha256: segmentHash, size: received };
         this.completedSegments.add(task.index);

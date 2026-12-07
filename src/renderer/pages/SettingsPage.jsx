@@ -325,6 +325,18 @@ export default function SettingsPage({
             >
               {toggle("clipboardMonitoring")}
             </SettingRow>
+            <SettingRow searchId="settings.browserIdentity.title"
+              title={t("settings.browserIdentity.title")}
+              description={t("settings.browserIdentity.description")}
+            >
+              {toggle("identifyAsDownbound")}
+            </SettingRow>
+            <SettingRow searchId="settings.certificateTrust.title"
+              title={t("settings.certificateTrust.title")}
+              description={t("settings.certificateTrust.description")}
+            >
+              {toggle("trustSystemCertificates")}
+            </SettingRow>
             <SettingRow searchId="settings.maxDownloads.title"
               title={t("settings.maxDownloads.title")}
               description={t("settings.maxDownloads.description")}

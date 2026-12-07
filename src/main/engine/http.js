@@ -1,4 +1,11 @@
 const { isSensitiveHeader } = require("../utils/sensitive-headers");
+const { DEFAULT_IDENTITY, identityHeaders } = require("./request-identity");
+const { cookieHeaderFor } = require("./cookie-jar");
+const {
+  caBundle,
+  certificateError,
+  isCertificateError,
+} = require("./tls-certificates");
 const http = require("node:http");
 const https = require("node:https");
 const { validateUrl } = require("./utils");
@@ -39,6 +46,25 @@ const COMMONS_AGENT = new https.Agent({
   scheduling: "lifo", lookup: createPublicLookup(),
 });
 const COMMONS_USER_AGENT = `Downbound/${require("../../../package.json").version} (${require("../../../package.json").homepage})`;
+// Agents that also trust roots installed on this device. Built lazily so a
+// machine with an unreadable store keeps the bundled roots unchanged.
+const TRUSTED_AGENTS = new Map();
+function trustedAgent(protocol) {
+  if (!TRUSTED_AGENTS.has(protocol)) {
+    const Agent = protocol === "https:" ? https.Agent : http.Agent;
+    TRUSTED_AGENTS.set(
+      protocol,
+      new Agent({
+        keepAlive: true,
+        maxSockets: MAX_CONNECTIONS_PER_ORIGIN,
+        maxFreeSockets: 8,
+        scheduling: "lifo",
+        ...(protocol === "https:" ? { ca: caBundle() } : {}),
+      }),
+    );
+  }
+  return TRUSTED_AGENTS.get(protocol);
+}
 
 function httpError(status, detail = "", retryAfterMs = 0) {
   const error = new Error(`HTTP ${status}${detail ? `: ${detail}` : ""}`);
@@ -72,9 +98,13 @@ async function request(
     connectionDemand = 0,
     referer,
     refererScope,
+    requestIdentity,
+    trustSystemCertificates = true,
+    cookieJar,
   } = {},
 ) {
   let refererValue;
+  const identity = requestIdentity || DEFAULT_IDENTITY;
   const restricted = networkPolicy !== undefined;
   const validate = restricted ? value => validatePublicUrl(value, networkPolicy) : validateUrl;
   let current = validate(url);
@@ -105,6 +135,16 @@ async function request(
   applyReferer(current);
   for (let redirects = 0; redirects <= 10; redirects++) {
     signal?.throwIfAborted();
+    // A browser cookie jar scopes cookies to each hop. The forwarded single
+    // Cookie header would otherwise carry the first host's cookies into a
+    // redirect to a different host.
+    const hopHeaders = { ...forwarded };
+    if (cookieJar) {
+      for (const name of Object.keys(hopHeaders))
+        if (name.toLowerCase() === "cookie") delete hopHeaders[name];
+      const scopedCookies = cookieHeaderFor(cookieJar, current);
+      if (scopedCookies) hopHeaders.Cookie = scopedCookies;
+    }
     const parsed = new URL(current);
     const release = await budget.acquire(
       parsed.origin,
@@ -121,16 +161,23 @@ async function request(
           agent: restricted ? (networkPolicy === "commons-public" ? COMMONS_AGENT : PUBLIC_AGENT) :
             requestOptions.ca || requestOptions.cert || requestOptions.key
               ? undefined
-              : AGENTS[parsed.protocol],
+              : trustSystemCertificates === false
+                ? AGENTS[parsed.protocol]
+                : trustedAgent(parsed.protocol),
           ...requestOptions,
           // Keep receive buffers bounded while reducing fragmented response reads.
           highWaterMark: requestOptions.highWaterMark ?? 256 * 1024,
           method,
           signal,
           headers: {
-            "User-Agent": networkPolicy === "commons-public" ? COMMONS_USER_AGENT : "Downbound/2.0",
             "Accept-Encoding": "identity",
-            ...forwarded,
+            // Restricted provider flows keep their own identity: Wikimedia asks
+            // automated clients to identify the application.
+            ...(restricted ? {} : identityHeaders(hopHeaders, identity)),
+            ...hopHeaders,
+            ...(networkPolicy === "commons-public"
+              ? { "User-Agent": COMMONS_USER_AGENT }
+              : {}),
           },
         },
         (incoming) => {
@@ -179,7 +226,7 @@ async function request(
       req.end();
     }).catch((error) => {
       release();
-      throw error;
+      throw isCertificateError(error) ? certificateError(error) : error;
     });
     response.retryAfterMs = retryDelay(response.headers["retry-after"]);
     if ((networkPolicy === "commons-public" || networkPolicy?.startsWith("reddit-public:")) && [429, 503].includes(response.statusCode))
@@ -217,7 +264,13 @@ async function request(
       applyReferer(current);
       continue;
     }
-    return { response, url: current, headers: forwarded };
+    // The caller only needs the identity and validator headers. A jar-derived
+    // Cookie is scoped here and must not travel further into job state.
+    const returnedHeaders = { ...hopHeaders };
+    if (cookieJar)
+      for (const name of Object.keys(returnedHeaders))
+        if (name.toLowerCase() === "cookie") delete returnedHeaders[name];
+    return { response, url: current, headers: returnedHeaders };
   }
   throw new Error("The server redirected this download too many times.");
 }

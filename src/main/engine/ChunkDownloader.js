@@ -6,16 +6,21 @@ const { Readable } = require("node:stream");
 const { pipeline } = require("node:stream/promises");
 const { DownloadEngine } = require("./DownloadEngine");
 const {
+  PositionedRangeInterruption,
   POSITIONED_WRITE_BATCH_MIN_BYTES,
   POSITIONED_WRITE_BATCH_MAX_BYTES,
 } = require("./durable-partials");
 const { request, validateRange, httpError } = require("./http");
+const { isTransferInterruption } = require("./utils");
 const {
   MAX_FILE_CONNECTIONS,
   MAX_FILE_SEGMENTS,
 } = require("./transfer-integrity");
 
 const MAX_SEGMENT_RETRIES = 2;
+const MAX_PROGRESS_RETRIES = 12;
+const MIN_RETRY_PROGRESS_BYTES = 256 * 1024;
+const MAX_INLINE_RETRY_AFTER_MS = 5_000;
 const MIN_DYNAMIC_SPLIT_BYTES = 1024 * 1024;
 const DEFAULT_SLOW_WORKER_POLICY = Object.freeze({
   observationMs: 10_000,
@@ -25,8 +30,14 @@ const DEFAULT_SLOW_WORKER_POLICY = Object.freeze({
   ratio: 0.4,
   samples: 4,
 });
-const POSITIONED_WRITE_RATE_SAMPLE_BYTES = 2 * 1024 * 1024;
+const POSITIONED_WRITE_RATE_SAMPLE_BYTES = 512 * 1024;
+const ADAPTIVE_RECEIVE_RATE_BYTES_PER_SECOND = 1024 * 1024;
+const ADAPTIVE_POSITIONED_WRITE_BATCH_BYTES = 1024 * 1024;
 const FAST_RECEIVE_RATE_BYTES_PER_SECOND = 16 * 1024 * 1024;
+const DEFAULT_RANGE_PLANNING_TARGET_BYTES = 4 * 1024 * 1024;
+const RECOVERY_RANGE_PLANNING_TARGET_BYTES = 2.25 * 1024 * 1024;
+const RECOVERY_RANGE_MIN_BYTES_PER_WORKER = 4 * 1024 * 1024;
+const RECOVERY_RANGE_MAX_BYTES_PER_WORKER = 8 * 1024 * 1024;
 const SLOW_RATE_EWMA_ALPHA = 0.5;
 
 function positionedWriteBatchBytes(part) {
@@ -38,18 +49,19 @@ function positionedWriteBatchBytes(part) {
     return POSITIONED_WRITE_BATCH_MIN_BYTES;
 
   const elapsed = performance.now() - part.receiveStartedAt;
+  const receiveRate = elapsed > 0 ? (part.requestReceived * 1000) / elapsed : 0;
   part.positionedWriteBatchBytes =
-    elapsed > 0 &&
-    (part.requestReceived * 1000) / elapsed >=
-      FAST_RECEIVE_RATE_BYTES_PER_SECOND
+    receiveRate >= FAST_RECEIVE_RATE_BYTES_PER_SECOND
       ? POSITIONED_WRITE_BATCH_MAX_BYTES
-      : POSITIONED_WRITE_BATCH_MIN_BYTES;
+      : receiveRate >= ADAPTIVE_RECEIVE_RATE_BYTES_PER_SECOND
+        ? ADAPTIVE_POSITIONED_WRITE_BATCH_BYTES
+        : POSITIONED_WRITE_BATCH_MIN_BYTES;
   return part.positionedWriteBatchBytes;
 }
 
-function retryDelay(signal, attempt) {
+function retryDelay(signal, attempt, retryAfterMs) {
   signal.throwIfAborted();
-  const delay = Math.min(2000, 200 * 2 ** attempt + Math.random() * 150);
+  const delay = Math.max(retryAfterMs, Math.min(2000, 200 * 2 ** attempt + Math.random() * 150));
   return new Promise((resolve, reject) => {
     const finish = () => {
       signal.removeEventListener("abort", abort);
@@ -102,21 +114,36 @@ class ChunkDownloader extends DownloadEngine {
       this.totalSize < 2 * 1024 * 1024
     )
       return 1;
-    // Queue two ranges per worker so faster connections can claim more work
-    // without spending the transfer on excessive range setup.
-    // Use one initial range per worker for medium transfers where the
-    // available origin budget can start all workers. Large files retain
-    // queued work, and the existing endgame splitter handles slow tails.
+    // Use shorter recovery ranges when each worker would otherwise own a
+    // medium-sized span. Keep one range per worker for larger transfers and
+    // use the ordinary four MiB planning target elsewhere.
     const originInitial = this.requestBudget?.initial ?? this.connections;
+    const bytesPerWorker = this.totalSize / this.connections;
+    const recoveryRangeWindow =
+      this.connections <= 8 &&
+      bytesPerWorker >= RECOVERY_RANGE_MIN_BYTES_PER_WORKER &&
+      bytesPerWorker <= RECOVERY_RANGE_MAX_BYTES_PER_WORKER;
+    const rangeTarget = recoveryRangeWindow
+      ? RECOVERY_RANGE_PLANNING_TARGET_BYTES
+      : DEFAULT_RANGE_PLANNING_TARGET_BYTES;
+    const targetSegments = Math.ceil(this.totalSize / rangeTarget);
     if (this.totalSize >= 32 * 1024 * 1024 &&
         this.totalSize <= this.connections * 64 * 1024 * 1024 &&
-        originInitial >= this.connections)
-      return this.connections;
-    const targetSegments = Math.ceil(this.totalSize / (4 * 1024 * 1024));
+        originInitial >= this.connections) {
+      if (!recoveryRangeWindow) return this.connections;
+      return Math.min(
+        MAX_FILE_SEGMENTS,
+        this.connections * 2,
+        Math.max(this.connections, targetSegments),
+      );
+    }
+    const defaultTargetSegments = Math.ceil(
+      this.totalSize / DEFAULT_RANGE_PLANNING_TARGET_BYTES,
+    );
     return Math.min(
       MAX_FILE_CONNECTIONS,
       this.connections * 2,
-      Math.max(2, targetSegments),
+      Math.max(2, defaultTargetSegments),
     );
   }
 
@@ -269,8 +296,9 @@ class ChunkDownloader extends DownloadEngine {
           const taskController = new AbortController();
           part.taskController = taskController;
           part.activeWorker = workerId;
-          // Keep per-range checkpoints while queued work or adaptive budget growth remains.
-          part.deferCompleteCheckpoint = this.segmentCount === this.workerCount && (this.requestBudget?.initial ?? this.connections) >= this.workerCount;
+          // Shared checkpoints amortize syncs across queued ranges. The byte
+          // and time limits still bound how much uncommitted progress exists.
+          part.deferCompleteCheckpoint = this.segmentCount >= this.workerCount && (this.requestBudget?.initial ?? this.connections) >= this.workerCount;
           activeTasks++;
           let split = false;
           try {
@@ -313,15 +341,24 @@ class ChunkDownloader extends DownloadEngine {
     );
     await Promise.allSettled(pool);
     if (this.partials.storage === "positioned") {
-      try {
-        await this.partials.flushCompletedPositioned(this.partialPath, parts.filter(part => part.completed));
-      } catch (error) {
+      const completed = parts.filter(part => part.completed);
+      // The writers have settled. Reading the finished file and syncing it
+      // can overlap, but publication must wait for both operations.
+      const readyToVerify = !failure && !this.controller.signal.aborted &&
+        parts.every(part => part.completed || part.existing === part.end - part.start + 1);
+      const [flushed,verified] = await Promise.allSettled([
+        this.partials.flushCompletedPositioned(this.partialPath,completed),
+        readyToVerify ? this.verifyTransferChecksum() : undefined,
+      ]);
+      if (flushed.status === "rejected") {
         // Do not report completed or paused bytes whose durable flush failed.
-        if (!failure) failure = error;
+        if (!failure) failure = flushed.reason;
         if (this.controller.signal.aborted) {
           this.wantedState = this.wantedState === "cancelled" ? "cancelled" : null;
         }
       }
+      if (verified.status === "rejected" && !this.controller.signal.aborted)
+        failure ??= verified.reason;
     }
     this.workerCount = 0;
     this.controller.signal.removeEventListener("abort", stopAll);
@@ -367,10 +404,14 @@ class ChunkDownloader extends DownloadEngine {
   // Reconcile only this lane after its writer has settled. Other concurrent
   // lanes keep their own progress, and the speed meter still counts wire bytes.
   async restoreRangeProgress(part, length) {
-    const previous = part.existing + (part.progressReceived || 0);
     const restored = this.partials.storage === "positioned"
       ? await this.partials.restorePositioned(part.file, part.index, part.start, length)
       : await this.partials.restore(part.file, part.index, length);
+    this.reconcileRangeProgress(part, restored);
+  }
+
+  reconcileRangeProgress(part, restored) {
+    const previous = part.existing + (part.progressReceived || 0);
     this.downloadedSize += restored - previous;
     part.existing = restored;
     part.progressReceived = 0;
@@ -379,7 +420,9 @@ class ChunkDownloader extends DownloadEngine {
 
   async runSegmentWithRetry(part, signal) {
     const length = part.end - part.start + 1;
-    for (let attempt = 0; ; attempt++) {
+    let consecutiveFailures = 0;
+    let retries = 0;
+    while (true) {
       try {
         await this.runSegment(part, signal);
         part.completed = true;
@@ -389,17 +432,31 @@ class ChunkDownloader extends DownloadEngine {
           throw signal.reason;
         if (this.controller.signal.aborted) throw error;
         if (signal.aborted) throw error;
-        const retryable =
-          (error.retryable && error.statusCode !== 429) ||
-          ["ECONNRESET", "ETIMEDOUT", "ERR_STREAM_PREMATURE_CLOSE"].includes(
-            error.code,
-          );
-        if (!retryable || attempt >= MAX_SEGMENT_RETRIES) throw error;
-        // A failed stream may have written bytes after its last visible
-        // progress event. Restore from the durable checkpoint before retrying
-        // so the next range starts exactly where the file safely ends.
-        await this.restoreRangeProgress(part, length);
-        await retryDelay(signal, attempt);
+        const interrupted = isTransferInterruption(error);
+        const retryAfterMs = error.retryAfterMs || 0;
+        // Long origin cooldowns belong to the queue, freeing this transfer slot.
+        if (!(error.retryable || interrupted) || retryAfterMs > MAX_INLINE_RETRY_AFTER_MS) throw error;
+        const previousOffset = part.existing;
+        // The live writer knows which batches reached this open partial.
+        // Otherwise resume only from the synced checkpoint.
+        if (error instanceof PositionedRangeInterruption)
+          this.reconcileRangeProgress(part, error.offset);
+        else await this.restoreRangeProgress(part, length);
+        signal.throwIfAborted();
+        if (interrupted && part.existing === length) {
+          part.completed = true;
+          return;
+        }
+        const madeProgress = interrupted && part.existing - previousOffset >= MIN_RETRY_PROGRESS_BYTES;
+        if (madeProgress)
+          consecutiveFailures = 0;
+        else if (consecutiveFailures++ >= MAX_SEGMENT_RETRIES) throw error;
+        if (retries >= MAX_PROGRESS_RETRIES) throw error;
+        // A productive disconnect can reopen immediately while the shared
+        // budget still enforces origin backoff.
+        if (!madeProgress || retryAfterMs > 0)
+          await retryDelay(signal, Math.max(0, consecutiveFailures - 1), retryAfterMs);
+        retries++;
       }
     }
   }
@@ -421,6 +478,9 @@ class ChunkDownloader extends DownloadEngine {
         timeout: this.timeout,
         signal,
         requestOptions: this.requestOptions,
+        requestIdentity: this.requestIdentity,
+        trustSystemCertificates: this.trustSystemCertificates,
+        cookieJar: this.cookieJar,
         networkPolicy: this.networkPolicy,
         budget: this.requestBudget,
         connectionDemand: Math.min(this.workerCount, this.segmentCount),
@@ -511,12 +571,7 @@ class ChunkDownloader extends DownloadEngine {
         this.healthyWorkerRate = Math.max(rate, this.healthyWorkerRate * 0.9);
       }
     } catch (error) {
-      if (
-        ["ECONNRESET", "ETIMEDOUT", "ERR_STREAM_PREMATURE_CLOSE"].includes(
-          error.code,
-        )
-      )
-        error.retryable = true;
+      if (isTransferInterruption(error)) error.retryable = true;
       throw error;
     } finally {
       if (slowMonitor) clearInterval(slowMonitor);

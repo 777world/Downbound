@@ -50,6 +50,7 @@ function sourceContextFor(x){
 const POLICY="universal-public",MAX_BYTES=2*1024*1024,MAX_ITEMS=60,MAX_PAGES=5,MAX_TAGS=20000,MAX_JSON_BLOCKS=12,MAX_JSON_BYTES=65536,MAX_JSON_NODES=600,MAX_EMBEDS=8;
 // Player chains: bounded nesting depth and a separate embed-page budget.
 const MAX_SCRIPT_BLOCKS=24,MAX_SCRIPT_BYTES=256*1024,MAX_EMBED_DEPTH=3,MAX_EMBED_PAGES=10,MAX_PROBES=8;
+const MANIFEST_PROBES_PER_BATCH = 3;
 const SERVER_TAGS=new Set(["li","a","button","option","div","span"]);
 const SERVER_ATTRS=["data-video","data-embed","data-embed-url","data-link","data-iframe","data-player","data-server-url","data-src","data-url","data-hash"];
 const MIME={
@@ -353,7 +354,31 @@ class UniversalMediaProvider{
   }
   if(!items.length&&isProtected)throw Object.assign(Error("This player is configured for DRM-protected playback. Downbound does not download protected media."),{code:"MEDIA_DRM_PROTECTED"});
   if(!items.length)throw Object.assign(Error("No explicit downloadable media was found. Open the page in a connected browser and scan Website resources."),{code:"MEDIA_NOT_FOUND"});
-  if(first.markup){const manifests=items.filter(x=>x.stream==="hls").slice(0,MAX_PROBES);for(const x of manifests){try{const probe=await this.fetch(x.url,combined);if(probe.known?.stream==="hls")Object.assign(x,probe.known);else{x.unverified=true;x.reason="invalid source"}}catch(e){combined.throwIfAborted();x.unverified=true;x.reason=unavailableReason(e)}}for(const x of items.filter(x=>x.stream==="hls"&&!manifests.includes(x))){x.unverified=true;x.reason="not checked"}}
+  if (first.markup) {
+   const manifests = items.filter(item => item.stream === "hls");
+   const selected = manifests.slice(0, MAX_PROBES);
+   for (let offset = 0; offset < selected.length; offset += MANIFEST_PROBES_PER_BATCH) {
+    combined.throwIfAborted();
+    await Promise.all(selected.slice(offset, offset + MANIFEST_PROBES_PER_BATCH).map(async item => {
+     try {
+      const probe = await this.fetch(item.url, combined);
+      if (probe.known?.stream === "hls") {
+       Object.assign(item, probe.known);
+       return;
+      }
+      item.reason = "invalid source";
+     } catch (error) {
+      item.reason = unavailableReason(error);
+     }
+     item.unverified = true;
+    }));
+   }
+   combined.throwIfAborted();
+   for (const item of manifests.slice(MAX_PROBES)) {
+    item.unverified = true;
+    item.reason = "not checked";
+   }
+  }
   const ffmpeg=items.some(x=>x.stream)&&await fs.access(path.join(this.binPath,process.platform==="win32"?"ffmpeg.exe":"ffmpeg")).then(()=>true,()=>false);
   const formats=items.map((x,i)=>{
    let name;try{name=decodeURIComponent(new URL(x.url).pathname.split("/").pop()||"media")}catch{name="media"}

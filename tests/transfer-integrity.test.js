@@ -137,15 +137,13 @@ test("an authentication page returned after the audio probe cannot be published 
   });
 });
 
-test("cross-volume publication refuses to overwrite a file created after reservation", async (t) => {
+test("file publication refuses to overwrite a destination created after link fallback", async (t) => {
   const server = await fixtureServer(t, { size: 64 });
   const dir = await temporary(t);
-  const realLink = fs.link;
   let links = 0;
-  t.mock.method(fs, "link", async (from, to) => {
-    if (++links === 1)
-      throw Object.assign(new Error("cross-device link"), { code: "EXDEV" });
-    return realLink(from, to);
+  t.mock.method(fs, "link", async () => {
+    links += 1;
+    throw Object.assign(new Error("cross-device link"), { code: "EXDEV" });
   });
   const target = path.join(dir, "server-file.bin");
   const engine = new DownloadEngine({
@@ -158,7 +156,7 @@ test("cross-volume publication refuses to overwrite a file created after reserva
   });
   assert.equal((await run(engine)).code, "EEXIST");
   assert.equal(await fs.readFile(target, "utf8"), "previous file");
-  assert.equal(links, 2);
+  assert.equal(links, 1);
   assert.equal(
     (await fs.readdir(dir)).some((name) => name.endsWith(".publishing")),
     false,
@@ -166,18 +164,18 @@ test("cross-volume publication refuses to overwrite a file created after reserva
 });
 
 test(
-  "64 active ranges can pause, survive a server rate limit, and resume by saved offsets",
-  { timeout: 45000 },
+  "64 active ranges can pause, yield on a long server rate limit, and resume by saved offsets",
+  { timeout: 90000 },
   async (t) => {
-    const size = 256 * 1024 * 1024;
+    const size = 128 * 1024 * 1024;
     let rateLimit = false;
     const server = await fixtureServer(t, {
       size,
-      delay: 1,
+      delay: 10,
       extra(req, res) {
         if (!rateLimit || !req.headers["if-range"]) return false;
         rateLimit = false;
-        res.writeHead(429, { "Retry-After": "1" }).end();
+        res.writeHead(429, { "Retry-After": "6" }).end();
         return true;
       },
     });
@@ -202,6 +200,8 @@ test(
     await waitFor(
       async () =>
         server.state.maxActive >= 64 && (await first.partialBytes()) > 0,
+      45000,
+      "64 active range requests and durable partial bytes",
     );
     await first.pause();
     assert.equal(await initial, undefined);
@@ -212,7 +212,7 @@ test(
     rateLimit = true;
     const rejected = await run(new ChunkDownloader(options));
     assert.equal(rejected.statusCode, 429);
-    assert.equal(rejected.retryAfterMs, 1000);
+    assert.equal(rejected.retryAfterMs, 6000);
     const resumed = new ChunkDownloader(options);
     assert.equal(await run(resumed), undefined);
     assert.equal(resumed.segmentCount, 64);

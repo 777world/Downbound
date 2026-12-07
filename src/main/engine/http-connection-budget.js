@@ -78,6 +78,7 @@ class HttpConnectionBudget {
         connectionDemand: 0,
         rateLimitedUntil: 0,
         congestionCooldownUntil: 0,
+        throttleWave: 0,
       });
     }
     const state = this.origins.get(origin);
@@ -102,15 +103,25 @@ class HttpConnectionBudget {
     });
   }
 
-  release(state, response) {
+  release(state, response, throttleWave) {
     const concurrent = state.active;
     this.active--;
     state.active--;
     if (response?.statusCode === 429 || response?.statusCode === 503) {
       state.slowSamples = 0;
-      state.limit = Math.max(1, Math.floor(state.limit / 2));
       state.healthy = 0;
       const now = Date.now();
+      if (throttleWave === state.throttleWave) {
+        state.throttleWave++;
+        state.limit = Math.max(1, Math.floor(state.limit / 2));
+      } else if (
+        response.statusCode === 429 && throttleWave === state.throttleWave - 1 &&
+        now < state.retryAt && concurrent > 1
+      ) {
+        // A burst of rejections from sockets already admitted is one overload
+        // event. Lower the cap as the rejected sockets leave that cohort.
+        state.limit = Math.min(state.limit, concurrent - 1);
+      }
       // Repeated throttling while parallel requests are active is stronger
       // evidence of congestion than an isolated 429/503. Retain the reduced
       // limit for the existing cooldown, without delaying unrelated origins.
@@ -202,13 +213,14 @@ class HttpConnectionBudget {
       state.waiting--;
       state.active++;
       this.active++;
+      const throttleWave = state.throttleWave;
       // The lease is consumed at most once. A duplicate close/error callback
       // must never create negative counts or release another request's slot.
       let released = false;
       entry.resolve((response) => {
         if (released) return;
         released = true;
-        this.release(state, response);
+        this.release(state, response, throttleWave);
       });
     }
     if (Number.isFinite(nextRetry))

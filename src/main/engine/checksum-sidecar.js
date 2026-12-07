@@ -21,7 +21,17 @@ function parseSidecar(text, names) {
 async function discoverSidecar(
   address,
   link,
-  { filename, signal, timeout, requestOptions, networkPolicy },
+  {
+    filename,
+    signal,
+    timeout,
+    requestOptions,
+    requestIdentity,
+    trustSystemCertificates,
+    cookieJar,
+    networkPolicy,
+    allowGuess = true,
+  },
 ) {
   const source = new URL(address);
   const segment = source.pathname.split("/").at(-1);
@@ -30,7 +40,7 @@ async function discoverSidecar(
     /<([^>]+)>\s*;\s*rel\s*=\s*(?:"(?:checksum|digest)"|(?:checksum|digest)(?=[\s;,]|$))/i.exec(
       link || "",
     )?.[1];
-  if (!advertised && !path.posix.extname(segment)) return null;
+  if (!advertised && (!allowGuess || !path.posix.extname(segment))) return null;
   let target;
   try {
     target = new URL(advertised || source.pathname + ".sha256", source);
@@ -53,6 +63,9 @@ async function discoverSidecar(
       ]),
       timeout: Math.min(timeout, 2500),
       requestOptions,
+      requestIdentity,
+      trustSystemCertificates,
+      cookieJar,
       networkPolicy,
       sameOriginOnly: true,
     });

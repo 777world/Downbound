@@ -2,6 +2,7 @@ const WebSocket = require("ws");
 const { timingSafeEqual, randomBytes, randomUUID } = require("node:crypto");
 const { getBrowser, CHROMIUM_ID, FIREFOX_ID } = require("./catalog");
 const { validatePlaybackSelection } = require("../../extension/social-links");
+const { normalizeCookieJar } = require("../engine/cookie-jar");
 
 const TOKEN_PATTERN = /^[a-f0-9]{64}$/i;
 const BLOCKED_REQUEST_HEADERS = new Set([
@@ -478,6 +479,7 @@ class WebSocketServer {
               }),
               filename: boundedString(message.filename, 512, "Filename"),
               headers: cleanHeaders(message.headers),
+              cookieJar: normalizeCookieJar(message.cookieJar),
               page: boundedString(message.page, 8192, "Browser page URL"),
               mimeType: boundedString(message.mimeType, 200, "Media type"),
               kind: message.kind === "media" ? "media" : "file",

@@ -6,6 +6,7 @@ const { inspectTorrent } = require("./engine/TorrentMetadata");
 const { PlaybackDownloadRouter } = require("./media/PlaybackDownloadRouter");
 const { recentMetadata, saveMetadata } = require("./media/metadata-export");
 const { queueMediaClips } = require("./media/queue-media-clips");
+const { mediaFormatsResponse } = require("./media/media-failure");
 
 function createHandlers({ services: s, desktop }) {
   const { manager, settings, mediaDetector, mediaTools, downloadTags, downloadQueues } = s;
@@ -456,7 +457,7 @@ function createHandlers({ services: s, desktop }) {
       });
     },
     "media:get-formats": (url, requestId) =>
-      mediaDetector.getFormats(url, { requestId }),
+      mediaFormatsResponse(() => mediaDetector.getFormats(url, { requestId })),
     "media:cancel-analysis": (requestId) =>
       mediaDetector.cancelAnalysis(requestId),
     "media:get-playlist": (url, requestId) =>

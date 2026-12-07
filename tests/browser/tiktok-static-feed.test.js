@@ -70,7 +70,10 @@ test("TikTok missing local renditions uses exact desktop picker and rejects stal
  let requests=await page.evaluate(()=>window.requests);
  assert.equal(requests.length,2);
  assert.equal(requests[0].overlayFormats,true);assert.equal(requests[0].url,"https://www.tiktok.com/@creator/video/7390000000000000001");
- assert.equal(requests[1].overlayAnalysisId,"fixture-analysis");assert.equal(requests[1].overlayFormatId,"browser-playback");assert.equal(requests[1].url,requests[0].url);assert.equal(requests[1].includeSiteCookies,false);
+ assert.equal(requests[1].overlayAnalysisId,"fixture-analysis");assert.equal(requests[1].overlayFormatId,"browser-playback");assert.equal(requests[1].url,requests[0].url);
+ // TikTok leaves both requests subject to the user's per-site preference in background.js.
+ assert.equal(Object.hasOwn(requests[0], "includeSiteCookies"), false);
+ assert.equal(Object.hasOwn(requests[1], "includeSiteCookies"), false);
  await button.click();await quality.waitFor({timeout:7000});
  await page.evaluate(()=>window.next());await quality.waitFor({state:"hidden",timeout:3000});
  requests=await page.evaluate(()=>window.requests);assert.equal(requests.length,3);assert.equal(requests.filter(x=>x.overlayAnalysisId).length,1);

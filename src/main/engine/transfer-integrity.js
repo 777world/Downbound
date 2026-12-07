@@ -1,7 +1,8 @@
-const { createHash, randomUUID } = require("node:crypto");
-const { createReadStream, constants } = require("node:fs");
+const { createHash } = require("node:crypto");
+const { createReadStream } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { pipeline } = require("node:stream/promises");
 const { syncDirectory } = require("./durable-partials");
 
 const MAX_FILE_CONNECTIONS = 64;
@@ -58,7 +59,10 @@ function validateRepresentation(
 async function verifyChecksum(file, expected, signal) {
   if (!expected) return;
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(file, { signal }))
+  for await (const chunk of createReadStream(file, {
+    signal,
+    highWaterMark: 1024 * 1024,
+  }))
     hash.update(chunk);
   if (hash.digest("hex") !== expected) {
     const error = new Error(
@@ -69,48 +73,100 @@ async function verifyChecksum(file, expected, signal) {
   }
 }
 
-async function publishFile(source, target, jobId, { copy = false } = {}) {
-  let linked = false;
+async function removeCreatedFile(target, identity) {
+  let current;
+  try {
+    current = await fs.stat(target);
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  if (current.dev === identity.dev && current.ino === identity.ino)
+    await fs.unlink(target);
+}
+
+async function copyExclusive(source, target) {
+  const sourceStat = await fs.stat(source);
+  let handle;
+  let created = false;
+  let identity;
+  let failure;
+  try {
+    handle = await fs.open(target, "wx", sourceStat.mode & 0o777);
+    created = true;
+    identity = await handle.stat();
+    await pipeline(
+      createReadStream(source, { highWaterMark: 1024 * 1024 }),
+      handle.createWriteStream({ autoClose: true, highWaterMark: 1024 * 1024 }),
+    );
+    const syncHandle = await fs.open(target, "r+");
+    try {
+      const current = await syncHandle.stat();
+      if (current.dev !== identity.dev || current.ino !== identity.ino)
+        throw Object.assign(
+          new Error(
+            "The destination changed while the file was being published.",
+          ),
+          { code: "OUTPUT_CHANGED" },
+        );
+      await syncHandle.sync();
+    } finally {
+      await syncHandle.close();
+    }
+  } catch (error) {
+    failure = error;
+  }
+
+  if (handle && handle.fd !== -1) {
+    try {
+      await handle.close();
+    } catch (error) {
+      failure ||= error;
+    }
+  }
+
+  if (failure) {
+    if (created) {
+      try {
+        if (identity) await removeCreatedFile(target, identity);
+        else await fs.rm(target, { force: true });
+      } catch (cleanupError) {
+        throw new AggregateError(
+          [failure, cleanupError],
+          "The file copy failed and its incomplete output could not be removed.",
+          { cause: failure },
+        );
+      }
+    }
+    throw failure;
+  }
+}
+
+async function publishFile(source, target, _jobId, { copy = false } = {}) {
+  const destination = path.dirname(target);
   if (!copy) {
+    let linked = false;
     try {
       await fs.link(source, target);
       linked = true;
     } catch (error) {
-      if (!["EXDEV", "EPERM", "ENOTSUP", "EACCES"].includes(error.code))
+      if (
+        !["EXDEV", "EPERM", "ENOTSUP", "EOPNOTSUPP", "EACCES"].includes(
+          error.code,
+        )
+      )
         throw error;
     }
-  }
-  const destination = path.dirname(target);
-  if (linked) {
-    await syncDirectory(destination);
-    return;
+    if (linked) {
+      await syncDirectory(destination);
+      return;
+    }
   }
 
-  // A staged copy is linked in the destination volume. Unlike rename, link
-  // refuses to replace an existing target even if it appeared after reservation.
-  const staged = path.join(
-    destination,
-    `.downbound-${jobId}.${process.pid}.${randomUUID()}.publishing`,
-  );
-  await fs
-    .copyFile(source, staged, constants.COPYFILE_EXCL)
-    .catch(async (error) => {
-      if (error.code !== "EEXIST")
-        await fs.rm(staged, { force: true }).catch(() => {});
-      throw error;
-    });
-  try {
-    const handle = await fs.open(staged, "r+");
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
-    await fs.link(staged, target);
-    await syncDirectory(destination);
-  } finally {
-    await fs.rm(staged, { force: true }).catch(() => {});
-  }
+  // Some Windows policies and removable filesystems deny hard links. An
+  // exclusive create keeps a concurrent destination from being overwritten.
+  await copyExclusive(source, target);
+  await syncDirectory(destination);
 }
 
 module.exports = {

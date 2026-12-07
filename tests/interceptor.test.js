@@ -332,6 +332,63 @@ test("cookie lookup is opt-in per download host and uses the download's browser 
   );
 });
 
+test("the handoff carries a scoped cookie jar, not only a Cookie header", async () => {
+  const f = fixture({
+    includeSiteCookies: true,
+    cookies: () => [
+      {
+        name: "session",
+        value: "abc",
+        domain: "cdn.example.test",
+        path: "/",
+        secure: true,
+        hostOnly: true,
+        expirationDate: 4102444800,
+      },
+      {
+        name: "page",
+        value: "only",
+        domain: "cdn.example.test",
+        path: "/files",
+        httpOnly: true,
+      },
+    ],
+  });
+  await f.interceptor.created(item(31));
+  const request = f.calls.find((call) => call.name === "request").value;
+  // Cookie lookups order longer paths first, preserving apply order. The
+  // payload comes from the extension VM realm, so compare plain copies.
+  assert.deepEqual(JSON.parse(JSON.stringify(request.cookieJar)), [
+    {
+      name: "page",
+      value: "only",
+      domain: "cdn.example.test",
+      path: "/files",
+      secure: false,
+      hostOnly: true,
+      httpOnly: true,
+    },
+    {
+      name: "session",
+      value: "abc",
+      domain: "cdn.example.test",
+      path: "/",
+      secure: true,
+      hostOnly: true,
+      expirationDate: 4102444800,
+    },
+  ]);
+  assert.equal(request.headers.Cookie, "page=only; session=abc");
+});
+
+test("a handoff with site cookies disabled carries no jar", async () => {
+  const f = fixture({ includeSiteCookies: false });
+  await f.interceptor.created(item(32));
+  const request = f.calls.find((call) => call.name === "request").value;
+  assert.equal(request.cookieJar, undefined);
+  assert.equal(request.headers.Cookie, undefined);
+});
+
 test("CHIPS cookies are fetched from the initiating frame partition and merged with ordinary cookies", async () => {
   const partitionKey = {
     topLevelSite: "https://example.test",

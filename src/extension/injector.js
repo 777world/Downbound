@@ -696,6 +696,9 @@
     try {
       let playback;
       let post;
+      const localTikTokSources = site === "tiktok" && playerPost && postMatchesFeed(playerPost)
+        ? links.tiktokPlaybackSources(playerPost, document, false)
+        : [];
       if (isSupportedSocial) {
         const local =
           globalThis.DownboundResolveSocialPlayback?.(video) ||
@@ -704,6 +707,7 @@
             : null);
         const active = local
           ? { playback: local }
+          : localTikTokSources.length ? null
           : await api.runtime
               .sendMessage({
                 type: "downbound:resolve-playback",
@@ -752,7 +756,7 @@
         }
       }
       if (isSupportedSocial) {
-        const localSources = site === "tiktok" ? [] : [
+        const localSources = site === "tiktok" ? localTikTokSources : [
           ...(globalThis.DownboundHydratedSocialPlaybackSources?.(post) || []),
           ...links.metaEmbeddedPlaybackSources(post, document),
           ...links.metaPlaybackSources(post, page, document),

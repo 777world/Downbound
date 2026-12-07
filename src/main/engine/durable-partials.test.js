@@ -3,8 +3,9 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
-const { Readable, PassThrough } = require("node:stream");
+const { Readable, PassThrough, Transform } = require("node:stream");
 const { DurablePartials, writeBuffersAt } = require("./durable-partials");
+const { PositionedRangeInterruption } = require("./durable-partials");
 
 test("vectored positioned writes continue correctly after a short writev result", async () => {
   const output = Buffer.alloc(20);
@@ -141,6 +142,54 @@ test("short positioned ranges still checkpoint before returning",async t=>{
   await p.writePositioned(file,0,0,0,new AbortController().signal,Readable.from([Buffer.from("abcd")]),new PassThrough(),undefined,true);
   assert.deepEqual((await DurablePartials.read(stateFile)).offsets,[4]);
 });
+
+test("positioned writes checkpoint queued bytes and the short buffer after a disconnect", async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-disconnect-drain-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const output = path.join(directory, "partial");
+  const stateFile = path.join(directory, "state.json");
+  const payload = Buffer.concat([Buffer.alloc(320 * 1024, 123), Buffer.alloc(150 * 1024, 234)]);
+  const range = { start: 0, end: payload.length + 8191 };
+  const partials = new DurablePartials(stateFile, {}, 1, null, [range], "positioned");
+  const tail = Buffer.alloc(8192, 75);
+  await fs.writeFile(output, Buffer.concat([Buffer.alloc(payload.length), tail]));
+  await partials.initialize();
+  const disconnect = Object.assign(new Error("Connection reset"), { code: "ECONNRESET" });
+  const source = Readable.from((async function* () {
+    yield payload.subarray(0, 320 * 1024);
+    yield payload.subarray(320 * 1024);
+    throw disconnect;
+  })());
+
+  await assert.rejects(
+    partials.writePositioned(output, 0, 0, 0, new AbortController().signal, source, new PassThrough()),
+    error => error === disconnect,
+  );
+  assert.deepEqual((await DurablePartials.read(stateFile)).offsets, [payload.length]);
+  assert.deepEqual(await fs.readFile(output), Buffer.concat([payload, tail]));
+});
+
+test("a positioned pipeline failure destroys an upstream response that never finishes", {timeout: 2000}, async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-failed-writer-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const output = path.join(directory, "partial");
+  const stateFile = path.join(directory, "state.json");
+  const partials = new DurablePartials(stateFile, {}, 1, null, [{start:0,end:7}], "positioned");
+  await fs.writeFile(output, Buffer.alloc(8));
+  await partials.initialize();
+  const source = new PassThrough();
+  source.write(Buffer.from("unverified"));
+  const invalid = new Error("Response length exceeds the range");
+  const meter = new Transform({transform(_data, _encoding, callback) { callback(invalid); }});
+
+  await assert.rejects(
+    partials.writePositioned(output, 0, 0, 0, new AbortController().signal, source, meter),
+    error => error === invalid,
+  );
+  assert.equal(source.destroyed, true);
+  assert.deepEqual((await DurablePartials.read(stateFile)).offsets, [0]);
+  assert.deepEqual(await fs.readFile(output), Buffer.alloc(8));
+});
 test("fresh positioned allocation has zero durable bytes until payload is flushed",async t=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),"downbound-zero-allocation-"));t.after(()=>fs.rm(dir,{recursive:true,force:true}));
   const file=path.join(dir,"partial"),stateFile=path.join(dir,"state.json");
@@ -156,4 +205,74 @@ test("fresh positioned allocation has zero durable bytes until payload is flushe
   await resumed.preparePositioned(file,8388608);
   assert.deepEqual((await DurablePartials.read(stateFile)).offsets,[0,0]);
   assert.equal(await resumed.restorePositioned(file,0,0,4194304),0);
+});
+
+test("a medium positioned download shares a durable checkpoint while ranges remain open", async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-medium-commit-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "partial");
+  const stateFile = path.join(directory, "state.json");
+  const MiB = 1024 * 1024;
+  const ranges = [{start:0,end:10*MiB-1},{start:10*MiB,end:20*MiB-1}];
+  const partials = new DurablePartials(stateFile,{totalSize:20*MiB},2,null,ranges,"positioned");
+  await partials.initialize();
+  await partials.preparePositioned(file,20*MiB);
+  assert.equal(partials.positionedSparse,false);
+  const source = new PassThrough();
+  let reportCheckpoint;
+  const checkpoint = new Promise(resolve => { reportCheckpoint = resolve; });
+  const save = partials.checkpointPositioned.bind(partials);
+  t.mock.method(partials,"checkpointPositioned",async (...args) => {
+    await save(...args);
+    reportCheckpoint(await DurablePartials.read(stateFile));
+  });
+  const write = partials.writePositioned(file,0,0,0,AbortSignal.timeout(8000),source,new PassThrough(),undefined,true);
+  try {
+    source.write(Buffer.alloc(9*MiB,31));
+    assert.deepEqual((await Promise.race([checkpoint,write])).offsets,[9*MiB,0]);
+    source.end(Buffer.alloc(MiB,82));
+    await write;
+    await partials.flushCompletedPositioned(file,[{index:0,...ranges[0]}]);
+    assert.deepEqual((await DurablePartials.read(stateFile)).offsets,[10*MiB,0]);
+    assert.deepEqual((await fs.readFile(file)).subarray(9*MiB,10*MiB),Buffer.alloc(MiB,82));
+  } finally {
+    source.destroy();
+    await Promise.allSettled([write]);
+  }
+});
+
+test("a shared range can retry from written bytes, then persist them at the pause barrier", async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-live-retry-"));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const file = path.join(directory, "partial");
+  const checkpoint = path.join(directory, "state.json");
+  const half = 8 * 1024 * 1024;
+  const ranges = [{start:0,end:half-1},{start:half,end:2*half-1}];
+  const partials = new DurablePartials(checkpoint,{totalSize:2*half},2,null,ranges,"positioned");
+  await partials.initialize();
+  await partials.preparePositioned(file,2*half);
+  const payload = Buffer.alloc(320 * 1024, 37);
+  const failure = Object.assign(new Error("Socket reset"),{code:"ECONNRESET"});
+  const interrupted = Readable.from((async function* () {
+    yield payload;
+    throw failure;
+  })());
+  const signal = new AbortController().signal;
+  await assert.rejects(
+    partials.writePositioned(file,0,0,0,signal,interrupted,new PassThrough(),undefined,true),
+    error => error instanceof PositionedRangeInterruption &&
+      error.cause === failure && error.offset === payload.length,
+  );
+  assert.deepEqual((await DurablePartials.read(checkpoint)).offsets,[0,0]);
+  const more = Buffer.alloc(64*1024,82);
+  const second = Readable.from((async function* () { yield more; throw failure; })());
+  await assert.rejects(
+    partials.writePositioned(file,0,0,payload.length,signal,second,new PassThrough(),undefined,true),
+    error => error instanceof PositionedRangeInterruption && error.offset === payload.length+more.length,
+  );
+  assert.deepEqual((await DurablePartials.read(checkpoint)).offsets,[0,0]);
+  await partials.flushCompletedPositioned(file,[]);
+  const restored = (await DurablePartials.read(checkpoint)).offsets;
+  assert.deepEqual(restored,[payload.length+more.length,0]);
+  assert.deepEqual((await fs.readFile(file)).subarray(0,restored[0]),Buffer.concat([payload,more]));
 });

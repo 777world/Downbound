@@ -10,7 +10,7 @@ const { isMegaShare, splitMegaKey } = require("./mega-links");
 
 const methods = {
   publicItem(item) {
-    const { sessionHeaders, sftpAuth, browserPayloadPath, playbackUrl, playbackAudioUrl, playbackMetadata, liveVariantUrl, liveAudioUrl, ...safe } = item;
+    const { sessionHeaders, sftpAuth, browserPayloadPath, playbackUrl, playbackAudioUrl, playbackMetadata, liveVariantUrl, liveAudioUrl, preserveHttpProgress, ...safe } = item;
     if (/^sftp:/i.test(item.url)) safe.sftpNeedsAuth = !this.sftpAuths?.has(item.id);
     safe.headers = persistentHeaders(safe.headers);
     // A legacy keyed MEGA link awaiting protection is never shown with its key.

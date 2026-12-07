@@ -6,6 +6,52 @@ const os = require("node:os");
 const path = require("node:path");
 const { ChunkDownloader } = require("./ChunkDownloader");
 const { HttpConnectionBudget } = require("./http-connection-budget");
+const { MAX_FILE_SEGMENTS } = require("./transfer-integrity");
+const { fixtureServer, temporary } = require("../../../tests/helpers");
+const { createHash } = require("node:crypto");
+
+test("a verified positioned file cannot publish until the final checkpoint settles", {timeout:10000}, async t => {
+  const dir = await temporary(t, "downbound-checksum-barrier-");
+  const origin = await fixtureServer(t,{size:4*1024*1024});
+  const expectedSha256 = createHash("sha256").update(origin.state.data).digest("hex");
+  const target = path.join(dir,"verified.bin");
+  const engine = new ChunkDownloader({
+    url:origin.url+"/file.bin",savePath:dir,filename:"verified.bin",connections:2,expectedSha256,
+  });
+  let signalVerified;
+  let releaseFlush;
+  const readFinished = new Promise(resolve=>{signalVerified=resolve;});
+  const flushWait = new Promise(resolve=>{releaseFlush=resolve;});
+  const prepare = engine.prepare.bind(engine);
+  engine.prepare = async info => {
+    await prepare(info);
+    const flush = engine.partials.flushCompletedPositioned.bind(engine.partials);
+    engine.partials.flushCompletedPositioned = async (...args) => {
+      await flushWait;
+      await flush(...args);
+    };
+  };
+  const verify = engine.verifyTransferChecksum.bind(engine);
+  engine.verifyTransferChecksum = async () => {
+    await verify();
+    signalVerified();
+  };
+  let error;
+  engine.on("error",(_id,failure)=>{error=failure;});
+  const transfer = engine.start();
+  try {
+    await Promise.race([readFinished,transfer.then(()=>{throw error || new Error("Transfer unexpectedly finished");})]);
+    await assert.rejects(fs.stat(target),{code:"ENOENT"});
+    releaseFlush();
+    await transfer;
+    assert.equal(error,undefined);
+    assert.equal(engine.status,"completed");
+    assert.deepEqual(await fs.readFile(target),origin.state.data);
+  } finally {
+    releaseFlush();
+    await Promise.allSettled([transfer]);
+  }
+});
 
 test("one configured connection skips unnecessary range assembly", () => {
   const downloader = new ChunkDownloader({
@@ -453,7 +499,7 @@ test("paused single and segmented snapshots match settled durable bytes, not the
   }
 });
 
-test("one-wave medium transfer preserves exact bytes and configured connection ceiling", async t => {
+test("queued medium ranges share durable checkpoints without exceeding the connection ceiling", async t => {
   const { fixtureServer, temporary } = require("../../../tests/helpers");
   const fixture = await fixtureServer(t, { size: 64 * 1024 * 1024, delay: 1 });
   const dir = await temporary(t, "downbound-medium-wave-");
@@ -462,18 +508,27 @@ test("one-wave medium transfer preserves exact bytes and configured connection c
   let error;engine.on("error",(_,e)=>error=e);
   await engine.start();
   assert.equal(engine.status,"completed",error?.message);
-  assert.equal(engine.segmentCount,8);
+  assert.ok(
+    engine.segmentCount >= 16 && engine.segmentCount <= MAX_FILE_SEGMENTS,
+    `Adaptive splitting left ${engine.segmentCount} ranges outside the allowed range`,
+  );
   assert.ok(fixture.state.maxActive<=8,"Configured ceiling exceeded");
   assert.deepEqual(await fs.readFile(path.join(dir,engine.filename)),fixture.state.data);
 });
 
-test("large range planning uses one bounded wave without exceeding the origin or user cap", () => {
+test("range planning bounds recovery chunks and respects worker and origin caps", () => {
   const engine = new ChunkDownloader({url:"https://example.com/file.bin",savePath:"C:\\temporary",connections:8,requestBudget:new HttpConnectionBudget({global:8,initial:8,maximum:8})});
-  Object.assign(engine,{resumable:true,etag:'"stable"',acceptRanges:true,dynamicArchive:false,totalSize:256*1024*1024});
+  Object.assign(engine,{resumable:true,etag:'"stable"',acceptRanges:true,dynamicArchive:false,totalSize:32*1024*1024});
+  assert.equal(engine.desiredSegments(),15);
+  engine.totalSize=64*1024*1024;assert.equal(engine.desiredSegments(),16);
+  engine.totalSize=128*1024*1024;assert.equal(engine.desiredSegments(),8);
+  engine.totalSize=256*1024*1024;
   assert.equal(engine.desiredSegments(),8);
   engine.totalSize=768*1024*1024;assert.equal(engine.desiredSegments(),16);
   engine.totalSize=256*1024*1024;engine.requestBudget=new HttpConnectionBudget({initial:4});
   assert.equal(engine.desiredSegments(),16);
+  engine.connections=64;engine.requestBudget=new HttpConnectionBudget({global:64,initial:64,maximum:64});
+  assert.equal(engine.desiredSegments(),64);
   engine.etag=null;assert.equal(engine.desiredSegments(),1);
 });
 
@@ -486,11 +541,14 @@ for (const storage of ["positioned", "parts"]) {
       const prefix = 64 * 1024;
       let failures = 0, downloader, finalizing, receivedBeforeReset = false;
       const observed = [];
+      const firstRangeStarts = [];
       const server = http.createServer((req, res) => {
         if (req.url !== "/data.bin") { res.writeHead(404, {"Content-Length":0}); res.end(); return; }
         const match = /^bytes=(\d+)-(\d+)$/.exec(req.headers.range || "");
         const start = match ? Number(match[1]) : 0;
         const end = match ? Math.min(Number(match[2]), data.length - 1) : data.length - 1;
+        if (match && end > start && start < 1024 * 1024)
+          firstRangeStarts.push(start);
         if (match && end > start && start < 1024 * 1024 && failures === 1 && doubleFailure) {
           failures++; res.writeHead(500, {"Content-Length":0}); res.end(); return;
         }
@@ -533,10 +591,67 @@ for (const storage of ["positioned", "parts"]) {
       assert.equal(failures,doubleFailure ? 2 : 1);
       assert.equal(observed.length,failures);
       assert.equal(observed[0].received,prefix);
-      if(storage === "positioned") assert.equal(observed[0].committed,0);
-      if(doubleFailure) assert.equal(observed[1].received,0,"a failed request must not retain the previous attempt's byte count");
+      assert.equal(observed[0].committed,prefix,"accepted bytes must survive the disconnect");
+      assert.deepEqual(firstRangeStarts,doubleFailure ? [0,prefix,prefix] : [0,prefix]);
+      if(doubleFailure) {
+        assert.equal(observed[1].received,0,"a failed request must not retain the previous attempt's byte count");
+        assert.equal(observed[1].committed,prefix,"an empty retry must preserve the previous checkpoint");
+      }
       assert.equal(finalizing,data.length,"retransmitted bytes cannot inflate finalizing progress");
       assert.deepEqual(await fs.readFile(path.join(dir,"data.bin")),data);
     });
   }
 }
+
+test("a short origin throttle retries the rejected range without restarting the file", async (t) => {
+  const dir = await temporary(t, "downbound-range-throttle-");
+  const server = await fixtureServer(t, {
+    size: 4 * 1024 * 1024,
+    extra(request, response, _url, state) {
+      if (!/^bytes=\d{2,}-\d+$/.test(request.headers.range || "") || state.failures)
+        return false;
+      state.failures++;
+      response.writeHead(429, { "Retry-After": "1" });
+      response.end();
+      return true;
+    },
+  });
+  const engine = new ChunkDownloader({ url: `${server.url}/file.bin`, savePath: dir, connections: 2 });
+  engine.on("error", (_id, error) => assert.fail(error));
+  await engine.start();
+  assert.equal(engine.status, "completed");
+  assert.equal(server.state.failures, 1);
+  assert.equal(server.state.requests.filter((request) => request.range === "bytes=0-0").length, 1);
+  assert.deepEqual(await fs.readFile(path.join(dir, engine.filename)), server.state.data);
+});
+
+test("repeated disconnects can recover when every attempt makes durable range progress", async (t) => {
+  const dir = await temporary(t, "downbound-progress-retry-");
+  const server = await fixtureServer(t, {
+    size: 4 * 1024 * 1024,
+    extra(request, response, _url, state) {
+      const range = /^bytes=(\d+)-(2097151)$/.exec(request.headers.range || "");
+      if (!range || state.failures >= 3) return false;
+      state.failures++;
+      const start = Number(range[1]);
+      const end = Number(range[2]);
+      response.writeHead(206, {
+        "Accept-Ranges": "bytes",
+        "Content-Length": end - start + 1,
+        "Content-Range": `bytes ${start}-${end}/${state.data.length}`,
+        "Content-Type": "application/octet-stream",
+        ETag: state.etag,
+      });
+      response.write(state.data.subarray(start, start + 512 * 1024));
+      const abort = setTimeout(() => response.destroy(), 100);
+      response.once("close", () => clearTimeout(abort));
+      return true;
+    },
+  });
+  const engine = new ChunkDownloader({ url: `${server.url}/file.bin`, savePath: dir, connections: 2 });
+  engine.on("error", (_id, error) => assert.fail(error));
+  await engine.start();
+  assert.equal(engine.status, "completed");
+  assert.equal(server.state.failures, 3);
+  assert.deepEqual(await fs.readFile(path.join(dir, engine.filename)), server.state.data);
+});

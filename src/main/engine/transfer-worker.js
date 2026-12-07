@@ -17,6 +17,9 @@ const OPTIONS = [
   "filename",
   "filenameExplicit",
   "headers",
+  "requestIdentity",
+  "trustSystemCertificates",
+  "cookieJar",
   "playbackSourceType",
   "playbackAudioUrl",
   "requirePlaybackAudio",
@@ -32,6 +35,7 @@ const OPTIONS = [
   "sourcePage",
   "networkPolicy",
   "expectedSha256",
+  "preserveHttpProgress",
   "sftpAuth",
   "timeout",
   "connections",
@@ -263,7 +267,7 @@ class TransferWorker {
 
   retireIfIdle() {
     if (this.jobs.size !== 0 || !this.child) return Promise.resolve(false);
-    return this.close().then(()=>true);
+    return this.close().then(() => true);
   }
 
   async close() {

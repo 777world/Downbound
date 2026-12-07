@@ -22,7 +22,7 @@ Cookie forwarding is configurable per site and enabled by default for matching H
 
 ## What do the measurements mean?
 
-Historical controlled HTTP comparisons and individual social or local fixture transfers are not universal internet-speed guarantees. See [methodology](PERFORMANCE_BENCHMARKS.md).
+Controlled HTTP comparisons and individual social or local fixture transfers are not universal internet-speed guarantees. See [methodology](PERFORMANCE_BENCHMARKS.md).
 
 ## What happens during uninstall?
 

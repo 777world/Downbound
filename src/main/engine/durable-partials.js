@@ -3,17 +3,31 @@ const { pipeline } = require("node:stream/promises");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { setSparse } = require("./windows-sparse");
+const { isTransferInterruption } = require("./utils");
 
 const CHECKPOINT_BYTES = 4 * 1024 * 1024;
 const CHECKPOINT_MS = 1000;
 const POSITIONED_CHECKPOINT_BYTES = 16 * 1024 * 1024;
 const POSITIONED_CHECKPOINT_MS = 2000;
+const SHARED_CHECKPOINT_MIN_BYTES = 16 * 1024 * 1024;
+const LARGE_POSITIONED_ALLOCATION_BYTES = 128 * 1024 * 1024;
+const MAX_REGULAR_POSITIONED_ALLOCATION_BYTES = 128 * 1024 * 1024;
+const MIN_EXISTING_SPARSE_ALLOCATION_BYTES = 5 * 1024 * 1024;
 const POSITIONED_WRITE_BUFFER_BYTES = 4 * 1024 * 1024;
 const POSITIONED_WRITE_BATCH_MIN_BYTES = 256 * 1024;
 const POSITIONED_WRITE_BATCH_MAX_BYTES = 4 * 1024 * 1024;
 const STATE_VERSION = 2;
 
 const MAX_POSITIONED_WRITEV_BUFFERS = 64;
+
+class PositionedRangeInterruption extends Error {
+  /** @param {Error & {code:string}} cause @param {number} offset */
+  constructor(cause, offset) {
+    super(cause.message, { cause });
+    this.code = cause.code;
+    this.offset = offset;
+  }
+}
 
 async function writeBuffersAt(handle, buffers, position) {
   const chunks = buffers.filter((buffer) => buffer && buffer.length > 0);
@@ -186,10 +200,10 @@ class DurablePartials {
     });
     const handle = await fs.open(file, stat ? "r+" : "w+");
     try {
-      // Small fresh allocations are bounded and do not justify launching
-      // the Windows sparse helper twice. Existing partials retain the old
-      // sparse lifecycle so a resumed older job can still clear its flag.
-      if (totalSize >= 5 * 1024 * 1024 && (stat || totalSize > 8 * 1024 * 1024))
+      // Bounded fresh files can use regular allocation. Existing partials
+      // keep the sparse lifecycle so an older job can still clear its flag.
+      if (stat ? totalSize >= MIN_EXISTING_SPARSE_ALLOCATION_BYTES :
+        totalSize > MAX_REGULAR_POSITIONED_ALLOCATION_BYTES)
         this.positionedSparse = await setSparse(file, true);
       if (!stat || stat.size !== totalSize) {
         const changed = this.state.offsets.some(offset => offset !== 0);
@@ -209,11 +223,20 @@ class DurablePartials {
   async flushCompletedPositioned(file, completed) {
     if (this.storage !== "positioned") return;
     await this.settlePositionedGlobal();
-    if (!completed.length) return;
+    if (!completed.length && !this.positionedRetryPending) return;
     // All segment writers have settled. Validate the current layout before
     // advancing any durable offset; then one sync protects every range.
     await this.pending;
     const state = { ...this.state, offsets: this.state.offsets.slice() };
+    if (this.positionedRetryPending) {
+      for (const [index, offset] of this.positionedOffsets.entries()) {
+        const range = state.ranges[index];
+        if (!range || !Number.isSafeInteger(offset) || offset < 0 ||
+            offset > range.end - range.start + 1)
+          throw new Error("Written range no longer matches the durable layout.");
+        state.offsets[index] = Math.max(state.offsets[index], offset);
+      }
+    }
     for (const { index, start, end } of completed) {
       const range = state.ranges[index];
       if (!range || range.start !== start || range.end !== end)
@@ -337,6 +360,10 @@ class DurablePartials {
     return this.positionedOffsets.reduce((sum, offset, i) => sum + Math.max(0, offset - (this.state.offsets[i] || 0)), 0);
   }
   positionedDirtyLimit() {
+    // Let medium transfers flush while readers are still busy. A size-
+    // independent large-file watermark may otherwise never fire for them.
+    if (this.positionedUseGlobal && this.state.totalSize < LARGE_POSITIONED_ALLOCATION_BYTES)
+      return POSITIONED_CHECKPOINT_BYTES;
     // Never exceed the former per-lane 16 MiB aggregate checkpoint budget.
     return this.positionedGlobalLimit ??= Math.min(128 * 1024 * 1024, POSITIONED_CHECKPOINT_BYTES * this.state.segments);
   }
@@ -443,7 +470,10 @@ class DurablePartials {
     let committed = offset;
     let lastSync = performance.now();
     const partials = this;
-    if (this.positionedUseGlobal === undefined) this.positionedUseGlobal = deferCompleteCheckpoint && this.state.totalSize >= 128 * 1024 * 1024 && this.state.segments > 1;
+    if (this.positionedUseGlobal === undefined)
+      this.positionedUseGlobal = deferCompleteCheckpoint &&
+        this.state.totalSize >= SHARED_CHECKPOINT_MIN_BYTES &&
+        this.state.segments > 1;
     const sharedCheckpoint = this.positionedUseGlobal;
     let pendingWrite = Promise.resolve();
     const commit = async () => {
@@ -479,25 +509,54 @@ class DurablePartials {
     });
 
     let successful = false;
+    let liveRetry = false;
+    /** @type {unknown} */
+    let interruption;
+    // Let an interrupted response end the input so the pipeline can finish
+    // writing its bounded buffers before we report the original error.
+    /** @param {{signal: AbortSignal}} context */
+    async function* drainResponse({ signal: pipelineSignal }) {
+      const abort = () => source.destroy();
+      pipelineSignal.addEventListener("abort", abort, { once: true });
+      if (pipelineSignal.aborted) abort();
+      try {
+        yield* source;
+      } catch (error) {
+        if (pipelineSignal.aborted || signal.aborted || !isTransferInterruption(error))
+          throw error;
+        interruption = error;
+      } finally {
+        pipelineSignal.removeEventListener("abort", abort);
+      }
+    }
     try {
       await pipeline(
-        source,
+        drainResponse,
         meter,
         batchPositionedWrites(batchBytesForChunk),
         output,
         { signal },
       );
+      if (interruption !== undefined) {
+        if (sharedCheckpoint && !signal.aborted && !this.positionedGlobalError) {
+          // Subsequent attempts in this process can read from the written
+          // offset. Restart recovery still uses the last synced checkpoint.
+          this.positionedRetryPending = true;
+          liveRetry = true;
+          throw new PositionedRangeInterruption(/** @type {Error & {code:string}} */ (interruption), written);
+        }
+        throw interruption;
+      }
       successful = true;
     } finally {
       try {
         await pendingWrite;
-        if (sharedCheckpoint) await this.settlePositionedGlobal();
         const range = this.state.ranges[part];
         const complete = successful && range && written === range.end - range.start + 1;
-        // Only exact, normally completed ranges may share the final barrier.
-        // Periodic commits and all interrupted/short writes retain old behavior.
-        if (!(deferCompleteCheckpoint && complete) && (written !== committed || offset === 0))
-          await commit();
+        if (!liveRetry && !(deferCompleteCheckpoint && complete)) {
+          if (sharedCheckpoint) await this.settlePositionedGlobal();
+          if (written !== committed || offset === 0) await commit();
+        }
       } finally {
         await handle.close();
       }
@@ -507,6 +566,7 @@ class DurablePartials {
 
 module.exports = {
   DurablePartials,
+  PositionedRangeInterruption,
   POSITIONED_WRITE_BATCH_MIN_BYTES,
   POSITIONED_WRITE_BATCH_MAX_BYTES,
   writeBuffersAt,

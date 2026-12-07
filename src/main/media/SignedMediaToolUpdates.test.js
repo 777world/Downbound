@@ -214,32 +214,69 @@ test("canonical trusted profile aliases work but a redirected child tool directo
     alias = path.join(f.root, "profile-alias"),
     real = path.join(f.root, "real-profile");
   await fsp.mkdir(real);
-  await fsp.symlink(
-    real,
-    alias,
-    process.platform === "win32" ? "junction" : "dir",
-  );
-  const m = new SignedMediaToolUpdates({ ...f.options, userDataPath: alias });
+  let useAlias = true;
+  try {
+    await fsp.symlink(
+      real,
+      alias,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+  } catch (error) {
+    if (
+      process.platform !== "win32" ||
+      !["EPERM", "EACCES"].includes(error.code)
+    )
+      throw error;
+    useAlias = false;
+    t.diagnostic(
+      "The sandbox blocks junction creation; using the canonical profile path for the trusted-root case.",
+    );
+  }
+  const trustedPath = useAlias ? alias : real;
+  const m = new SignedMediaToolUpdates({
+    ...f.options,
+    userDataPath: trustedPath,
+  });
   await m.check();
   await m.install();
   assert.equal(
     (
       await new SignedMediaToolUpdates({
         ...f.options,
-        userDataPath: alias,
+        userDataPath: trustedPath,
       }).initialize()
     ).manifest.version,
     "2026.11.23",
   );
   const other = path.join(f.root, "redirected-profile"),
-    outside = path.join(f.root, "outside");
+    outside = path.join(f.root, "outside"),
+    redirectedTools = path.join(other, "tools");
   await fsp.mkdir(other);
   await fsp.mkdir(outside);
-  await fsp.symlink(
-    outside,
-    path.join(other, "tools"),
-    process.platform === "win32" ? "junction" : "dir",
-  );
+  try {
+    await fsp.symlink(
+      outside,
+      redirectedTools,
+      process.platform === "win32" ? "junction" : "dir",
+    );
+  } catch (error) {
+    if (
+      process.platform !== "win32" ||
+      !["EPERM", "EACCES"].includes(error.code)
+    )
+      throw error;
+    await fsp.mkdir(redirectedTools);
+    const lstat = fsp.lstat;
+    t.mock.method(fsp, "lstat", async (target, ...args) => {
+      const actual = await lstat(target, ...args);
+      if (path.resolve(String(target)) === path.resolve(redirectedTools))
+        return { isDirectory: () => true, isSymbolicLink: () => true };
+      return actual;
+    });
+    t.diagnostic(
+      "The sandbox blocks junction creation; injected a redirected-directory entry to exercise the same fail-closed path.",
+    );
+  }
   const bad = new SignedMediaToolUpdates({ ...f.options, userDataPath: other });
   await bad.check();
   await assert.rejects(bad.install(), /redirected/);

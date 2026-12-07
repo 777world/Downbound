@@ -48,6 +48,32 @@ The HTTP transfer pipeline is deliberately separate from queue and UI concerns:
 
 These are core correctness contracts. Changes to durable partials, checksum verification or atomic publication require characterization tests against their current behavior before refactoring.
 
+### Refresh an expired HTTP link
+
+For an ordinary HTTP(S) file with a private work directory, the existing **Refresh Link** action saves the replacement address and keeps its checkpoint. Resume probes the replacement URL before opening the partial for writing. A matching final resource and its validators can continue from the durable offsets. A different final URL requires the replacement response to supply the original whole-file SHA-256 and the same total length. The complete file must still pass SHA-256 verification before publication. A failed identity check leaves the original checkpoint available for another attempt. A different file can be added as a new download.
+
+The recovery intent is stored with the job in SQLite and forwarded to the HTTP worker. The checkpoint format and job ID stay the same, so an interrupted recovery can retry after restarting the app. Old request headers and the previous scoped cookie jar are dropped when the source address changes. A browser refresh can supply its own validated session headers through the existing handoff.
+
+### Retry interrupted HTTP ranges
+
+An individual range can retry a short HTTP throttle while the shared connection budget backs off that origin. Longer server-requested waits return to queue retry policy and free the active download slot. Transport failures can use additional attempts while each response advances the durable offset by at least 256 KiB. Consecutive stalls and the overall retry allowance both have fixed limits. Retries resume from synced offsets and keep the same range validation and final integrity checks.
+
+The connection budget groups rejections from already admitted sockets. It reduces the limit once for a new throttle and adjusts it as rejected sockets leave, while honoring the origin's retry deadline. A range that committed a meaningful prefix can reconnect without a separate delay. Stalled ranges use the existing backoff and retry caps.
+
+### Media discovery and scan help
+
+The browser picker can list TikTok renditions from the current document when their metadata proves the exact post and player selection. This can skip the playback lookup and the post refetch. Unknown or changed players retain the existing confirmation and capture paths. Public HLS discovery validates up to eight references in batches of three through the existing public transport policy and preserves display order. A failed manifest stays unavailable.
+
+The browser's Website resources panel offers recovery advice when a scan cannot produce an actionable resource. It can consult Chrome's on-device Prompt API only when the model is already available and the user asks for advice. The model receives a fixed scan outcome and can select a predefined suggestion. URLs, page content, cookies, raw errors and credentials stay outside that interface. The same guidance has a deterministic fallback, and all actions remain under user control.
+
+Media Studio has a separate recovery path. `media:get-formats` returns a tagged success or failure result because Electron IPC drops custom properties from thrown errors. `media-failure.js` maps provider failures to an allowlisted code and fixed safe message; `media-result.mjs` validates the reply in the renderer before `MediaPage.jsx` shows localized guidance. Only transient network failures expose a manual retry. This is deterministic recovery guidance, not an in-app language model or a new media extractor.
+
+The recovery path uses `media-attribution.js` to identify the native player and its browser-selected source. For a player inside an open shadow root, the selected source must have a recognized media type and loaded playback data. A direct listener records encrypted playback because those events do not cross the component boundary. The handoff repeats the scan and verifies the source identity. Closed roots and unverified blob streams stay unresolved.
+
+`background.js` binds scan results to the source tab and reports eligibility for public analysis. `scan-recovery-policy.js` builds a plan from that eligibility and the bounded scan outcome. A ready local model can order the predefined choices, with deterministic guidance available on every supported browser. `popup.js` renders the recommendations and accepts an explicit click. Public analysis rechecks browser evidence and sends the same HTTPS page to the existing Media Studio handoff with site cookies disabled. Existing desktop provider validation governs public requests and any resulting download. A newer scan cancels prior advice and supersedes its controls.
+
+`scan-recovery-policy.js` now owns the recovery rules. It uses bounded counts of active, protected, and loading players. Decisive evidence, such as one loading player or multiple active players, selects guidance immediately on every browser. `scan-assistant.js` accepts an optional local model for ambiguous cases, validates its choice, and falls back if it misses its deadline. `scan-recovery-ui.js` owns the cancellable controls. Watching for a loading player spends at most four passive scans in one short window, each bound to the original page, with no playback action or automatic download. The Browser Assistant remains usable with the browser's usual site permission and protection settings.
+
 ## Download manager module boundaries
 
 `DownloadManager.js` owns intake validation, duplicate detection, job construction and engine event wiring. The supporting modules separate the responsibilities without changing the public manager API:
@@ -77,6 +103,8 @@ No passwords or tokens are logged. Per-user bridge identity and native configura
 
 The WebSocket binds loopback, validates `Host` and origin, uses timing-safe authentication, bounds payload/header/string counts, rejects browser/credential mismatches and unauthenticated requests, limits pending confirmations, and serializes requests per session. Browser, native and recovery credentials are separate. It is not a remotely exposed or unrestricted localhost backend. The development preview uses same-origin relative requests to Vite and is not included in production.
 
+When none of the eligible frames answers the scanner, the popup shows a site-access recovery state. A native playback failure withdraws that player’s source and disables public-analysis recovery for the scan. Sources declared as HLS or DASH remain available to the desktop parser when the browser reports an unsupported source. Explicit file links and working players remain selectable.
+
 ## Completion previews
 
 Only completed regular files are eligible. Visible rows request previews lazily through validated IPC. Electron's OS thumbnail API is preferred; bounded FFmpeg frame extraction supports images, video and audio cover art when OS thumbnails are unavailable. A SHA-256 key includes path, size, mtime and thumbnail version. Generation is serialized, child processes are stopped on shutdown, files are written atomically, IPC responses are capped at 300 KiB, and disk pruning bounds the cache to 500 files / 64 MiB. The renderer retains at most 100 small data URLs. Full media files are never read into renderer memory; unsupported formats retain their normal icon.
@@ -86,5 +114,9 @@ Only completed regular files are eligible. Visible rows request previews lazily 
 An asynchronous Electron shutdown guard stops the bridge and awaits engines before closing SQLite. Tray-close behavior is honored only when a tray actually exists. Builders require renderer, both extension manifests, native modules, tools, licenses and a real Windows launcher. A standalone installer helper prepares direct credentials/folders for all targets and registers native fallback in HKCU across both Windows registry views without opening SQLite or binding the bridge port. Packaged startup repairs stale version/path provisioning. No browser policy or profile edits are used. Uninstall removes only registrations/files owned by the app and preserves history/downloads. Browser-side add-ons must be removed through browser UI.
 
 ## Processing progress is not published completion
+
+After a positioned range loses its connection, the file writer drains its bounded queue of bytes from the validated response. Eligible shared-checkpoint ranges can retry from the last completed write in the same process. Recovery after restart uses synced offsets. The final barrier persists eligible written bytes when all writers settle, including on pause. Pause, cancellation, and downstream validation or disk errors still stop the pipeline through its abort or error path.
+
+Fresh positioned files up to 64 MiB use regular allocation. Large and existing partials can use Windows sparse allocation. Eligible medium-size transfers start shared checkpoints with 8 MiB of dirty data. After all positioned writers settle, checksum verification can read the finished file while the final checkpoint syncs it. Publication waits for both. A supplied SHA-256 skips discovery of guessed checksum sidecar URLs. Explicitly advertised checksums still participate in integrity checks.
 
 After all HTTP segments are verified, processing snapshots expose the exact network byte count, zero network speed and unknown ETA. Output remains unpublished until assembly, final stat/length checks and atomic no-overwrite publication succeed. The regression asserts both truthful processing progress and absence of a completed destination at that boundary.
