@@ -268,7 +268,7 @@ async function readPayloadStats(worker) {
   const id = crypto.randomUUID();
   const response = waitForWorker(
     worker,
-    (message) => message.type === "stats" && message.id === id,
+    (message) => message.id === id && message.stats !== undefined,
   );
   worker.postMessage({ type: "stats", id });
   return (await response).stats;
