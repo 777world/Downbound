@@ -8,9 +8,9 @@
 <p align="center">A Windows download manager for files, media and torrents.</p>
 
 <p align="center">
-  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Setup.exe"><img src="docs/visuals/buttons/download.svg" alt="Download Downbound installer for Windows" width="192" height="42"></a>
+  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Setup.exe"><img src="docs/visuals/buttons/download.svg" alt="Download Downbound installer for Windows" width="224" height="48"></a>
   &nbsp;
-  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><img src="docs/visuals/buttons/portable.svg" alt="Download Downbound portable edition" width="192" height="42"></a>
+  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><img src="docs/visuals/buttons/portable.svg" alt="Download Downbound portable edition" width="224" height="48"></a>
 </p>
 
 <p align="center">
