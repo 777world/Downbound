@@ -108,7 +108,7 @@ The [Windows development guide](docs/INSTALL_WINDOWS.md) is the canonical source
 Downbound is free and open source. If it is useful to you, a voluntary contribution helps support its continued development. Donations are optional and do not unlock features.
 
 <p align="center">
-  <a href="https://www.paypal.com/paypalme/aceevisuals"><img src="docs/visuals/buttons/support.svg" alt="Support Downbound via PayPal" width="192" height="42"></a>
+  <a href="https://www.paypal.com/paypalme/aceevisuals"><img src="docs/visuals/buttons/support.svg" alt="Support Downbound" width="224" height="48"></a>
 </p>
 
 You can also help by reporting reproducible bugs, contributing improvements, or starring the repository.
