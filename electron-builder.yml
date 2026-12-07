@@ -57,6 +57,7 @@ extraResources:
         "Downbound.NativeHost.exe",
         "Downbound.SparseFile.exe",
         "Downbound.NetworkGuard.exe",
+        "FFmpeg-BUILD.json",
         "FFmpeg-*.txt",
       ]
   - from: dist-extension/

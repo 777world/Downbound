@@ -14,11 +14,10 @@ yt-dlp
 - The default build refuses an unverified or missing tool rather than substituting an unrelated executable.
 
 FFmpeg / ffprobe
-- Distribution build: https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.1.1
-- Upstream source: https://github.com/FFmpeg/FFmpeg/tree/n6.1.1
-- Pinned platform binaries and hashes are recorded in scripts/tools-manifest.json.
-- The corresponding upstream license and source/build references are included beside the prepared executables.
-- FFmpeg builds can be GPL depending on enabled components. Redistribution retains the upstream license and corresponding source/build references; no claim is made that FFmpeg is authored by Downbound or relicensed by this project. Distributors must honor the exact build's GPL/LGPL obligations, including making corresponding source available where required.
+- Windows release: FFmpeg 6.1.1, with libx264, 8/10/12-bit libx265, LAME 3.100 (MP3) and zlib 1.3.2 (PNG), built from the revisions pinned in scripts/ffmpeg/source-lock.json.
+- The Windows build recipe is scripts/ffmpeg/build-mingw.sh. The exact source archives, license texts, and recipe are attached to each official release as Downbound-FFmpeg-Corresponding-Source.zip; the package records the asset URL and SHA-256 in bin/FFmpeg-BUILD.json.
+- Linux development tools remain pinned in scripts/tools-manifest.json and retain the upstream license/source notices prepared beside the binaries.
+- The Windows FFmpeg build is GPLv3. FFmpeg, x264, x265, LAME and zlib are third-party projects; Downbound does not claim authorship or exclusive rights. See the corresponding-source archive and its license files for their terms.
 
 Inter font
 - Bundled for non-Arabic interface text. Source: https://github.com/google/fonts/tree/main/ofl/inter

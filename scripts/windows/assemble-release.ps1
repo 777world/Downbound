@@ -18,6 +18,12 @@ if ($overall.browserExtensionTests -cne $expectedBrowserScope) {
 if ($overall.sourceCommit -ne $env:GITHUB_SHA) {
   throw 'Installer evidence belongs to a different source commit.'
 }
+node scripts/ffmpeg/verify-build.js --required
+if ($LASTEXITCODE -ne 0) { throw 'The source-built FFmpeg and corresponding-source ZIP did not verify.' }
+$ffmpegSourceArchive = 'work/ffmpeg-source-build/Downbound-FFmpeg-Corresponding-Source.zip'
+if (-not (Test-Path -LiteralPath $ffmpegSourceArchive -PathType Leaf)) {
+  throw 'The exact FFmpeg corresponding-source archive is missing.'
+}
 $installerPath = [string]$overall.installerWrapper.installer
 if (-not $overall.installerWrapper.wrapped -or
     [System.IO.Path]::GetFileName($installerPath) -ne 'Downbound Setup.exe' -or
@@ -90,6 +96,8 @@ Get-ChildItem release-assets -File -ErrorAction SilentlyContinue | Remove-Item -
 $measured | Set-Content 'release-assets/MEASURED_RESULTS.md'
 Copy-Item 'dist/Downbound Setup.exe' 'release-assets/Downbound.Setup.exe'
 Copy-Item $portableExe 'release-assets/Downbound.Portable.exe'
+Copy-Item $ffmpegSourceArchive 'release-assets/Downbound-FFmpeg-Corresponding-Source.zip'
+Copy-Item 'bin/FFmpeg-BUILD.json' 'release-assets/FFmpeg-BUILD.json'
 if (Test-Path -LiteralPath 'dist/Downbound Setup.exe.blockmap') {
   Copy-Item 'dist/Downbound Setup.exe.blockmap' 'release-assets/Downbound.Setup.exe.blockmap'
 }

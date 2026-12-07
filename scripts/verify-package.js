@@ -3,6 +3,7 @@ const path = require("node:path");
 module.exports = async (context) => {
   const root = context.packager.projectDir;
   const platform = context.electronPlatformName;
+  const { verifyFfmpegBuild } = require("./ffmpeg/verify-build");
   if (platform === "win32" && context.packager.platformSpecificBuildOptions?.signAndEditExecutable === false)
     throw new Error("Windows builds must retain executable resource editing; use signExecutable:false to disable signing only.");
   const required = [
@@ -53,6 +54,18 @@ module.exports = async (context) => {
   if (platform === "win32") {
     const { createHash } = require("node:crypto");
     const tools = require("../src/shared/tools-manifest.json");
+    const sourceBuild = await verifyFfmpegBuild({ root });
+    if (sourceBuild) {
+      for (const file of [
+        "bin/FFmpeg-BUILD.json",
+        "bin/FFmpeg-x264-LICENSE.txt",
+        "bin/FFmpeg-x265-LICENSE.txt",
+      ]) {
+        await fs.access(path.join(root, file)).catch(() => {
+          throw new Error(`Refusing Windows packaging: required FFmpeg provenance or license file is missing: ${file}.`);
+        });
+      }
+    }
     for (const item of [
       ...tools.ffmpeg.assets["win32-x64"],
     ]) {
@@ -60,7 +73,10 @@ module.exports = async (context) => {
       const hash = createHash("sha256")
         .update(await fs.readFile(path.join(root, "bin", filename)))
         .digest("hex");
-      if (hash !== item.sha256)
+      const expected = sourceBuild
+        ? (filename === "ffmpeg.exe" ? sourceBuild.ffmpeg.sha256 : sourceBuild.ffprobe.sha256)
+        : item.sha256;
+      if (hash !== expected)
         throw new Error(
           `Refusing Windows packaging: checksum mismatch for ${filename}.`,
         );
