@@ -284,6 +284,7 @@ export default function SettingsPage({
           {results.map(entry => <button type="button" className="settings-search-result" key={entry.id} onClick={() => openResult(entry)}><span>{entry.title}</span><small>{entry.category}</small></button>)}
         </div>}
       </div>
+      <div className="precision-settings-workspace">
       <nav className="settings-tabs" aria-label={t("settings.categories")}>
         {[
           ["downloads", LuArrowDownToLine, t("settings.tab.downloads")],
@@ -305,6 +306,7 @@ export default function SettingsPage({
           </button>
         ))}
       </nav>
+      <div className="precision-settings-content">
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {section === "downloads" && (
         <>
@@ -934,6 +936,8 @@ export default function SettingsPage({
         >
           {t("settings.reset")}
         </Button>
+      </div>
+      </div>
       </div>
       {reset && (
         <ConfirmDialog

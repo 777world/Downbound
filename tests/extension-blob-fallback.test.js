@@ -665,3 +665,30 @@ test("manual capture mode leaves explicit download links untouched", async () =>
   assert.equal(event.defaultPrevented, false);
   assert.deepEqual(f.messages, []);
 });
+
+test("explicit torrent metadata anchor is captured before the native dialog", async () => {
+  const f=fixture();
+  await new Promise(setImmediate);
+  const anchor={localName:"a",href:"https://files.example.test/open.torrent?download=1",download:"open.torrent",hasAttribute:n=>n==="download",getAttribute:n=>n==="download"?"open.torrent":null};
+  const event=click(anchor);
+  event.target.closest=()=>anchor;
+  dispatchClick(f,event);
+  await new Promise(setImmediate);
+  assert.equal(event.defaultPrevented,true);
+  assert.equal(f.messages.filter(m=>m.type==="download").length,1);
+  assert.equal(f.messages.find(m=>m.type==="download").url,anchor.href);
+});
+test("early torrent capture respects disabled automatic capture and modified clicks", async () => {
+  for(const automatic of [false,true]){
+    const f=fixture({automatic});
+    await new Promise(setImmediate);
+    const anchor={href:"https://files.example.test/open.torrent",download:"open.torrent",hasAttribute:()=>false,getAttribute:()=>null};
+    const event=click(anchor);
+    event.target.closest=()=>anchor;
+    if(automatic)event.ctrlKey=true;
+    dispatchClick(f,event);
+    await new Promise(setImmediate);
+    assert.equal(event.defaultPrevented,false);
+    assert.deepEqual(f.messages,[]);
+  }
+});

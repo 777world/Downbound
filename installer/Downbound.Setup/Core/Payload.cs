@@ -30,11 +30,18 @@ public sealed class Payload
     public long EngineOffset { get; }
     public long EngineLength { get; }
     public byte[] Sha256 { get; }
+    private readonly string _shellSourcePath;
+    private readonly long _shellLength;
 
-    private Payload(string source, long offset, long length, byte[] sha)
+    private Payload(string source, long offset, long length, byte[] sha, string? shellSourcePath = null, long? shellLength = null)
     {
         SourcePath = source; EngineOffset = offset; EngineLength = length; Sha256 = sha;
+        _shellSourcePath = shellSourcePath ?? source;
+        _shellLength = shellLength ?? offset;
     }
+
+    internal static Payload FromEmbeddedEngine(string source, long offset, long length, byte[] sha, string shellPath, long shellLength) =>
+        new(source, offset, length, sha, shellPath, shellLength);
 
     public static Payload? TryOpen(string exePath)
     {
@@ -56,6 +63,37 @@ public sealed class Payload
         }
         catch (IOException) { return null; }
         catch (UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Stages exactly the executable prefix, without the appended NSIS engine.</summary>
+    public async Task<byte[]> StageUninstallerAsync(string destination, CancellationToken ct)
+    {
+        if (_shellLength <= 0)
+            throw new InvalidDataException("Invalid setup shell length.");
+        using var src = new FileStream(_shellSourcePath, FileMode.Open, FileAccess.Read,
+            FileShare.Read | FileShare.Delete, 1 << 16, true);
+        await using var dst = new FileStream(destination, FileMode.CreateNew, FileAccess.Write,
+            FileShare.None, 1 << 16, true);
+        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        var buffer = new byte[1 << 20];
+        long remaining = _shellLength;
+        while (remaining > 0)
+        {
+            var count = await src.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, remaining)), ct);
+            if (count <= 0) throw new EndOfStreamException("Setup shell is truncated.");
+            sha.AppendData(buffer, 0, count);
+            await dst.WriteAsync(buffer.AsMemory(0, count), ct);
+            remaining -= count;
+        }
+        await dst.FlushAsync(ct);
+        return sha.GetHashAndReset();
+    }
+
+    public static void VerifyStagedUninstaller(string path, byte[] expectedHash)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(stream), expectedHash))
+            throw new InvalidDataException("Installed branded uninstaller failed integrity verification.");
     }
 
     /// <summary>Extracts the engine to <paramref name="destination"/> while verifying its SHA-256.</summary>

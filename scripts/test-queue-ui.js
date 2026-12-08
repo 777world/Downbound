@@ -58,7 +58,7 @@ async function run() {
     await expect.poll(async () => (await queueState()).name).toBe(name + " renamed");
     await dialog.getByRole("button", { name: "Done", exact: true }).click();
 
-    await page.getByRole("button", { name: "New download", exact: true }).click();
+    await page.locator(".sidebar").getByRole("button", { name: "New download", exact: true }).click();
     const add = page.getByRole("dialog");
     await add.locator("#download-url").fill(url);
     await add.locator("#add-download-queue").selectOption(queueId);

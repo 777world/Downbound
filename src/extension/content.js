@@ -404,8 +404,32 @@
     handoffDownload(target.href, filename, kind);
   }
 
-  if (globalThis.DownboundSiteDownloads?.providerFor(location.href) === "ChatGPT")
-    document.addEventListener("click", captureChatGPTDownload, true);
+  // Direct torrent metadata links can open Chromium's native Save As before
+  // downloads.onCreated is emitted. Handle only explicit torrent file anchors
+  // here; ordinary navigations still use the browser-owned download event.
+  function captureTorrentMetadata(event) {
+    if (!captureDownloads || event.defaultPrevented || event.isTrusted !== true ||
+        event.button !== 0 || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey) return;
+    const link = (event.composedPath?.() || []).find(node => node?.matches?.("a[href]")) ||
+      event.target?.closest?.("a[href]");
+    if (!link || link.hasAttribute?.("ping") || link.hasAttribute?.("onclick")) return;
+    let target;
+    try { target = new URL(link.href, location.href); } catch { return; }
+    if (!["http:", "https:"].includes(target.protocol) || target.username ||
+        target.password || !/\.torrent$/i.test(target.pathname)) return;
+    const filename = String(link.download || link.getAttribute?.("download") || "").trim().slice(0, 220);
+    event.preventDefault();
+    event.stopImmediatePropagation?.();
+    event.stopPropagation?.();
+    handoffDownload(target.href, filename, "file");
+  }
+  document.addEventListener("click", (event) => {
+    captureTorrentMetadata(event);
+    if (!event.defaultPrevented &&
+        globalThis.DownboundSiteDownloads?.providerFor(location.href) === "ChatGPT")
+      captureChatGPTDownload(event);
+  }, true);
 
   // HTTP(S) downloads are captured from the browser's own downloads.onCreated
   // event. Taking over the click before the browser creates that event breaks

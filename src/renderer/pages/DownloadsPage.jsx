@@ -1,3 +1,5 @@
+import QuickIntake from "../features/downloads/QuickIntake";
+import LibrarySummary from "../features/downloads/LibrarySummary";
 import TransferStage from "../components/TransferStage";
 import DownloadTagsDialog from "../components/DownloadTagsDialog";
 import DownloadQueuesDialog from "../components/DownloadQueuesDialog";
@@ -1298,17 +1300,32 @@ export default function DownloadsPage({ filter, active: visible = true }) {
             {t(selectionMode ? "downloads.tags.manageSelected" : "downloads.tags.manage", selectionMode ? { count: selected.size } : undefined)}
           </Button>
         )}
-        {filter === "torrent" && (
+        {filter === "torrent" && api.desktop && (
           <Button
             className="torrent-add-action"
             variant="primary"
-            icon={LuMagnet}
-            onClick={() => useUIStore.getState().setAddModal({ torrent: true })}
+            icon={LuFolderOpen}
+            onClick={async () => {
+              try {
+                const file = await api.invoke("dialog:select-torrent");
+                if (file)
+                  useUIStore.getState().setAddModal({
+                    torrent: true,
+                    torrentUrl: file,
+                    autoInspectTorrent: true,
+                  });
+              } catch (error) {
+                useUIStore.getState().notify(errorMessage(error), "error");
+              }
+            }}
           >
-            {t("downloads.addTorrent")}
+            {t("add.chooseFile")}
           </Button>
         )}
       </PageHeader>
+      <div className="precision-library-layout">
+        <div className="precision-library-main">
+          {(filter === "all" || filter === "torrent") && <QuickIntake torrent={filter === "torrent"} />}
       <div className={`library-panel ${rows.length ? "" : "is-empty"}`}>
         {showLibraryToolbar && (
           <div className="library-toolbar">
@@ -1521,7 +1538,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
                 <Button icon={LuActivity} onClick={() => useUIStore.getState().setActiveTab("active")}>
                   {t("shell.openActive")}
                 </Button>
-              ) : (
+              ) : (filter === "all" || filter === "torrent") ? null : (
                 <div className="empty-actions">
                   <Button
                     icon={LuPlus}
@@ -1566,6 +1583,9 @@ export default function DownloadsPage({ filter, active: visible = true }) {
           </span>
           <TransferTotal rows={rows} />
         </div>
+      </div>
+        </div>
+        <LibrarySummary items={filter === "torrent" ? downloads.filter((item) => item.kind === "torrent") : downloads} />
       </div>
       {filter === "torrent" && base.length > 0 && (
         <p className="page-footnote">

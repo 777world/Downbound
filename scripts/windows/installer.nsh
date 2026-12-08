@@ -51,6 +51,20 @@
     !endif
   ${EndIf}
 
+  ; The WPF wrapper stages its verified executable prefix beside the inner engine.
+  ; The local size candidate does not embed a second copy in the archive.
+  ${If} $EXEFILE == "Downbound Setup.engine.exe"
+    IfFileExists "$EXEDIR\${DOWNBOUND_SHELL_UNINSTALLER}" downbound_shell_present 0
+      SetErrorLevel 2
+      Abort "Verified branded uninstaller is missing."
+    downbound_shell_present:
+    ClearErrors
+    CopyFiles /SILENT "$EXEDIR\${DOWNBOUND_SHELL_UNINSTALLER}" "$INSTDIR"
+    ${If} ${Errors}
+      SetErrorLevel 2
+      Abort "Could not install the branded uninstaller."
+    ${EndIf}
+  ${EndIf}
   ; Keep NSIS as the uninstall engine while presenting the WPF UI through ARP.
   ; The same registry entry is rewritten; no second entry is created.
   ${If} ${FileExists} "$INSTDIR\${DOWNBOUND_SHELL_UNINSTALLER}"
