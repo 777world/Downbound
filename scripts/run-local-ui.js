@@ -3,6 +3,7 @@
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
 const { randomUUID } = require("node:crypto");
 
 const scripts = {
@@ -19,6 +20,7 @@ const root = path.resolve(__dirname, "..");
 process.chdir(root);
 process.env.DOWNBOUND_WEB_PREVIEW = "1";
 process.env.DOWNBOUND_UI_RUN_ID = randomUUID().replaceAll("-", "");
+process.env.DOWNBOUND_UI_DATA_ROOT = path.join(os.tmpdir(), "downbound-ui", process.env.DOWNBOUND_UI_RUN_ID);
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(path.join(root, ".playwright"))) {
   process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(root, ".playwright");
 }

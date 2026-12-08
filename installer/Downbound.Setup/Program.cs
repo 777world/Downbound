@@ -34,13 +34,13 @@ public static class Program
             return 0;
         }
 
-        var exePath = Environment.ProcessPath!;
-        EnginePayload = Payload.TryOpen(exePath);
-        Role = ResolveRole(exePath);
-        SetupLog.Info($"role={Role} payload={(EnginePayload is null ? "none" : EnginePayload.EngineLength + " bytes")}");
-
         try
         {
+            var exePath = Environment.ProcessPath!;
+            EnginePayload = BootstrapPayload.Open(exePath);
+            Role = ResolveRole(exePath);
+            SetupLog.Info($"role={Role} payload={(EnginePayload is null ? "none" : EnginePayload.EngineLength + " bytes")}");
+
             if (Args.IsSilent)
                 return RunSilent().GetAwaiter().GetResult();
 

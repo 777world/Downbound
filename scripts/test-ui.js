@@ -102,8 +102,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     await nav("Downloads").click();
     const bridgeStatus = await invoke("browser:bridge-status");
     const bridgeIdentity = await getBridgeIdentity(
-      path.resolve(".downbound-work", ...(process.env.DOWNBOUND_UI_RUN_ID
-        ? ["ui-runs", process.env.DOWNBOUND_UI_RUN_ID] : []), "preview-data"),
+      path.resolve(process.env.DOWNBOUND_UI_DATA_ROOT || path.join(".downbound-work", "ui-runs", process.env.DOWNBOUND_UI_RUN_ID || ""), "preview-data"),
     );
     bridgeClient = new WebSocket(`ws://127.0.0.1:${bridgeStatus.port}`, {
       origin: `chrome-extension://${CHROMIUM_ID}`,
@@ -206,7 +205,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     await expect(pulse).not.toHaveClass(/connected/);
     async function add(url, filename) {
       await nav("New download").click();
-      await page.getByLabel("Download link", { exact: true }).fill(url);
+      await page.getByRole("dialog").getByLabel("Download link", { exact: true }).fill(url);
       await page.getByLabel("File name", { exact: true }).fill(filename);
       await page
         .getByRole("button", { name: "Start download", exact: true })
@@ -222,7 +221,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
       }
     }
     await nav("New download").click();
-    await page.getByLabel("Download link", { exact: true }).fill("sftp://example.invalid/file.bin");
+    await page.getByRole("dialog").getByLabel("Download link", { exact: true }).fill("sftp://example.invalid/file.bin");
     await expect(page.getByText("SFTP authentication is available in the desktop app only.")).toBeVisible();
     await expect(page.getByRole("button", {name:"Start download", exact:true})).toBeDisabled();
     await expect(page.locator("#sftp-password")).toHaveCount(0);
@@ -272,7 +271,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     const mirrorFixture = await fixtureServer(t, { size: 256 * 1024 });
     await nav("Downloads").click();
     await nav("New download").click();
-    await page.getByLabel("Download link", { exact: true }).fill(mirrorFixture.url + "/missing");
+    await page.getByRole("dialog").getByLabel("Download link", { exact: true }).fill(mirrorFixture.url + "/missing");
     await page.getByLabel("File name", { exact: true }).fill("verified-mirror.bin");
     await page.getByLabel("Use verified alternate mirrors", { exact: true }).check();
     await page.getByLabel("Alternate file URLs", { exact: true }).fill(mirrorFixture.url + "/file.bin");
@@ -695,10 +694,31 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
       path: path.join(output, "downloads-1320.png"),
       fullPage: true,
     });
+    // Seed paused magnets only: this verifies a long-name torrent list without
+    // contacting trackers or peers, then captures the responsive toolbar.
+    const longTorrentName = "[2026 UHD archive] Example torrent with a deliberately long multi-part filename that must remain readable and not push row controls out of view.torrent";
+    for (let index = 1; index <= 8; index++) {
+      const name = index === 8 ? longTorrentName : `Torrent archive ${index}`;
+      const hash = index.toString(16).padStart(40, "0");
+      await invoke("preview:seed-torrent", {
+        torrent: `magnet:?xt=urn:btih:${hash}&dn=${encodeURIComponent(name)}`,
+        torrentName: name,
+        startImmediately: false,
+      });
+    }
+    await nav("Torrents").click();
+    await page.getByRole("button", { name: "Dismiss notification" }).evaluateAll((elements) =>
+      elements.forEach((element) => element.click()),
+    );
+    await page.getByRole("button", { name: "Dismiss notification" }).evaluateAll((elements) =>
+      elements.forEach((element) => element.click()),
+    );
+    await page.screenshot({ path: path.join(output, "torrents-1320.png"), fullPage: true });
     for (const width of [1024, 760, 480]) {
       await page.setViewportSize({ width, height: 800 });
       for (const name of [
         "Downloads",
+        "Torrents",
         "Media studio",
         "Browser integration",
         "Settings",
@@ -716,7 +736,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
           throw new Error(
             `${name} overflows at ${width}: ${JSON.stringify(overflow)}`,
           );
-        if (name === "Downloads") {
+        if (name === "Downloads" || name === "Torrents") {
           const internal = await page.locator(".downloads-page:not([hidden])").evaluate(el=>{
             const failures=[], panel=el.querySelector(".library-panel"), bounds=panel.getBoundingClientRect();
             const search=el.querySelector(".search-input input");
@@ -754,7 +774,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     // Keyboard dialog trap, Escape, and no accidental submission by Browse/Cancel.
     await nav("New download").click();
     await page
-      .getByLabel("Download link", { exact: true })
+      .getByRole("dialog").getByLabel("Download link", { exact: true })
       .fill(fixture.url + "/file.bin");
     const dialog = page.getByRole("dialog");
     await dialog
@@ -803,7 +823,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
         "Completion volume keyboard changes persist; pointer drags save only once on release",
         "All theme palettes and both system modes meet 4.5:1 text-token contrast on normal, raised and selected surfaces",
         "Themes gallery filtering and top-left quick switcher persist selections",
-        "Responsive pages including Themes at 1320,1024,760,480 pixels",
+        "Responsive Downloads, Torrents, Media studio, Browser integration, Settings and Themes at 1320,1024,760,480 pixels",
         "Keyboard Escape and focusable dialogs",
         "All seven locale catalogs switch asynchronously without stale strings",
         "No uncaught renderer errors",

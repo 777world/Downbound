@@ -77,6 +77,9 @@ public sealed class InstallService
             ct.ThrowIfCancellationRequested();
 
             // 3 — Run the engine, 4 — observe
+            var stagedUninstaller = Path.Combine(tempRoot, Product.ShellUninstallerFileName);
+            var shellHash = await _payload.StageUninstallerAsync(stagedUninstaller, ct);
+            Payload.VerifyStagedUninstaller(stagedUninstaller, shellHash);
             var switches = new List<string> { "/S", "/currentuser" };
             if (!options.DesktopShortcut) switches.Add("--no-desktop-shortcut");
             if (!options.StartMenuShortcut) switches.Add("--no-start-menu-shortcut");
@@ -124,6 +127,7 @@ public sealed class InstallService
             // NSIS owns replacement of current product files. Never delete the
             // freshly installed executable or either uninstaller as legacy files.
             InstallVerification.RequireInstalledFiles(targetDir);
+            Payload.VerifyStagedUninstaller(Path.Combine(targetDir, Product.ShellUninstallerFileName), shellHash);
             if (!InstallationState.UninstallKeyExists())
                 throw new OperationFailedException("Installation finished but the Add/Remove Programs entry is missing.");
             var relatedEntries = InstallationState.FindRelatedEntries(targetDir);

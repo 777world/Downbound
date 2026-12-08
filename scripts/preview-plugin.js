@@ -31,9 +31,12 @@ module.exports = function previewPlugin() {
       const root = path.resolve(__dirname, "..");
       const runId = process.env.DOWNBOUND_UI_RUN_ID;
       if (runId && !/^[a-f0-9]{32}$/.test(runId)) throw new Error("Invalid UI test run ID.");
-      const previewRoot = runId
-        ? path.join(root, ".downbound-work", "ui-runs", runId)
-        : path.join(root, ".downbound-work");
+      const configuredDataRoot = process.env.DOWNBOUND_UI_DATA_ROOT;
+      const previewRoot = configuredDataRoot
+        ? path.resolve(configuredDataRoot)
+        : runId
+          ? path.join(root, ".downbound-work", "ui-runs", runId)
+          : path.join(root, ".downbound-work");
       const services = await createServices({
         userDataPath: path.join(previewRoot, "preview-data"),
         downloadPath: path.join(previewRoot, "preview-downloads"),
@@ -42,7 +45,18 @@ module.exports = function previewPlugin() {
         port: 0,
         configureMediaProviders: fixtureProviderConfiguration(process.env.DOWNBOUND_UI_MEDIA_FIXTURE),
       });
-      const handlers = createHandlers({ services });
+const handlers = createHandlers({ services });
+      // Local visual fixture only: create a paused magnet, then persist it as
+      // queued without pushing it to the transfer pump or contacting peers.
+      handlers["preview:seed-torrent"] = async ({ torrent, torrentName }) => {
+        const id = await services.manager.addTorrent({ torrent, torrentName, startImmediately: false });
+        const item = services.manager.requireItem(id);
+        item.status = "queued";
+        item.manualQueueStart = false;
+        services.manager.persist(item);
+        services.manager.snapshot();
+        return id;
+      };
       const streams = new Set();
       services.events.on("event", (channel, data) => {
         for (const response of streams)

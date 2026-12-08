@@ -1,0 +1,16 @@
+
+/* Precision: centralized visual scales. Theme colors remain contrast-adjusted. */
+:root {
+ --db-s1:4px; --db-s2:8px; --db-s3:12px; --db-s4:16px; --db-s5:20px; --db-s6:24px; --db-s8:32px;
+ --db-control-radius:7px; --db-panel-radius:11px; --db-dialog-radius:14px;
+ --db-caption:11px; --db-label:12px; --db-body:13px; --db-heading:17px; --db-title:24px;
+ --db-control:36px; --db-nav:36px; --db-icon:18px; --db-small-icon:16px;
+ --db-fast:120ms; --db-normal:180ms; --db-ease:cubic-bezier(.2,.8,.2,1);
+ --db-sidebar:216px; --db-inspector:196px; --db-settings:184px; --db-empty:320px; --db-mark:64px;
+ --db-selection:var(--accent-soft); --db-divider:var(--line-soft);
+}
+html[data-interface-size="minimal"] { --db-nav:30px; --db-control:32px; --db-s6:16px; --db-s4:12px; }
+html[data-interface-size="dense"] { --db-nav:32px; --db-control:32px; --db-s6:20px; }
+html[data-interface-size="compact"] { --db-nav:34px; --db-control:34px; }
+html[data-interface-size="comfortable"] { --db-nav:42px; --db-control:42px; --db-s6:28px; }
+@media (prefers-reduced-motion:reduce) { :root { --db-fast:0ms; --db-normal:0ms; } }

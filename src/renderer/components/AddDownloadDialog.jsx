@@ -584,7 +584,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                       className="torrent-file-list"
                       items={visibleTorrentFiles}
                       getKey={(file) => file.index}
-                      estimate={34}
+                      estimate={54}
                       scrollParent=".dialog-body"
                       renderItem={(file) => (
                         <div

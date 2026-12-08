@@ -446,13 +446,15 @@ class AdaptivePlaybackDownloader extends EventEmitter {
         try {
           await this.downloadSegment(task);
         } catch (error) {
-          failure = error;
-          this.controller.abort(error);
+          if (!failure) failure = error;
+          this.controller.abort(failure);
           throw error;
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(this.connections, this.tasks.length) }, worker));
+    const workers = Array.from({ length: Math.min(this.connections, this.tasks.length) }, worker);
+    await Promise.allSettled(workers);
+    if (failure) throw failure;
   }
 
   async downloadSegment(task) {

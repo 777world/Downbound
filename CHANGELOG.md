@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.8 - December 8, 2026
+
+- Refine desktop workspaces, Media Studio, Torrents and settings for cleaner spacing, responsive layouts, readable long filenames and fewer redundant actions.
+- Improve browser extension pairing and recovery flow, and verify direct download handoff plus normal Brave download fallback.
+- Tighten the branded installer and uninstaller layouts while preserving the existing download, media, torrent and security behavior.
+- Expand responsive UI and installer regression coverage, including real Brave browser download checks.
+
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.8)
+
 ## 1.0.7 - December 7, 2026
 
 - Add pinned, statically linked dav1d software AV1 decoding to the Windows media tools. This addresses failed validation of Facebook AV1 video and separate AAC audio without changing transfer engines or relaxing integrity checks.

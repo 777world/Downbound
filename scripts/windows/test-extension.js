@@ -631,7 +631,50 @@ async function availableLoopbackPort() {
     await page.screenshot({
       path: path.join(root, "installed-extension-download.png"),
     });
+    // Match the extension's fixed browser-toolbar viewport, then capture all
+    // four views and the collapsed recovery controls in the real Brave build.
+    await popup.setViewportSize({ width: 402, height: 620 });
     await popup.screenshot({ path: path.join(root, "chromium-popup.png") });
+    for (const view of ["media", "images", "settings"]) {
+      await popup.locator(`.view-tabs [data-view="${view}"]`).click();
+      await expect(popup.locator(`#view-${view}`)).toBeVisible();
+      await popup.screenshot({ path: path.join(root, `brave-popup-${view}.png`) });
+      if (view === "settings") {
+        await popup.locator(".recovery-config summary").click();
+        await popup.locator("#pairing").scrollIntoViewIfNeeded();
+        await expect(popup.locator("#pairing")).toBeVisible();
+        await popup.screenshot({ path: path.join(root, "brave-popup-settings-advanced.png") });
+      }
+    }
+    // With the app shut down, a script-created ordinary download must return
+    // to Brave and finish there instead of being stranded or duplicated.
+    await invoke("app:quit");
+    await waitFor(() => app.exitCode !== null, 15000, "desktop closed for browser fallback");
+    const fallbackUrl = fixture.url + "/file.bin?browser-fallback=1";
+    const fallbackEvent = site.waitForEvent("download", { timeout: 30000 });
+    await site.evaluate((url) => {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "browser-fallback.bin";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+    }, fallbackUrl);
+    const fallbackDownload = await fallbackEvent;
+    const fallbackPath = path.join(work, "browser-fallback.bin");
+    await fallbackDownload.saveAs(fallbackPath);
+    const fallbackError = await fallbackDownload.failure();
+    if (fallbackError) throw new Error("Brave fallback download failed: " + fallbackError);
+    if (checksum(await fs.readFile(fallbackPath)) !== checksum(fixture.state.data))
+      throw new Error("Brave fallback download hash mismatch");
+    let fallbackEntries = [];
+    await waitFor(async () => {
+      fallbackEntries = await worker.evaluate(async (url) =>
+        (await chrome.downloads.search({})).filter((entry) =>
+          (entry.finalUrl || entry.url) === url,
+        ).map(({ state }) => state), fallbackUrl);
+      return fallbackEntries.includes("complete");
+    }, 30000, "native Brave fallback download completed");
     await fs.writeFile(
       path.join(root, "browser-report.json"),
       JSON.stringify(
@@ -658,7 +701,8 @@ async function availableLoopbackPort() {
             "Provisioned direct WebSocket handshake shown in popup and desktop",
             "Extension automatically reconnects directly after installed desktop restart and completes another handoff",
             "Popup-origin HTTP download hash verified",
-            "Ordinary browser download intercepted with cookie forwarding, desktop hash verification and native-entry cleanup",
+"Ordinary browser download intercepted with cookie forwarding, desktop hash verification and native-entry cleanup",
+            "Script-created browser download returns to Brave and completes with a verified hash after Downbound exits",
             "Content script detects actual HTML5 media",
             liveMedia ? "Live Commons page analyzes and downloads original video through desktop UI" : "Real local video file handoff verifies exact SHA-256",
           ],
@@ -671,7 +715,7 @@ async function availableLoopbackPort() {
       ),
     );
     await closeBrowser();
-    await invoke("app:quit");
+    if (app.exitCode === null) await invoke("app:quit");
     await waitFor(() => app.exitCode !== null, 15000, "app quit");
   } catch (error) {
     await fs.writeFile(

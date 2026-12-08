@@ -121,7 +121,7 @@
         </label>
       </div>
     </section>
-      <p class="settings-note">Prepared browser packages connect automatically. Recovery keys are used only when automatic pairing is unavailable. Never share your recovery key.</p>
+      <p class="settings-note">Prepared browser packages pair automatically. Open advanced pairing only if the desktop connection needs recovery.</p>
       <label for="browser">THIS BROWSER</label>
       <select id="browser">
         <option value="helium">Helium</option>
@@ -134,10 +134,16 @@
         <option value="opera">Opera</option>
         <option value="edge">Microsoft Edge</option>
       </select>
-      <label for="pairing">RECOVERY KEY</label>
-      <input id="pairing" type="password" autocomplete="off" placeholder="Usually configured automatically" />
-      <button id="pair" type="button" class="secondary">Save &amp; reconnect</button>
-      <p class="settings-note">Preferences are stored in your browser. Downbound does not expose credentials in this popup or download history.</p>
+      <details class="recovery-config">
+        <summary>Advanced pairing</summary>
+        <div class="recovery-fields">
+          <p class="settings-note">Use a recovery key only when automatic pairing is unavailable. Never share your recovery key.</p>
+          <label for="pairing">RECOVERY KEY</label>
+          <input id="pairing" type="password" autocomplete="off" placeholder="Usually configured automatically" />
+          <button id="pair" type="button" class="secondary">Save &amp; reconnect</button>
+          <p class="settings-note">Preferences are stored in your browser. Downbound does not expose credentials in this popup or download history.</p>
+        </div>
+      </details>
     </section>
     <p id="message" role="status" aria-live="polite"></p>
   </main>
