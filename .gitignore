@@ -9,11 +9,7 @@ dist-extension/
 /installer/**/obj/
 /installer/check-build*/
 .vite/
-!release-assets/
-release-assets/*
-!release-assets/ThirdPartySource/
-release-assets/ThirdPartySource/*
-!release-assets/ThirdPartySource/aria2-1.37.0-source.zip
+release-assets/
 .downbound-work/
 .*-work/
 .cache/
@@ -39,9 +35,6 @@ coverage/
 !.env.example
 bin/*
 !bin/README.md
-!bin/aria2c.exe
-!bin/ARIA2-COPYING.txt
-!bin/ARIA2-OPENSSL-LICENSE.txt
 .DS_Store
 Thumbs.db
 
