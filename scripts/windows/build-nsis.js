@@ -46,31 +46,67 @@ async function withNativeNsis({ resolveTool, run, tempRoot = os.tmpdir() }) {
     await fs.rm(temp, { recursive: true, force: true });
   }
 }
+
+async function withBcj2NsisArchive(run) {
+  const appBuilderDist = path.dirname(require.resolve("app-builder-lib"));
+  const target = path.join(appBuilderDist, "targets", "win", "nsis", "NsisTarget.js");
+  const original = await fs.readFile(target);
+  const source = original.toString("utf8");
+  const newline = source.includes("\r\n") ? "\r\n" : "\n";
+  const legacy = [...source.matchAll(/(^[ \t]*)installTimeDecodable: true,/gm)];
+  if (legacy.length !== 1) {
+    const isAlreadyOptimized = /dictSize:\s*128,\s*installTimeDecodable:\s*false,/.test(source);
+    if (isAlreadyOptimized) return run();
+    throw new Error("Pinned electron-builder NSIS archive options changed; refusing an unreviewed compression patch.");
+  }
+  const indent = legacy[0][1];
+  const patched = source.replace(legacy[0][0], `${indent}dictSize: 128,${newline}${indent}installTimeDecodable: false,`);
+  await fs.writeFile(target, patched, "utf8");
+  try {
+    return await run();
+  } finally {
+    await fs.writeFile(target, original);
+  }
+}
+
 async function main(args) {
   if (process.platform !== "win32") throw new Error("Windows packaging requires Windows.");
   if (process.env.ELECTRON_BUILDER_NSIS_DIR || process.env.ELECTRON_BUILDER_NSIS_RESOURCES_DIR)
     throw new Error("Clear custom NSIS paths before building the pinned release toolset.");
+  const splitEngine = args.includes("--split-engine");
+  const portableOnly = args.includes("--portable-only");
+  if (splitEngine && portableOnly) throw new Error("Choose either --split-engine or --portable-only.");
+  const builderArgs = args.filter(arg => arg !== "--split-engine" && arg !== "--portable-only");
+  const targets = splitEngine ? ["nsis"] : portableOnly ? ["portable"] : ["nsis", "portable"];
   const getMakeNsisPath = await loadNsisResolver();
   const config = await fs.readFile(path.join(root, "electron-builder.yml"), "utf8");
   const pin = /^toolsets:\s*\r?\n[ \t]+nsis:[ \t]*(\d+\.\d+\.\d+)[ \t]*$/m.exec(config)?.[1];
   if (!pin) throw new Error("Missing pinned NSIS toolset.");
+  if (splitEngine && (!/^  sevenZip:[ \t]*1\.1\.0[ \t]*$/m.test(config) || !/^  differentialPackage:[ \t]*false[ \t]*$/m.test(config)))
+    throw new Error("Split-engine packaging requires pinned 7-Zip 1.1.0 and a non-differential NSIS payload.");
+  if (splitEngine && /^  extraFiles:/m.test(config))
+    throw new Error("Split-engine packaging must not embed a second WPF uninstaller in win.extraFiles.");
   const cli = resolveElectronBuilderCli();
-  if (args.some(a => !/^--config\.(?:directories\.output|electronDist)=.+$/.test(a)))
+  if (builderArgs.some(a => !/^--config\.(?:directories\.output|electronDist)=.+$/.test(a)))
     throw new Error("Only output and Electron runtime path overrides are supported.");
-  return withNativeNsis({
+  const build = () => withNativeNsis({
     resolveTool: () => getMakeNsisPath(pin, root),
     run: (dir) => {
       // v27 removed ELECTRON_BUILDER_NSIS_DIR. Point the toolset at this
       // native-only copy instead; it has no makensis.cmd shim, so the builder
       // resolves Bin/makensis.exe and sets NSISDIR to the copy.
       const toolsetUrl = pathToFileURL(dir).href;
-      const result = spawnSync(process.execPath, [cli, "--win", "nsis", "portable", "--x64", "--publish", "never", `--config.toolsets.nsis.url=${toolsetUrl}`, ...args], {
-        cwd: root, stdio: "inherit", env: { ...process.env }, shell: false,
+      const result = spawnSync(process.execPath, [cli, "--win", ...targets, "--x64", "--publish", "never", `--config.toolsets.nsis.url=${toolsetUrl}`, ...builderArgs], {
+        cwd: root,
+        stdio: "inherit",
+        env: { ...process.env, ...(splitEngine ? { ELECTRON_BUILDER_7Z_FILTER: "BCJ2" } : {}) },
+        shell: false,
       });
       if (result.error) throw result.error;
       if (result.status !== 0) throw new Error("Windows package build failed: " + (result.status ?? result.signal));
     },
   });
+  return splitEngine ? withBcj2NsisArchive(build) : build();
 }
-module.exports = { withNativeNsis, main, loadNsisResolver, resolveElectronBuilderCli };
+module.exports = { withNativeNsis, withBcj2NsisArchive, main, loadNsisResolver, resolveElectronBuilderCli };
 if (require.main === module) main(process.argv.slice(2)).catch(error => { console.error(error.message); process.exitCode = 1; });

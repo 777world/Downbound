@@ -51,8 +51,7 @@
     !endif
   ${EndIf}
 
-  ; The WPF wrapper stages its verified executable prefix beside the inner engine.
-  ; The local size candidate does not embed a second copy in the archive.
+  ; The split launcher stages its independently verified WPF shell beside NSIS.
   ${If} $EXEFILE == "Downbound Setup.engine.exe"
     IfFileExists "$EXEDIR\${DOWNBOUND_SHELL_UNINSTALLER}" downbound_shell_present 0
       SetErrorLevel 2

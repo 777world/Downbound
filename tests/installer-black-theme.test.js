@@ -31,11 +31,19 @@ test("installer and uninstaller windows use the black theme background", () => {
   assert.doesNotMatch(shell, /Background="(White|#FFFFFF|#FFF)"/i);
 });
 
-test("the branded build wraps the NSIS engine in the WPF shell", () => {
+test("local and release builds use the split branded installer", () => {
   const candidate = read("scripts/windows/build-local-candidate.ps1");
-  assert.match(candidate, /build:setup-ui/, "local candidate must build the WPF setup shell");
-  assert.match(candidate, /wrap-installer-candidate\.js/, "local candidate must wrap the NSIS engine");
+  assert.match(candidate, /build split-payload Windows candidate/);
+  assert.match(candidate, /build-split-installer\.js/);
+  assert.match(candidate, /verify-installer-wrapper\.js/);
   const release = read(".github/workflows/release.yml");
-  assert.match(release, /wrap-installer-release\.js/);
+  assert.match(release, /build-split-installer\.js/);
   assert.match(release, /verify-installer-wrapper\.js/);
+  assert.doesNotMatch(release, /wrap-installer-release\.js/);
+  const split = read("scripts/windows/build-split-installer.js");
+  assert.match(split, /maxInstallerBytes = 160_000_000/);
+  assert.match(split, /101 RCDATA/);
+  assert.match(split, /102 RCDATA/);
+  assert.match(split, /103 RCDATA/);
+  assert.match(split, /BCJ2/);
 });

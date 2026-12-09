@@ -171,7 +171,10 @@ test(
     let rateLimit = false;
     const server = await fixtureServer(t, {
       size,
-      delay: 10,
+      // The fixture emits 64 KiB chunks. Pace each chunk so the durable-byte
+      // pause condition is observed before a 128 MiB response can finish,
+      // even if the test runner is briefly descheduled.
+      delay: 250,
       extra(req, res) {
         if (!rateLimit || !req.headers["if-range"]) return false;
         rateLimit = false;

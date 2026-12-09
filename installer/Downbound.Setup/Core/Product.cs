@@ -32,7 +32,7 @@ public static class Product
         return null;
     }
 
-    /// <summary>The WPF shell copied by electron-builder (extraFiles) into the install root.</summary>
+    /// <summary>The WPF shell staged by setup and copied by the NSIS install hook into the install root.</summary>
     public const string ShellUninstallerFileName = "Downbound Uninstall.exe";
 
     /// <summary>Marker written by installer.nsh that enables the GitHub updater feed.</summary>

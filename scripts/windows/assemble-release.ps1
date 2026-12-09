@@ -26,6 +26,11 @@ if (-not (Test-Path -LiteralPath $ffmpegSourceArchive -PathType Leaf)) {
 }
 $installerPath = [string]$overall.installerWrapper.installer
 if (-not $overall.installerWrapper.wrapped -or
+    $overall.installerWrapper.format -cne 'split-resource-launcher' -or
+    -not $overall.installerWrapper.embeddedResourcesVerified -or
+    -not $overall.installerWrapper.shellArchiveExtractedAndVerified -or
+    $overall.installerWrapper.targetBytes -ne 160000000 -or
+    $overall.installerWrapper.fileBytes -ge 160000000 -or
     [System.IO.Path]::GetFileName($installerPath) -ne 'Downbound Setup.exe' -or
     $overall.installerWrapper.engineBytes -le 0 -or
     $overall.installerWrapper.shellBytes -le 0 -or
@@ -37,6 +42,20 @@ if (-not $overall.installerWrapper.wrapped -or
 if (-not $overall.exe.installed -or -not $overall.exe.reinstalled -or
     -not $overall.exe.uninstalled -or -not $overall.exe.applicationFilesRemoved) {
   throw 'The actual Setup EXE install/reinstall/uninstall evidence is incomplete.'
+}
+$actualInstaller = Get-Item -LiteralPath 'dist/Downbound Setup.exe'
+if ($actualInstaller.Length -ne $overall.installerWrapper.fileBytes -or
+    (Get-FileHash -Algorithm SHA256 -LiteralPath $actualInstaller.FullName).Hash -cne $overall.installerWrapper.finalSha256) {
+  throw 'Release installer differs from the installer that passed verification.'
+}
+foreach ($name in @('freshInstall','reinstall','updaterRepair')) {
+  $integrity = $overall.payloadIntegrity.$name
+  if (-not $integrity.passed -or $integrity.expectedFiles -le 0 -or
+      $integrity.matchedFiles -ne $integrity.expectedFiles -or
+      $integrity.installerSha256 -cne $overall.installerWrapper.finalSha256 -or
+      -not $integrity.brandedUninstallerHashMatches -or -not $integrity.engineUninstallerPresent -or -not $integrity.updaterMarkerMatches) {
+    throw "Installed payload integrity evidence missing or failed: $name."
+  }
 }
 $retention = $overall.defaultProfileRetention.exe
 if (-not $retention.retained -or -not $retention.nativeCleanupVerified -or
@@ -61,7 +80,7 @@ $measured.Add('')
 $passedCases = $cases - $failures - $skipped
 $measured.Add(('Desktop source tests: **{0} passed, 0 failed, {1} skipped** (pinned media tools were prepared for tests only).' -f $passedCases,$skipped))
 $measured.Add(('Browser handoff and bridge source tests: **{0} passed, 0 failed, 0 skipped**.' -f $browserCases))
-foreach ($name in @('exe-first-install','exe-upgrade-restart','exe-actual-default-profile','exe-desktop-lifecycle')) {
+foreach ($name in @('exe-first-install','exe-upgrade-restart','exe-updater-repair','exe-actual-default-profile','exe-desktop-lifecycle')) {
   $record = Get-Content "$evidenceRoot/$name.json" -Raw | ConvertFrom-Json
   $minimum = if ($name -eq 'exe-desktop-lifecycle') { 4 } else { 13 }
   if (-not $record.passed -or $record.checks.Count -lt $minimum -or
