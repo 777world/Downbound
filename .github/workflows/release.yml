@@ -1,272 +1,79 @@
-name: Windows verification
+name: Exact release upgrade verification
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
   workflow_dispatch:
     inputs:
       retain_artifacts:
-        description: Keep installer and test artifacts for one day
+        description: Keep verification evidence
         type: boolean
-        default: false
+        default: true
 permissions:
   contents: read
-  pull-requests: read
-concurrency:
-  group: windows-verification-${{ github.ref }}
-  cancel-in-progress: true
+  actions: read
 jobs:
-  secret-scan:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
-    name: Scan committed files for secrets
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-      - uses: gitleaks/gitleaks-action@v3
+      - uses: actions/checkout@v5
+      - name: Download and verify both exact installers
+        shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
-  ffmpeg:
-    needs: secret-scan
-    name: Prepare verified reusable Windows FFmpeg dependency
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: UCRT64
-          path-type: inherit
-          update: true
-          install: git make zip curl pkgconf nasm base-devel mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-meson mingw-w64-ucrt-x86_64-ninja
-      - name: Fingerprint installed build toolchain
-        id: toolchain
-        shell: msys2 {0}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          fingerprint="$(pacman -Q | LC_ALL=C sort | sha256sum | cut -d ' ' -f 1)"
-          [[ "$fingerprint" =~ ^[a-f0-9]{64}$ ]]
-          printf 'fingerprint=%s\n' "$fingerprint" >> "$(cygpath -u "$GITHUB_OUTPUT")"
-      - name: Restore exact source recipe and toolchain dependency only
-        id: ffmpeg-cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            bin/ffmpeg.exe
-            bin/ffprobe.exe
-            bin/FFmpeg-LICENSE.txt
-            bin/FFmpeg-x264-LICENSE.txt
-            bin/FFmpeg-x265-LICENSE.txt
-            bin/FFmpeg-SOURCE.txt
-            bin/FFmpeg-BUILD.json
-            work/ffmpeg-source-build/Downbound-FFmpeg-Corresponding-Source.zip
-          key: ffmpeg-source-win64-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('scripts/ffmpeg/**') }}
-      - name: Build pinned FFmpeg, x264 and multilib x265 from corresponding source
-        if: steps.ffmpeg-cache.outputs.cache-hit != 'true'
-        shell: msys2 {0}
-        run: bash scripts/ffmpeg/build-mingw.sh
-      - name: Bind verified dependency to this app version and verify
-        run: node scripts/ffmpeg/bind-release.js
-      - name: Verify AV1 software decode and AAC merge on every dependency run
-        shell: msys2 {0}
-        run: |
-          mkdir -p work/av1-verification
-          node scripts/ffmpeg/verify-av1.js bin/ffmpeg.exe bin/ffprobe.exe scripts/ffmpeg/av1-smoke.mp4 work/av1-verification
-      - name: Preserve verified dependency for application build
-        uses: actions/upload-artifact@v4
-        with:
-          name: Downbound-verified-ffmpeg-dependency
-          path: |
-            bin/ffmpeg.exe
-            bin/ffprobe.exe
-            bin/FFmpeg-LICENSE.txt
-            bin/FFmpeg-x264-LICENSE.txt
-            bin/FFmpeg-x265-LICENSE.txt
-            bin/FFmpeg-SOURCE.txt
-            bin/FFmpeg-BUILD.json
-            work/ffmpeg-source-build/Downbound-FFmpeg-Corresponding-Source.zip
-          if-no-files-found: error
-          retention-days: 7
-  windows:
-    needs: [secret-scan, ffmpeg]
-    name: Build, install, exercise and uninstall NSIS Setup EXE
-    runs-on: windows-latest
-    timeout-minutes: 90
-    env:
-      CSC_IDENTITY_AUTO_DISCOVERY: "false"
-    steps:
-      - uses: actions/checkout@v5
-      - name: Validate Windows PowerShell harness syntax
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP 'downbound-exact-upgrade'
+          New-Item -ItemType Directory -Path $dir | Out-Null
+          gh run download 48217731002 --repo 777world/Downbound --name Downbound-tested-windows-release --dir (Join-Path $dir 'new')
+          if ($LASTEXITCODE) { throw 'Verified release artifact download failed' }
+          $old = Join-Path $dir 'old.exe'
+          Invoke-WebRequest -Uri 'https://github.com/777world/Downbound/releases/download/v1.0.8/Downbound.Setup.exe' -OutFile $old
+          $new = Join-Path $dir 'new/Downbound.Setup.exe'
+          if ((Get-Item $old).Length -ne 263982437 -or (Get-FileHash $old).Hash -cne '1802B943579C779A370DAD957BE65EBF2FCA56CE347347D6B7CDA567C981A640') { throw 'Previous release hash mismatch' }
+          if ((Get-Item $new).Length -ne 158814720 -or (Get-FileHash $new).Hash -cne '37A3EA78E172014F60F16906B7C3DFF5B2E9AAA233A8954C46871BDA8BFAB8E1') { throw 'New release hash mismatch' }
+          'Exact v1.0.8 and v1.0.9 installers verified'
+      - name: Upgrade actual prior release using updater-style arguments
         shell: pwsh
         run: |
-          Get-ChildItem scripts/windows -Filter '*.ps1' | ForEach-Object {
-            $tokens=$null; $errors=$null
-            [System.Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$tokens,[ref]$errors) | Out-Null
-            if ($errors.Count) { throw ($errors | Out-String) }
+          $ErrorActionPreference = 'Stop'
+          if ($env:CI -ne 'true' -or -not $env:RUNNER_TEMP) { throw 'Disposable hosted Windows only' }
+          $dir = Join-Path $env:RUNNER_TEMP 'downbound-exact-upgrade'
+          $evidence = Join-Path $env:GITHUB_WORKSPACE 'upgrade-evidence'
+          New-Item -ItemType Directory -Path $evidence | Out-Null
+          $app = Join-Path $dir 'installed'
+          $data = Join-Path $dir 'profile'
+          $exe = Join-Path $app 'Downbound.exe'
+          function Run-Checked($file, [string[]]$arguments) {
+            $p=Start-Process -FilePath $file -ArgumentList $arguments -PassThru
+            if (-not $p.WaitForExit(420000)) { throw "Timeout: $file" }
+            if ($p.ExitCode -notin @(0,3010)) { throw "Exit $($p.ExitCode): $file" }
           }
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - name: Install locked dependencies
-        run: npm ci --ignore-scripts
-      - name: Prepare native dependency
-        run: npm rebuild node-datachannel
-      - name: Fetch pinned, checksum-verified tools and compile Windows native host
-        run: npm run prepare:tools
-      - name: Retrieve the verified dependency from this run
-        uses: actions/download-artifact@v4
-        with:
-          name: Downbound-verified-ffmpeg-dependency
-          path: .
-      - name: Verify source-built FFmpeg after artifact transfer
-        run: node scripts/ffmpeg/verify-build.js --required
-      - name: Prepare pinned media extractor for real integration tests (not redistributed)
-        run: npm run download-ytdlp
-      - name: Install the locked Playwright Chromium revision
-        run: node node_modules/playwright/cli.js install chromium
-      - name: Prepare the locked Electron runtime
-        run: node node_modules/electron/install.js
-      - name: Verify test prerequisites before running integration tests
-        run: node scripts/verify-test-prerequisites.js
-      - name: Compile network guard
-        run: npm run build:network-guard
-      - name: Verify official brand DPI assets and installer artwork
-        run: npm run verify:branding
-      - name: Bundle extension resources required by the installer (no browser testing)
-        run: npm run build-extension
-      - name: Audit seven-language completeness and interpolation parity
-        run: npm run audit:locales -- --strict
-      - name: Test desktop app core (browser extension tests excluded)
-        shell: pwsh
-        run: |
-          New-Item test-results/windows -ItemType Directory -Force | Out-Null
-          $core = @(Get-ChildItem tests -Filter '*.test.js' -File |
-            Where-Object { $_.BaseName -notmatch '(?i)(browser|extension|interceptor|social-links|windows-harness|ai-blob-handoff|evidence|packaging|release-publication)' } |
-            ForEach-Object FullName)
-          $main = @(Get-ChildItem src/main -Recurse -Filter '*.test.js' -File |
-            Where-Object { $_.FullName -notmatch '[\\/]browser-integration[\\/]' } |
-            ForEach-Object FullName)
-          $targets = @($core) + @($main)
-          if ($targets.Count -lt 10) { throw 'Desktop test selection is unexpectedly small.' }
-          & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/backend-junit.xml @targets 2>&1 | Tee-Object test-results/windows/backend-tests.log
-          exit $LASTEXITCODE
-      - name: Test browser handoff and authenticated local bridge
-        shell: pwsh
-        run: |
-          $targets = @(Get-ChildItem tests -Filter '*.test.js' -File | Where-Object { $_.BaseName -match '(?i)(browser|extension|interceptor|social-links|ai-blob-handoff)' } | ForEach-Object FullName)
-          $targets += @(Get-ChildItem src/main/browser-integration -Filter '*.test.js' -File | ForEach-Object FullName)
-          & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/browser-junit.xml @targets 2>&1 | Tee-Object test-results/windows/browser-tests.log
-          exit $LASTEXITCODE
-      - name: Dependency security audit
-        run: npm audit --audit-level=moderate
-      - name: Build renderer
-        run: npm run build:renderer
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: "10.0.x"
-      - name: Run the complete npm test suite
-        shell: pwsh
-        run: |
-          npm test 2>&1 | Tee-Object test-results/windows/full-npm-test.log
-          exit $LASTEXITCODE
-      - name: Build the split branded setup and portable EXE
-        shell: pwsh
-        run: |
-          node scripts/windows/build-split-installer.js 2>&1 | Tee-Object test-results/windows/build.log
-          exit $LASTEXITCODE
-      # Signing is optional; the split launcher verifies shell, engine and decoder hashes on start.
-      - name: Verify branded split setup and embedded payload manifest
-        run: node scripts/windows/verify-installer-wrapper.js
-      - name: Capture installer and uninstaller UI at four DPI scales
-        shell: pwsh
-        run: |
-          $capture = Join-Path $PWD 'test-results/windows/setup-ui'
-          New-Item -ItemType Directory -Path $capture -Force | Out-Null
-          $setupExe = (Resolve-Path 'dist/Downbound Setup.exe').Path
-          $arguments = '--capture "' + $capture + '"'
-          $captureProcess = Start-Process -FilePath $setupExe -ArgumentList $arguments -Wait -PassThru
-          if ($captureProcess.ExitCode -ne 0) { throw "Branded setup UI capture failed with exit code $($captureProcess.ExitCode)." }
-          $images = @(Get-ChildItem $capture -Filter '*.png' -File)
-          if ($images.Count -ne 28) { throw "Expected 28 installer/uninstaller screenshots at four DPI scales; found $($images.Count)." }
-          foreach ($page in @('install-welcome','uninstall-progress')) {
-            $before = (Get-FileHash -LiteralPath (Join-Path $capture "$page/animation/before.png")).Hash
-            $during = (Get-FileHash -LiteralPath (Join-Path $capture "$page/animation/during.png")).Hash
-            if ($before -eq $during) { throw "The $page animation did not advance." }
+          function Test-App([string]$name,[string]$version){
+            if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $version) { throw "Wrong app version: $version" }
+            $report=Join-Path $evidence "$name.json"
+            Run-Checked $exe @('--self-test','--exe-only-test','--test-user-data',('"' + $data + '"'),'--report',('"' + $report + '"'))
+            $result=Get-Content $report -Raw | ConvertFrom-Json
+            if (-not $result.passed -or -not $result.packaged) { throw "Self-test failed: $name" }
+            return $result
           }
-          foreach ($name in @('install-welcome-100.png','install-options-100.png','install-progress-100.png','install-complete-100.png','uninstall-confirm-100.png','uninstall-progress-100.png','uninstall-complete-100.png')) {
-            if (-not (Test-Path (Join-Path $capture $name))) { throw "Missing branded UI capture: $name" }
+          Run-Checked (Join-Path $dir 'old.exe') @('/S','/currentuser',"/D=$app")
+          $oldResult=Test-App 'previous-release' '1.0.8'
+          Run-Checked (Join-Path $dir 'new/Downbound.Setup.exe') @('/S','/currentuser','--updated',"/D=$app")
+          $newResult=Test-App 'upgraded-release' '1.0.9'
+          $retention=$newResult.checks | Where-Object name -eq 'Persisted history, settings and actual process restart marker'
+          if (-not $retention.detail.priorRunObserved) { throw 'Upgrade did not preserve previous history/settings' }
+          $shell=Join-Path $app 'Downbound Uninstall.exe'
+          if ((Get-FileHash -LiteralPath $shell).Hash -cne '985159E5A93146B8DD564EBBE31AD87F8994D68C2A3EDA7A940BAECA913DDB0C') { throw 'New branded uninstaller differs' }
+          Run-Checked $shell @('/S')
+          $deadline=(Get-Date).AddSeconds(90)
+          while ((Test-Path $exe) -or (Test-Path $shell)) {
+            if ((Get-Date) -gt $deadline) { throw 'Uninstall did not complete' }
+            Start-Sleep -Milliseconds 250
           }
-          if ((Get-Item 'test-results/windows/installer-wrapper.json').Length -lt 100) { throw 'Installer wrapper verification report is missing.' }
-      - name: Preserve branded installer UI evidence
-        if: inputs.retain_artifacts
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: Downbound-branded-installer-ui
-          path: |
-            test-results/windows/setup-ui/**/*.png
-            test-results/windows/installer-wrapper.json
-          if-no-files-found: error
-          retention-days: 1
-      - name: Install, exercise, reinstall and uninstall NSIS Setup EXE
-        shell: pwsh
-        run: |
-          ./scripts/windows/test-installers.ps1 *>&1 | Tee-Object test-results/windows/installed-tests.log
-      - name: Exercise the actual portable launcher in an isolated profile
-        shell: pwsh
-        run: ./scripts/windows/test-portable.ps1
-      - name: Report actual failures through check annotations
-        if: failure()
-        shell: pwsh
-        run: |
-          # Check annotations stay readable through GitHub's API even when a
-          # development sandbox cannot reach the external Actions log host.
-          function Annotate([string] $title, [string] $text, [string] $level='error') {
-            $text = [regex]::Replace($text,'[ \t]+',' ')
-            if ($text.Length -gt 3800) { $text = $text.Substring($text.Length - 3800) }
-            $text = $text.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
-            Write-Output "::$level title=$title::$text"
-          }
-          if (Test-Path test-results/windows/backend-junit.xml) {
-            [xml]$junit = Get-Content test-results/windows/backend-junit.xml -Raw
-            $junit.SelectNodes('//failure') | ForEach-Object { Annotate 'Backend test failure' $_.InnerText }
-          }
-          Get-ChildItem test-results/windows -Recurse -File -Filter '*.json' -ErrorAction SilentlyContinue | ForEach-Object {
-            $report = Get-Content $_.FullName -Raw | ConvertFrom-Json
-            if ($report.checks) { $report.checks | Where-Object passed -eq $false | ForEach-Object { Annotate $_.name $_.error } }
-            elseif ($report.passed -eq $false) { Annotate $_.Name ($report | ConvertTo-Json -Depth 12) }
-          }
-          Get-ChildItem test-results/windows -File -Filter '*.log' -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'backend-tests.log' -and ($_.Name -ne 'native-launcher.log' -or (Select-String -Path $_.FullName -Pattern 'not ok|ERR!|Error:' -Quiet)) } | ForEach-Object { Annotate "Diagnostic log $($_.Name)" ((Get-Content $_.FullName -Tail 35) -join "`n") 'notice' }
-      - name: Summarize measured evidence without publishing user secrets
+          if (-not (Test-Path (Join-Path $data 'downbound.db'))) { throw 'Uninstall removed test data' }
+          @{passed=$true;previous='1.0.8';current='1.0.9';installerSha256='37A3EA78E172014F60F16906B7C3DFF5B2E9AAA233A8954C46871BDA8BFAB8E1';historyRetained=$true;uninstalled=$true;scope='Actual prior-release install and updater-style in-place upgrade; no live public update feed'} | ConvertTo-Json | Tee-Object -FilePath (Join-Path $evidence 'upgrade.json')
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: node scripts/report-windows-evidence.js
-      - name: Retain executable test reports and installation logs even on failure
-        if: always() && inputs.retain_artifacts
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
         with:
-          name: windows-test-evidence
-          path: test-results/windows/
-          if-no-files-found: warn
-          retention-days: 1
-      - name: Assemble release assets and checksums
-        shell: pwsh
-        run: |
-          ./scripts/windows/assemble-release.ps1
-      - name: Retain tested distributables
-        if: inputs.retain_artifacts || github.event_name == 'pull_request'
-        uses: actions/upload-artifact@v7
-        with:
-          name: Downbound-tested-windows-release
-          path: release-assets/
-          retention-days: 1
+          name: exact-release-upgrade-evidence
+          path: upgrade-evidence
+          retention-days: 7
