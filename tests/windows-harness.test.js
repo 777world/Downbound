@@ -278,3 +278,44 @@ test("release verification exercises both logo animations and safely reads absen
   assert.ok(cleanup.includes("Owned native registry entry survived uninstall"));
   assert.ok(!cleanup.includes("reg.exe query"));
 });
+
+test("WPF engine pinning accepts LF and CRLF without weakening unique-pin validation", async (t) => {
+  if (process.platform !== "win32") return t.skip("Windows PowerShell build harness");
+  const { spawnSync } = require("node:child_process");
+  const script = [
+    "$ErrorActionPreference = 'Stop'",
+    "$tokens=$null; $errors=$null",
+    "$ast=[System.Management.Automation.Language.Parser]::ParseFile((Join-Path (Get-Location) 'scripts/windows/build-setup-ui.ps1'),[ref]$tokens,[ref]$errors)",
+    "if($errors.Count){throw ($errors|Out-String)}",
+    "$fn=@($ast.FindAll({param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-PinnedBootstrapSource'},$true))",
+    "if($fn.Count -ne 1){throw 'Pin function missing or ambiguous'}",
+    ". ([scriptblock]::Create($fn[0].Extent.Text))",
+    "$original=[IO.File]::ReadAllText((Join-Path (Get-Location) 'installer/Downbound.Setup/Core/BootstrapPayload.cs')).Replace([string][char]13,'')",
+    "$digest='A'*64",
+    "foreach($newline in @([string][char]10,([string][char]13+[char]10))){",
+    "  $source=$original.Replace([string][char]10,$newline)",
+    "  $expected=[regex]::Replace($source,'EngineLength = \\d+L;','EngineLength = 987654321L;')",
+    "  $expected=[regex]::Replace($expected,'EngineHash = \"[0-9A-Fa-f]{64}\";',('EngineHash = \"'+$digest+'\";'))",
+    "  $actual=Get-PinnedBootstrapSource $source 987654321 $digest",
+    "  if($actual -cne $expected){throw 'Pinned source or line endings changed unexpectedly'}",
+    "  $duplicate=$source+$newline+'    internal const long EngineLength = 1L;'",
+    "  $missing=$source.Replace('EngineHash =','OtherHash =')",
+    "  foreach($bad in @($duplicate,$missing)){",
+    "    $rejected=$false; try {Get-PinnedBootstrapSource $bad 987654321 $digest | Out-Null} catch {$rejected=$true}",
+    "    if(-not $rejected){throw 'Invalid pin source accepted'}",
+    "  }",
+    "}",
+    "foreach($badHash in @('bad','a'*64)){",
+    "  $rejected=$false; try {Get-PinnedBootstrapSource $original 1 $badHash|Out-Null} catch {$rejected=$true}",
+    "  if(-not $rejected){throw 'Invalid digest accepted'}",
+    "}",
+    "Write-Output 'Both line endings and fail-closed checks passed'"
+  ].join("\n");
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-EncodedCommand", encoded], {
+    encoding: "utf8", windowsHide: true,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /Both line endings and fail-closed checks passed/);
+});

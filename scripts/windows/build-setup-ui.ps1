@@ -71,6 +71,20 @@ New-Item -ItemType Directory -Path $publish -Force | Out-Null
 
 Write-Host "Publishing Downbound Setup $numericVersion (self-contained win-x64)..."
 $bootstrapPayload = Join-Path $root 'installer\Downbound.Setup\Core\BootstrapPayload.cs'
+function Get-PinnedBootstrapSource([string] $Text, [long] $Length, [string] $Hash) {
+  if ($Length -le 0 -or $Hash -cnotmatch '^[0-9A-F]{64}$') {
+    throw 'Invalid NSIS engine size or hash.'
+  }
+  # Match the declaration, not the line ending. Git Windows checkouts use CRLF.
+  $lengthMatches = [regex]::Matches($Text, '(?m)^[ \t]*internal const long EngineLength = \d+L;[ \t]*(?=\r?$)')
+  $hashMatches = [regex]::Matches($Text, '(?m)^[ \t]*private const string EngineHash = "[0-9A-Fa-f]{64}";[ \t]*(?=\r?$)')
+  if ($lengthMatches.Count -ne 1 -or $hashMatches.Count -ne 1) {
+    throw 'Could not uniquely locate the pinned NSIS engine size and hash in BootstrapPayload.cs.'
+  }
+  $Text = $Text.Replace($lengthMatches[0].Value, "    internal const long EngineLength = $($Length)L;")
+  return $Text.Replace($hashMatches[0].Value, ('    private const string EngineHash = "' + $Hash + '";'))
+}
+
 $bootstrapOriginal = $null
 try {
   if ($EnginePath) {
@@ -88,15 +102,7 @@ try {
     }
     $bootstrapOriginal = [IO.File]::ReadAllBytes($bootstrapPayload)
     $bootstrapText = [Text.Encoding]::UTF8.GetString($bootstrapOriginal)
-    $lengthMatch = [regex]::Match($bootstrapText, '(?m)^\s*internal const long EngineLength = \d+L;$')
-    $hashMatch = [regex]::Match($bootstrapText, '(?m)^\s*private const string EngineHash = "[0-9A-Fa-f]{64}";$')
-    if (-not $lengthMatch.Success -or -not $hashMatch.Success -or
-        [regex]::Matches($bootstrapText, '(?m)^\s*internal const long EngineLength = \d+L;$').Count -ne 1 -or
-        [regex]::Matches($bootstrapText, '(?m)^\s*private const string EngineHash = "[0-9A-Fa-f]{64}";$').Count -ne 1) {
-      throw 'Could not uniquely locate the pinned NSIS engine size and hash in BootstrapPayload.cs.'
-    }
-    $bootstrapText = $bootstrapText.Replace($lengthMatch.Value, "    internal const long EngineLength = $($engineInfo.Length)L;")
-    $bootstrapText = $bootstrapText.Replace($hashMatch.Value, "    private const string EngineHash = `"$engineHash`";")
+    $bootstrapText = Get-PinnedBootstrapSource $bootstrapText $engineInfo.Length $engineHash
     [IO.File]::WriteAllText($bootstrapPayload, $bootstrapText, [Text.UTF8Encoding]::new($false))
     Write-Host "Pinning the split installer shell to the raw NSIS engine ($($engineInfo.Length) bytes, SHA-256 $engineHash)."
   }
