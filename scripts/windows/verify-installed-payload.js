@@ -42,17 +42,23 @@ function verifyInstalledPayload({expectedDirectory, installedDirectory, shellSha
     if (!match) missing.push(name);
     else if (match.bytes !== value.bytes || match.sha256 !== value.sha256) different.push(name);
   }
-  const extras = new Set(["Downbound Uninstall.exe", "Uninstall Downbound.exe", "resources/downbound-github-updates"]);
+  const extras = new Set(["Downbound Uninstall.exe", "Uninstall Downbound.exe", "resources/downbound-github-updates", "resources/package-type", "uninstallerIcon.ico"]);
   for (const name of actual.keys()) if (!expected.has(name) && !extras.has(name)) unexpected.push(name);
   const brandedUninstallerHashMatches = actual.get("Downbound Uninstall.exe")?.sha256 === shellSha256;
   const engineUninstallerPresent = (actual.get("Uninstall Downbound.exe")?.bytes ?? 0) > 0;
   const updaterMarkerMatches = actual.get("resources/downbound-github-updates")?.sha256 === sha256(Buffer.from("nsis-github"));
+  // The pinned NSIS template creates these two files at install time, outside
+  // win-unpacked. Verify their exact contents rather than ignoring them.
+  const packageTypeMatches = actual.get("resources/package-type")?.sha256 === sha256(Buffer.from("nsis"));
+  const iconSha256 = sha256(fs.readFileSync(path.resolve(__dirname, "../../assets/icon.ico")));
+  const uninstallerIconMatches = actual.get("uninstallerIcon.ico")?.sha256 === iconSha256;
   const passed = !missing.length && !different.length && !unexpected.length &&
-    brandedUninstallerHashMatches && engineUninstallerPresent && updaterMarkerMatches;
+    brandedUninstallerHashMatches && engineUninstallerPresent && updaterMarkerMatches &&
+    packageTypeMatches && uninstallerIconMatches;
   return {passed, installerSha256, expectedFiles: expected.size,
     matchedFiles: expected.size - missing.length - different.length,
     expectedBytes: Array.from(expected.values()).reduce((sum, value) => sum + value.bytes, 0),
-    missing, different, unexpected, brandedUninstallerHashMatches, engineUninstallerPresent, updaterMarkerMatches};
+    missing, different, unexpected, brandedUninstallerHashMatches, engineUninstallerPresent, updaterMarkerMatches, packageTypeMatches, uninstallerIconMatches};
 }
 
 if (require.main === module) {

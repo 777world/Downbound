@@ -44,6 +44,7 @@ if (-not $overall.exe.installed -or -not $overall.exe.reinstalled -or
   throw 'The actual Setup EXE install/reinstall/uninstall evidence is incomplete.'
 }
 $actualInstaller = Get-Item -LiteralPath 'dist/Downbound Setup.exe'
+if ($actualInstaller.Length -gt 159252992) { throw 'Release installer exceeds the owner-approved 159252992-byte maximum.' }
 if ($actualInstaller.Length -ne $overall.installerWrapper.fileBytes -or
     (Get-FileHash -Algorithm SHA256 -LiteralPath $actualInstaller.FullName).Hash -cne $overall.installerWrapper.finalSha256) {
   throw 'Release installer differs from the installer that passed verification.'
@@ -53,7 +54,7 @@ foreach ($name in @('freshInstall','reinstall','updaterRepair')) {
   if (-not $integrity.passed -or $integrity.expectedFiles -le 0 -or
       $integrity.matchedFiles -ne $integrity.expectedFiles -or
       $integrity.installerSha256 -cne $overall.installerWrapper.finalSha256 -or
-      -not $integrity.brandedUninstallerHashMatches -or -not $integrity.engineUninstallerPresent -or -not $integrity.updaterMarkerMatches) {
+      -not $integrity.brandedUninstallerHashMatches -or -not $integrity.engineUninstallerPresent -or -not $integrity.updaterMarkerMatches -or -not $integrity.packageTypeMatches -or -not $integrity.uninstallerIconMatches) {
     throw "Installed payload integrity evidence missing or failed: $name."
   }
 }

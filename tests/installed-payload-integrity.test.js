@@ -20,6 +20,8 @@ function fixture(t) {
   fs.writeFileSync(path.join(installedDirectory, "Downbound Uninstall.exe"), "shell");
   fs.writeFileSync(path.join(installedDirectory, "Uninstall Downbound.exe"), "engine");
   fs.writeFileSync(path.join(installedDirectory, "resources", "downbound-github-updates"), "nsis-github");
+  fs.writeFileSync(path.join(installedDirectory, "resources", "package-type"), "nsis");
+  fs.copyFileSync(path.join(__dirname, "../assets/icon.ico"), path.join(installedDirectory, "uninstallerIcon.ico"));
   const shellSha256 = crypto.createHash("sha256").update("shell").digest("hex").toUpperCase();
   return {expectedDirectory, installedDirectory, shellSha256, installerSha256: "A".repeat(64)};
 }
@@ -31,6 +33,8 @@ test("installed payload verification matches every expected file and authentic s
   assert.equal(result.expectedFiles, 3);
   assert.equal(result.matchedFiles, 3);
   assert.equal(result.brandedUninstallerHashMatches, true);
+  assert.equal(result.packageTypeMatches, true);
+  assert.equal(result.uninstallerIconMatches, true);
 });
 
 test("installed payload verification rejects corruption, missing and unexpected files", t => {
@@ -69,4 +73,17 @@ test("release assembly requires installer-bound fresh, reinstall and updater rep
   assert.match(assembly, /'freshInstall','reinstall','updaterRepair'/);
   assert.match(assembly, /integrity\.matchedFiles -ne \$integrity\.expectedFiles/);
   assert.match(assembly, /integrity\.installerSha256 -cne \$overall\.installerWrapper\.finalSha256/);
+});
+
+test("installed payload verification rejects missing or altered NSIS-generated metadata", t => {
+  const config = fixture(t);
+  fs.writeFileSync(path.join(config.installedDirectory, "resources", "package-type"), "nsis-web");
+  fs.writeFileSync(path.join(config.installedDirectory, "uninstallerIcon.ico"), "altered");
+  const result = verifyInstalledPayload(config);
+  assert.equal(result.passed, false);
+  assert.equal(result.packageTypeMatches, false);
+  assert.equal(result.uninstallerIconMatches, false);
+  fs.rmSync(path.join(config.installedDirectory, "resources", "package-type"));
+  fs.rmSync(path.join(config.installedDirectory, "uninstallerIcon.ico"));
+  assert.equal(verifyInstalledPayload(config).passed, false);
 });

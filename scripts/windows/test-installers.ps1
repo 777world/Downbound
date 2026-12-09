@@ -184,7 +184,7 @@ $wrapper = Get-Content $wrapperReport -Raw | ConvertFrom-Json
 if (-not $wrapper.wrapped -or -not $wrapper.shellSha256 -or -not $wrapper.engineSha256 -or
     $wrapper.format -cne 'split-resource-launcher' -or -not $wrapper.embeddedResourcesVerified -or
     -not $wrapper.shellArchiveExtractedAndVerified -or $wrapper.targetBytes -ne 160000000 -or
-    $wrapper.fileBytes -ge 160000000) {
+    $wrapper.fileBytes -gt 159252992) {
   throw 'The installer is missing the independently verified dark WPF shell or NSIS payload.'
 }
 if ((Get-Item -LiteralPath $exePackage).Length -ne $wrapper.fileBytes -or
