@@ -1,5 +1,19 @@
 # Product gallery
 
+## Downbound 1.0.9 desktop
+
+Actual installed Windows application, captured in a separate profile. Four local project-file downloads completed with byte-for-byte verification. Folder paths have been redacted; no internet speed claim is made.
+
+![Downloads in Obsidian](visuals/v1.0.9/downloads-obsidian.png)
+
+![Downloads in Porcelain](visuals/v1.0.9/downloads-porcelain.png)
+
+![Torrent file selection](visuals/v1.0.9/torrent-selection.png)
+
+The torrent picker shows four inspected files from a local private metadata fixture; no torrent transfer was started. [Download capture report](visuals/v1.0.9/capture.json).
+
+## Earlier captures
+
 Gallery of the current falcon identity, captured using an isolated renderer and Chromium extension. Local paths are redacted. Historical measurements are labeled and were not rerun. The original screenshots and demonstration remain available at the [archived pre-rebrand revision](https://github.com/777world/Downbound/tree/7ed118a/docs/visuals).
 
 ## Download workspace

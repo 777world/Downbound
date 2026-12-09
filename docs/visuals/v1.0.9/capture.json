@@ -1,0 +1,26 @@
+{
+  "version": "1.0.9",
+  "files": [
+    {
+      "name": "Downbound-brand.png",
+      "bytes": 157310,
+      "sha256": "06cd1f850e84481de9a2845d18323148b8301830e589a14aecf1826643794c27"
+    },
+    {
+      "name": "Architecture.md",
+      "bytes": 18330,
+      "sha256": "8ed239ef0849e2cbb717f35364b89baf122e8c3e261d187892c363dd7d43be58"
+    },
+    {
+      "name": "Release-notes.txt",
+      "bytes": 11985,
+      "sha256": "c5a29039ee5c81e9436f39fce54256f046f9008e128e2933ce5d2632338ab9de"
+    },
+    {
+      "name": "Product-demo.mp4",
+      "bytes": 162590,
+      "sha256": "ef6d874a89b17bc6f81fa37ed911a6222298a5a504fbb4f3710d0adb387eb911"
+    }
+  ],
+  "scope": "actual installed desktop, isolated profile, four byte-verified local downloads; destination text redacted"
+}
