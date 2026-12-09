@@ -20,7 +20,8 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/777world/Downbound?style=flat" alt="License"></a>
 </p>
 
-<p align="center"><sub>Windows 10/11 x64 &middot; GPL-3.0-only</sub></p>
+<p align="center"><strong>158.81 MB installer</strong> &middot; 122.42 MB portable &middot; Windows 10/11 x64</p>
+<p align="center"><sub>Electron desktop application &middot; GPL-3.0-only &middot; Release 1.0.9</sub></p>
 
 <p align="center">
   <a href="https://777world.github.io/Downbound/">Website</a>
@@ -62,6 +63,41 @@
 </table>
 
 [Full product gallery](docs/SHOWCASE.md) · [Browser integration](docs/NATIVE_MESSAGING.md)
+
+## Optimized Windows distribution
+
+Downbound 1.0.9 reduces download size through optimized packaging rather than removing application features. The installer includes the Electron application, its required runtime, and a self-contained native Windows setup experience.
+
+| Package | v1.0.8 | v1.0.9 | Size reduction |
+| --- | ---: | ---: | ---: |
+| Windows x64 installer | 263.98 MB | **158.81 MB** | **39.84%** |
+| Portable edition | 177.03 MB | **122.42 MB** | **30.85%** |
+
+Sizes are measured release downloads (decimal MB, rounded to two places), not installed disk usage or memory consumption. The current installer is exactly 158,814,720 bytes.
+
+- **Split installer:** a native C++ launcher contains a compressed WPF setup shell and a separate NSIS installation engine, avoiding duplicate installer payloads.
+- **Compression:** 7-Zip LZMA2/BCJ2 compression reduces distribution size while retaining the full WPF runtime and the black branded installer and uninstaller.
+- **Integrity:** embedded components are checked using SHA-256; release assembly requires verified installation, repair and uninstall evidence and enforces the approved 159,252,992-byte installer ceiling.
+
+**Verified for v1.0.9:** 1,097 automated regression tests passed with zero failures or skips; all 397 application files matched after fresh installation, reinstallation and updater-style repair. The exact v1.0.8 to v1.0.9 upgrade also passed with history and settings retained. Portable operation was tested separately.
+
+[Official release and checksums](https://github.com/777world/Downbound/releases/tag/v1.0.9) · [Windows verification](https://github.com/777world/Downbound/actions/runs/48217731002) · [Cross-version upgrade verification](https://github.com/777world/Downbound/actions/runs/48242065273)
+
+## Technology
+
+| Component | Implementation |
+| --- | --- |
+| Desktop runtime | Electron 45 (Chromium and Node.js) |
+| Interface | React 18, JavaScript, CSS and Vite 6 |
+| Transfer services | Node.js asynchronous streams; WebTorrent for torrents |
+| Local storage | SQLite via better-sqlite3, durable transfer checkpoints |
+| Media processing | FFmpeg with software AV1 decoding; optional yt-dlp |
+| Windows installer | C# / .NET 10 / WPF, native C++ launcher, electron-builder and NSIS |
+| Browser integration | JavaScript browser extension, authenticated local WebSocket and compiled C# native messaging bootstrap |
+
+The desktop renderer is sandboxed and context-isolated. Privileged transfer, filesystem and database operations remain in the main process behind validated IPC. The setup executable is native Windows software; the installed desktop application uses Electron.
+
+[Architecture and lifecycle contracts](docs/ARCHITECTURE.md) · [Build and installation guide](docs/INSTALL_WINDOWS.md)
 
 ## Getting started
 
