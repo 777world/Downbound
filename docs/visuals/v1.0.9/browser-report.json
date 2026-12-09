@@ -1,0 +1,9 @@
+{
+  "version": "1.0.9",
+  "browser": "Brave",
+  "extension": "actual installed release extension in disposable profile",
+  "scope": "extension popup page displayed in a dedicated tab; authenticated local handoff of a local brand asset",
+  "completed": true,
+  "bytes": 157310,
+  "sha256": "06cd1f850e84481de9a2845d18323148b8301830e589a14aecf1826643794c27"
+}

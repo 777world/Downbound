@@ -8,6 +8,34 @@
 
 Recorded on the installed v1.0.9 application, using the public installer and portable release assets. Both transfers completed and matched their published SHA-256 hashes (281,236,392 bytes total). The recording preserves elapsed time; only destination paths are concealed. The sampled peak was 27.44 decimal MB/s for one transfer. Actual rates vary with the network and source server; this is a demonstration, not a comparative benchmark.
 
+## Media Studio and social-media download
+
+![Actual populated Media Studio](visuals/v1.0.9/media-studio-final.png)
+
+![Real-time YouTube transfer](visuals/v1.0.9/social-transfer.gif)
+
+[MP4 recording](visuals/v1.0.9/social-transfer.mp4) &middot; [Capture report](visuals/v1.0.9/social-transfer-report.json)
+
+The installed v1.0.9 app analyzed the public Big Buck Bunny sample on YouTube, selected 720p MP4 and completed a 170,881,203-byte transfer. FFprobe confirmed H.264 video (1280 ? 720), AAC audio and 634.62 seconds of media. The captured transfer sequence is approximately 20.1 seconds, with a sampled peak of 19.66 decimal MB/s. The output hash is a recorded fingerprint, not an independent source checksum. Network and source conditions vary; this is not a comparative benchmark.
+
+Sample: [Big Buck Bunny ? Blender Foundation](https://www.youtube.com/watch?v=aqz-KE-bpKQ). [Original film and credits](https://studio.blender.org/projects/big-buck-bunny/). Download only media you are authorized to save.
+
+## Browser Assistant
+
+<p align="center"><img src="visuals/v1.0.9/browser-assistant.png" alt="Real authenticated Browser Assistant in a disposable Brave profile" width="360"></p>
+
+The actual release extension was opened in a dedicated browser tab, connected through the authenticated local bridge and handed a local brand asset to the desktop application. The saved file matched all 157,310 source bytes. [Handoff report](visuals/v1.0.9/browser-report.json).
+
+## Native Windows installer
+
+![Black branded WPF installer](visuals/v1.0.9/installer-welcome.png)
+
+Capture from the verified v1.0.9 release installer. [Verification](https://github.com/777world/Downbound/actions/runs/48217731002).
+
+## Sharing image
+
+[1280 ? 640 repository preview artwork](visuals/v1.0.9/social-preview.png), composed from the official brand lockup and actual Media Studio capture.
+
 ## Downbound 1.0.9 desktop
 
 Actual installed Windows application, captured in a separate profile. Four local project-file downloads completed with byte-for-byte verification. Folder paths have been redacted; no internet speed claim is made.

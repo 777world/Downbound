@@ -8,9 +8,9 @@
 <p align="center">A free, open-source Windows download manager for files, media and torrents.</p>
 
 <p align="center">
-  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Setup.exe"><img src="docs/visuals/buttons/download.svg" alt="Download installer for Windows" width="224" height="48"></a>
+  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Setup.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/visuals/buttons/download.svg"><img src="docs/visuals/buttons/download-light.svg" alt="Download installer for Windows" width="224" height="48"></picture></a>
   &nbsp;
-  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><img src="docs/visuals/buttons/portable.svg" alt="Download portable edition" width="224" height="48"></a>
+  <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/visuals/buttons/portable.svg"><img src="docs/visuals/buttons/portable-light.svg" alt="Download portable edition" width="224" height="48"></picture></a>
 </p>
 
 <p align="center"><a href="https://github.com/777world/Downbound/releases/latest">v1.0.9</a> &middot; Windows 10/11 x64 &middot; 158.81 MB installer / 122.42 MB portable</p>
@@ -28,30 +28,34 @@
 
 <p align="center"><sub>Downbound 1.0.9 &middot; Real-time download of 281.24 MB from GitHub. Both files verified. <a href="docs/visuals/v1.0.9/live-transfer.mp4">Watch MP4</a> &middot; <a href="docs/visuals/v1.0.9/downloads-porcelain.png">Light appearance</a></sub></p>
 
-## Features
+## Downloads
 
-- **Downloads** — HTTP(S), FTP/FTPS, SFTP and MEGA; pause, resume, queues, schedules, mirrors and checksum verification.
-- **Media Studio** — inspect available video and audio formats, subtitles and metadata on supported sources.
-- **Torrents** — inspect individual files, select what to download and set priorities.
-- **Browser Assistant** — send downloads, discover media and collect images through an authenticated local connection.
-- **Appearance** — twelve themes and seven interface languages.
+HTTP(S), FTP/FTPS, SFTP and MEGA transfers with pause, resume, queues, schedules, mirrors and checksum verification.
 
-<p align="center">
-  <a href="docs/visuals/v1.0.9/torrent-selection.png"><img src="docs/visuals/v1.0.9/torrent-selection.png" alt="Actual Downbound 1.0.9 torrent file selection dialog with four files and per-file priorities" width="960"></a>
-</p>
+## Media Studio
 
-<p align="center"><sub>Torrent file selection &middot; Local metadata inspection, before starting a transfer. <a href="docs/SHOWCASE.md">More screenshots</a></sub></p>
+Inspect video and audio formats, subtitles, thumbnails and metadata from supported media and social platforms, including YouTube, Facebook, Instagram and TikTok. Availability depends on the source and post.
+
+<p align="center"><a href="docs/visuals/v1.0.9/social-transfer.mp4"><img src="docs/visuals/v1.0.9/social-transfer.gif" alt="Downbound analyzing and downloading a real YouTube video, with live speed and progress" width="960"></a></p>
+
+<p align="center"><sub>YouTube &middot; 170.88 MB &middot; 720p MP4 &middot; Original playback timing. <a href="docs/visuals/v1.0.9/social-transfer.mp4">Watch MP4</a> &middot; <a href="docs/visuals/v1.0.9/media-studio-final.png">Format selection</a></sub></p>
+
+## Torrents and browser integration
+
+<table><tr><td width="65%"><a href="docs/visuals/v1.0.9/torrent-selection.png"><img src="docs/visuals/v1.0.9/torrent-selection.png" alt="Torrent file selection with individual priorities" width="520"></a></td><td width="35%"><a href="docs/visuals/v1.0.9/browser-assistant.png"><img src="docs/visuals/v1.0.9/browser-assistant.png" alt="Connected Browser Assistant capture interface in Brave" width="220"></a></td></tr><tr><td><strong>Torrents</strong><br>Select files and set individual priorities.</td><td><strong>Browser Assistant</strong><br>Send files, discover media and collect images.</td></tr></table>
+
+Twelve themes and seven interface languages. [Light appearance](docs/visuals/v1.0.9/downloads-porcelain.png) &middot; [Product gallery](docs/SHOWCASE.md)
 
 ## Windows packages
 
-| | v1.0.9 | Smaller than v1.0.8 |
-| --- | ---: | ---: |
-| Installer | **158.81 MB** | 39.84% |
-| Portable | **122.42 MB** | 30.85% |
+| Installer | Portable | Release tests |
+| ---: | ---: | ---: |
+| **158.81 MB** | **122.42 MB** | **1,097 passed** |
+| 39.84% smaller | 30.85% smaller | Zero failures |
 
-Download sizes use decimal MB. The desktop application uses Electron; the installer uses a native C++ launcher, a compressed C#/.NET 10 WPF shell and a separate NSIS engine. Split packaging and LZMA2/BCJ2 compression avoid duplicate payloads while retaining the branded setup experience.
+Compared with v1.0.8 release downloads (decimal MB). The installer combines a native C++ launcher, compressed .NET 10/WPF shell and separate NSIS engine. The desktop application uses Electron.
 
-[Packaging details](docs/PACKAGING.md) &middot; [Release checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt)
+[Packaging details](docs/PACKAGING.md) &middot; [Native setup preview](docs/visuals/v1.0.9/installer-welcome.png) &middot; [Release checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt)
 
 ## Installation and verification
 
@@ -86,7 +90,7 @@ The renderer is sandboxed and context-isolated. Privileged operations use valida
 Downbound is free and open source. Contributions, bug reports and optional donations are welcome. Donations do not unlock features.
 
 <p align="center">
-  <a href="https://www.paypal.com/paypalme/aceevisuals"><img src="docs/visuals/buttons/support.svg" alt="Support Downbound" width="224" height="48"></a>
+  <a href="https://www.paypal.com/paypalme/aceevisuals"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/visuals/buttons/support.svg"><img src="docs/visuals/buttons/support-light.svg" alt="Support Downbound" width="224" height="48"></picture></a>
 </p>
 
 [GPL-3.0-only](LICENSE) &middot; [Third-party notices](NOTICE) &middot; [Trademark policy](TRADEMARKS.md)
