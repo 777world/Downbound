@@ -169,12 +169,15 @@ test(
   async (t) => {
     const size = 128 * 1024 * 1024;
     let rateLimit = false;
+    let holdInitialRanges = true;
     const server = await fixtureServer(t, {
       size,
-      // The fixture emits 64 KiB chunks. Pace each chunk so the durable-byte
-      // pause condition is observed before a 128 MiB response can finish,
-      // even if the test runner is briefly descheduled.
-      delay: 250,
+      delay: 10,
+      // Keep all initial 2 MiB ranges incomplete, allowing 96 MiB of
+      // real payload to reach the writers and their shared checkpoint.
+      // No wall-clock race can finish the first transfer before pause.
+      holdAfterBytes: (req) =>
+        holdInitialRanges && req.headers["if-range"] ? 1536 * 1024 : undefined,
       extra(req, res) {
         if (!rateLimit || !req.headers["if-range"]) return false;
         rateLimit = false;
@@ -200,9 +203,10 @@ test(
       speedLimit: 32 * 1024 * 1024,
     });
     const initial = run(first);
+    t.after(async () => { await first.pause(); await initial; });
     await waitFor(
       async () =>
-        server.state.maxActive >= 64 && (await first.partialBytes()) > 0,
+        server.state.active >= 64 && (await first.partialBytes()) > 0,
       45000,
       "64 active range requests and durable partial bytes",
     );
@@ -211,6 +215,8 @@ test(
     assert.equal(first.status, "paused");
     assert.equal(first.segmentCount, 64);
     assert.ok(first.downloadedSize > 0 && first.downloadedSize < size);
+    assert.equal(first.downloadedSize, await first.partialBytes());
+    holdInitialRanges = false;
 
     rateLimit = true;
     const rejected = await run(new ChunkDownloader(options));
