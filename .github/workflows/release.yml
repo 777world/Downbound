@@ -48,7 +48,9 @@ jobs:
             if ($p.ExitCode -notin @(0,3010)) { throw "Exit $($p.ExitCode): $file" }
           }
           function Test-App([string]$name,[string]$version){
-            if ((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $version) { throw "Wrong app version: $version" }
+            $actual=(Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
+            Write-Host "Installed PE ProductVersion: $actual; expected $version"
+            if ($actual -cnotmatch ('^'+[regex]::Escape($version)+'(?:\.0)?$')) { throw "Wrong app version: $actual (expected $version)" }
             $report=Join-Path $evidence "$name.json"
             Run-Checked $exe @('--self-test','--exe-only-test','--test-user-data',('"' + $data + '"'),'--report',('"' + $report + '"'))
             $result=Get-Content $report -Raw | ConvertFrom-Json
