@@ -151,7 +151,7 @@ jobs:
         run: |
           New-Item test-results/windows -ItemType Directory -Force | Out-Null
           $core = @(Get-ChildItem tests -Filter '*.test.js' -File |
-            Where-Object { $_.BaseName -notmatch '(?i)(browser|extension|interceptor|social-links|windows-harness|ai-blob-handoff|evidence|packaging|release-publication)' } |
+            Where-Object { $_.BaseName -notmatch '(?i)(browser|extension|interceptor|social-links|windows-harness|evidence|packaging|release-publication)' } |
             ForEach-Object FullName)
           $main = @(Get-ChildItem src/main -Recurse -Filter '*.test.js' -File |
             Where-Object { $_.FullName -notmatch '[\\/]browser-integration[\\/]' } |
@@ -163,7 +163,7 @@ jobs:
       - name: Test browser handoff and authenticated local bridge
         shell: pwsh
         run: |
-          $targets = @(Get-ChildItem tests -Filter '*.test.js' -File | Where-Object { $_.BaseName -match '(?i)(browser|extension|interceptor|social-links|ai-blob-handoff)' } | ForEach-Object FullName)
+          $targets = @(Get-ChildItem tests -Filter '*.test.js' -File | Where-Object { $_.BaseName -match '(?i)(browser|extension|interceptor|social-links)' } | ForEach-Object FullName)
           $targets += @(Get-ChildItem src/main/browser-integration -Filter '*.test.js' -File | ForEach-Object FullName)
           & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/browser-junit.xml @targets 2>&1 | Tee-Object test-results/windows/browser-tests.log
           exit $LASTEXITCODE

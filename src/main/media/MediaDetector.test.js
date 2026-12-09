@@ -8,12 +8,12 @@ const { MediaDetector } = require("./MediaDetector");
 test("MediaDetector gives yt-dlp the per-user temporary directory", () => {
   const detector = new MediaDetector({
     binPath: "C:\\Downbound\\bin",
-    tempPath: "C:\\Users\\AV\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
+    tempPath: "C:\\Users\\XX\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
   });
 
   assert.equal(
     detector.ytdlp.tempPath,
-    "C:\\Users\\AV\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
+    "C:\\Users\\XX\\AppData\\Roaming\\Downbound\\yt-dlp-temp",
   );
 });
 

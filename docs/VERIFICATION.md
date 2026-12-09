@@ -27,17 +27,21 @@ On a prepared Windows development machine:
 
 See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 
-## Current published release: 1.0.7
+## Current published release: 1.0.9
 
-The [official v1.0.7 release](https://github.com/777world/Downbound/releases/tag/v1.0.7) identifies tested commit `52e04b4068dae7b9377f00f272fbbf2af8489c70`. [Source checks](https://github.com/777world/Downbound/actions/runs/47916564357) and [Windows verification](https://github.com/777world/Downbound/actions/runs/47916564324) passed. The complete application suite passed 1,085 tests with zero failures; branded installer and uninstaller lifecycle and portable launcher verification passed. The FFmpeg dependency passed actual AV1 frame decoding and AAC stream-copy merge tests with the pinned dav1d decoder. The owner confirmed a live Facebook download using the identical installer candidate. This does not certify every Facebook video or other live provider.
+The [official v1.0.9 release](https://github.com/777world/Downbound/releases/tag/v1.0.9) is built from tested commit `a2c5d3631a9f6a766537d482016eca3d2c07cbcc`. The [complete Windows verification](https://github.com/777world/Downbound/actions/runs/48217731002) passed 1,097 automated tests with zero failures or skips, plus fresh installation, reinstallation, updater-style repair, actual uninstall, profile retention and portable launcher checks. All 397 installed application files matched their expected hashes in each installation/repair comparison.
 
-All eight release assets were checked against the staged bytes and GitHub-uploaded SHA-256 digests before publication. The [checksums](https://github.com/777world/Downbound/releases/download/v1.0.7/SHA256SUMS.txt), exact FFmpeg corresponding-source archive and build manifest are published. The merge into main preserved the verified source tree.
+The [exact v1.0.8 to v1.0.9 upgrade test](https://github.com/777world/Downbound/actions/runs/48242065273) verified both public/candidate installer hashes, installed the previous release, upgraded in place, retained history and settings and uninstalled the new version. This exercised updater-style arguments, not the entire live public update service.
 
-## Previous published release: 1.0.6
+The setup is 158,814,720 bytes and the portable edition is 122,421,672 bytes. All eight published assets were independently downloaded and SHA-256 verified. [Checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt), the exact FFmpeg corresponding-source archive and build manifest accompany the current release. The EXEs are unsigned.
 
-The [official v1.0.6 release](https://github.com/777world/Downbound/releases/tag/v1.0.6) is published from tested commit d5f0a6e358d8934192d0bae32bd94fae18039a59. [Source checks](https://github.com/777world/Downbound/actions/runs/47877155276) and [Windows verification](https://github.com/777world/Downbound/actions/runs/47877155287) passed, including FFmpeg dependency verification and the branded installer lifecycle. All eight staged assets and uploaded SHA-256 digests matched before publication. The release includes the exact FFmpeg corresponding-source archive, build manifest, update metadata and [checksums](https://github.com/777world/Downbound/releases/download/v1.0.6/SHA256SUMS.txt). The merge into main preserved the tested source tree. Previous release tags and workflow history are retained.
+## Historical release evidence
 
-The [publication run](https://github.com/777world/Downbound/actions/runs/46964740510) verified the retained artifact and uploaded asset digests before publishing. The [official release](https://github.com/777world/Downbound/releases/tag/v1.0.2) includes checksums and measured results. These checks do not certify every live provider, real browser combination or cross-version upgrade.
+- v1.0.8: [source tag](https://github.com/777world/Downbound/tree/v1.0.8); superseded by the size-optimized v1.0.9 release.
+- v1.0.7: [source tag](https://github.com/777world/Downbound/tree/v1.0.7), [Windows verification](https://github.com/777world/Downbound/actions/runs/47916564324). 1,085 tests passed; actual AV1 decoding and AAC merge passed. Owner-confirmed Facebook download using the identical installer candidate.
+- v1.0.6: [source tag](https://github.com/777world/Downbound/tree/v1.0.6), [Windows verification](https://github.com/777world/Downbound/actions/runs/47877155287). Historical installer lifecycle and dependency verification passed.
+
+Older release binaries are no longer listed publicly. Historical source and workflow records remain available where retained. These results do not certify every live provider, browser combination or future release.
 
 ## Inaugural release verification
 

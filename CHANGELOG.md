@@ -6,6 +6,8 @@
 - Independently verify embedded installer resources, installed application files and repair integrity.
 - Retain the existing application features and align the desktop and browser extension versions.
 
+[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.9)
+
 ## 1.0.8 - December 8, 2026
 
 - Refine desktop workspaces, Media Studio, Torrents and settings for cleaner spacing, responsive layouts, readable long filenames and fewer redundant actions.
@@ -13,7 +15,7 @@
 - Tighten the branded installer and uninstaller layouts while preserving the existing download, media, torrent and security behavior.
 - Expand responsive UI and installer regression coverage, including real Brave browser download checks.
 
-[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.8)
+[Historical source](https://github.com/777world/Downbound/tree/v1.0.8)
 
 ## 1.0.7 - December 7, 2026
 
@@ -21,7 +23,7 @@
 - Require actual AV1 frame decoding and AV1/AAC stream-copy merge tests in the release dependency workflow.
 - Synchronize browser extension release versions with the desktop application.
 
-[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.7)
+[Historical source](https://github.com/777world/Downbound/tree/v1.0.7)
 
 ## 1.0.6 - December 7, 2026
 
@@ -33,7 +35,7 @@
 - Record a reproducible local HTTP CLI comparison against MDM 0.5.2 with per-run SHA-256 results and published raw measurements.
 - Expand fault-injection, transfer-integrity, media-discovery, browser-handoff and MEGA regression coverage.
 
-[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.6)
+[Historical source](https://github.com/777world/Downbound/tree/v1.0.6)
 
 ## 1.0.3 - December 5, 2026
 
@@ -45,7 +47,7 @@
 - Fix the completed-download action row so status and action controls no longer overlap at narrow workspace widths.
 - Align the app, browser extensions, installer and release metadata at version 1.0.3.
 
-[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.3)
+Historical release (superseded).
 
 ## 1.0.2 - December 2, 2026
 
@@ -54,14 +56,14 @@
 - Block accidental downgrades and synchronize app and extension versions.
 - Complete hosted Windows verification and publish the verified binaries.
 
-[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.2)
+Historical release (superseded).
 
 ## 1.0.1 - December 2, 2026
 
 - Add independently signed media-tool updates and provider maintenance.
 - Publish verified Windows installer and portable binaries.
 
-[Release notes](https://github.com/777world/Downbound/releases/tag/v1.0.1)
+Historical release (superseded).
 
 ## 1.0.0 - Public release preparation — December 1, 2026
 

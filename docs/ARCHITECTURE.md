@@ -83,7 +83,7 @@ The recovery path uses `media-attribution.js` to identify the native player and 
 - `DownloadSessions.js`: browser session-header handling and encrypted session-vault lifecycle.
 - `DownloadManagerShared.js`: shared active-state, scheduling and safe persistent-header rules.
 
-The active torrent transfer engine is WebTorrent. Remote `.torrent` metadata retrieval is a bounded HTTP helper; there is no second aria2 transfer engine in the runtime.
+The active torrent transfer engine is WebTorrent. Remote `.torrent` metadata retrieval is a bounded HTTP helper.
 
 ## SQLite / preferences
 
