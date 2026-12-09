@@ -59,20 +59,36 @@ test("release wrapper refuses missing shell or NSIS payload",async t=>{
   }),/Missing or empty installer input/);
 });
 
-test("the NSIS release pipeline launches the dark WPF shell, not the raw wizard", () => {
+test("the split NSIS release pipeline launches the dark WPF shell, not the raw wizard", () => {
   const root=path.resolve(__dirname,"..");
   const workflow=fsSync.readFileSync(path.join(root,".github/workflows/release.yml"),"utf8");
   const pages=fsSync.readFileSync(path.join(root,"installer/Downbound.Setup/Views/Pages.xaml"),"utf8");
   const project=fsSync.readFileSync(path.join(root,"installer/Downbound.Setup/Downbound.Setup.csproj"),"utf8");
   const nsis=fsSync.readFileSync(path.join(root,"scripts/windows/installer.nsh"),"utf8");
   const builder=fsSync.readFileSync(path.join(root,"electron-builder.yml"),"utf8");
-  assert.match(workflow,/wrap-installer-release\.js/);
+  const split=fsSync.readFileSync(path.join(root,"scripts/windows/build-split-installer.js"),"utf8");
+  const nsisBuild=fsSync.readFileSync(path.join(root,"scripts/windows/build-nsis.js"),"utf8");
+  const launcher=fsSync.readFileSync(path.join(root,"installer/launcher/launcher.cpp"),"utf8");
+  assert.match(workflow,/build-split-installer\.js/);
   assert.match(workflow,/verify-installer-wrapper\.js/);
   assert.match(workflow,/\$arguments = '--capture "/);
   assert.match(workflow,/\+ \$capture \+ '"/);
   assert.match(workflow,/Start-Process -FilePath \$setupExe -ArgumentList \$arguments/);
   assert.match(workflow,/Downbound-branded-installer-ui/);
-  assert.match(builder,/from: installer\/publish\/Downbound\.Setup\.exe/);
+  assert.doesNotMatch(workflow,/wrap-installer-release\.js/);
+  assert.match(split,/101 RCDATA/);
+  assert.match(split,/102 RCDATA/);
+  assert.match(split,/103 RCDATA/);
+  assert.match(split,/160_000_000/);
+  assert.match(launcher,/require_blob\(archive, kArchiveSize, kArchiveHash\)/);
+  assert.match(launcher,/require_blob\(engine, kEngineSize, kEngineHash\)/);
+  assert.match(launcher,/require_blob\(decoder, kDecoderSize, kDecoderHash\)/);
+  assert.match(nsisBuild,/dictSize: 128/);
+  assert.match(nsisBuild,/installTimeDecodable: false/);
+  assert.match(nsisBuild,/ELECTRON_BUILDER_7Z_FILTER: "BCJ2"/);
+  assert.match(builder,/sevenZip: 1\.1\.0/);
+  assert.match(builder,/differentialPackage: false/);
+  assert.doesNotMatch(builder,/^  extraFiles:/m);
   assert.match(nsis,/Downbound Uninstall\.exe/);
   assert.match(nsis,/WriteRegStr SHELL_CONTEXT.*UninstallString/);
   assert.match(nsis,/WriteRegStr SHELL_CONTEXT "\$\{UNINSTALL_REGISTRY_KEY\}" "InstallLocation" "\$INSTDIR"/);

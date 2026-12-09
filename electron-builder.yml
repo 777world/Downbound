@@ -6,6 +6,7 @@ directories:
   buildResources: assets
 toolsets:
   nsis: 1.2.1
+  sevenZip: 1.1.0
 files:
   - src/main/**/*
   - src/extension/social-links.js
@@ -26,6 +27,9 @@ files:
   - "node_modules/web-streams-polyfill/LICENSE"
   - "node_modules/web-streams-polyfill/dist/ponyfill.es2018.js"
   - "!node_modules/**/*.map"
+  # Build diagnostics and MSVC recipes are not runtime dependencies.
+  - "!node_modules/**/*.tlog"
+  - "!node_modules/**/*.recipe"
   # The desktop loads Node entrypoints, not bundled browser distributions.
   - "!node_modules/webtorrent/dist/**/*"
   - "!node_modules/megajs/dist/main.browser-es.mjs"
@@ -72,9 +76,6 @@ win:
   requestedExecutionLevel: asInvoker
   # Release builds are unsigned; opt out of publisher-name update verification explicitly.
   verifyUpdateCodeSignature: false
-  extraFiles:
-    - from: installer/publish/Downbound.Setup.exe
-      to: Downbound Uninstall.exe
 publish:
   - provider: github
     owner: 777world
@@ -83,6 +84,7 @@ publish:
 # The app ships electron-updater 6.x; v27 otherwise defaults to ">=7".
 electronUpdaterCompatibility: ">=6"
 nsis:
+  differentialPackage: false
   guid: 9c56a884-c04a-5e02-985c-6a9bebaedc0e
   # scripts/windows/installer.nsh creates resources/downbound-github-updates for
   # installed NSIS builds only, which enables the GitHub updater feed.

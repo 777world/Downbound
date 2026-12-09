@@ -20,8 +20,7 @@ if ($CandidateDirectory) {
   }
   New-Item -ItemType Directory -Path $resolvedCandidate -Force | Out-Null
   $candidateOutput = $resolvedCandidate
-  $rawOutput = Join-Path $resolvedCandidate "raw"
-  $buildOutput = $rawOutput.Substring($root.Length).TrimStart([char[]]@(92, 47)).Replace("\", "/")
+  $buildOutput = $candidateOutput.Substring($root.Length).TrimStart([char[]]@(92, 47)).Replace("\", "/")
 }
 $cache = Join-Path $root 'installer\.cache'
 $temporary = Join-Path $cache 'tmp'
@@ -49,8 +48,6 @@ function Invoke-BuildTask([string] $Name, [string[]] $Arguments) {
   if ($LASTEXITCODE -ne 0) { throw "Build task '$Name' failed with exit code $LASTEXITCODE." }
 }
 
-$priorCandidateOutput = $env:DOWNBOUND_CANDIDATE_DIRECTORY
-Remove-Item Env:DOWNBOUND_CANDIDATE_DIRECTORY -ErrorAction SilentlyContinue
 Push-Location $root
 try {
   Invoke-BuildTask 'build:browser-bridge' @('run', 'build:browser-bridge')
@@ -58,29 +55,12 @@ try {
   Invoke-BuildTask 'verify:branding' @('run', 'verify:branding')
   Invoke-BuildTask 'build-extension' @('run', 'build-extension')
   Invoke-BuildTask 'build:renderer' @('run', 'build:renderer')
-  Invoke-BuildTask 'build:setup-ui' @('run', 'build:setup-ui')
 
-  Write-Host "`n> electron-builder (local candidate output)"
-  # Level 5 reduces extraction time with a small size trade-off. Scope to this local candidate only.
-  $priorCompressionLevel = $env:ELECTRON_BUILDER_COMPRESSION_LEVEL
-  try {
-    $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = '5'
-    & node scripts/windows/build-nsis.js `
-    "--config.directories.output=$buildOutput" "--config.electronDist=$electronDist"
-    if ($LASTEXITCODE -ne 0) { throw "electron-builder failed with exit code $LASTEXITCODE." }
-  } finally {
-    $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = $priorCompressionLevel
-  }
-
-  Write-Host "`n> wrap-installer-candidate"
-  if ($candidateOutput) { $env:DOWNBOUND_CANDIDATE_DIRECTORY = $candidateOutput }
-  & node scripts/windows/wrap-installer-candidate.js
-  if ($LASTEXITCODE -ne 0) { throw "Candidate wrapper failed with exit code $LASTEXITCODE." }
+  Write-Host "`n> build split-payload Windows candidate"
+  & node scripts/windows/build-split-installer.js "--output-dir=$buildOutput"
+  if ($LASTEXITCODE -ne 0) { throw "Split installer candidate failed with exit code $LASTEXITCODE." }
+  & node scripts/windows/verify-installer-wrapper.js
+  if ($LASTEXITCODE -ne 0) { throw "Split installer verification failed with exit code $LASTEXITCODE." }
 } finally {
-  if ($null -ne $priorCandidateOutput) {
-    $env:DOWNBOUND_CANDIDATE_DIRECTORY = $priorCandidateOutput
-  } else {
-    Remove-Item Env:DOWNBOUND_CANDIDATE_DIRECTORY -ErrorAction SilentlyContinue
-  }
   Pop-Location
 }

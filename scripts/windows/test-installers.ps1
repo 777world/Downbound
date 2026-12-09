@@ -181,8 +181,23 @@ if (-not (Test-Path $exePackage)) { throw 'Required branded Downbound Setup.exe 
 $wrapperReport = Join-Path $results 'installer-wrapper.json'
 if (-not (Test-Path $wrapperReport)) { throw 'The branded installer wrapper was not verified before installation.' }
 $wrapper = Get-Content $wrapperReport -Raw | ConvertFrom-Json
-if (-not $wrapper.wrapped -or -not $wrapper.shellSha256 -or -not $wrapper.engineSha256) {
-  throw 'The installer is missing the verified dark WPF shell or NSIS payload.'
+if (-not $wrapper.wrapped -or -not $wrapper.shellSha256 -or -not $wrapper.engineSha256 -or
+    $wrapper.format -cne 'split-resource-launcher' -or -not $wrapper.embeddedResourcesVerified -or
+    -not $wrapper.shellArchiveExtractedAndVerified -or $wrapper.targetBytes -ne 160000000 -or
+    $wrapper.fileBytes -gt 159252992) {
+  throw 'The installer is missing the independently verified dark WPF shell or NSIS payload.'
+}
+if ((Get-Item -LiteralPath $exePackage).Length -ne $wrapper.fileBytes -or
+    (Get-FileHash -Algorithm SHA256 -LiteralPath $exePackage).Hash -cne $wrapper.finalSha256) {
+  throw 'The installer no longer matches the verified launcher.'
+}
+function Assert-InstalledPayload([string] $Directory, [string] $Name) {
+  $reportPath = Join-Path $results "$Name-payload-integrity.json"
+  & node (Join-Path $PSScriptRoot 'verify-installed-payload.js') (Join-Path $root 'dist\win-unpacked') $Directory $wrapper.shellSha256 $wrapper.finalSha256 $reportPath | Out-Host
+  if ($LASTEXITCODE -ne 0) { throw "Installed payload integrity failed: $Name. Inspect the recorded evidence." }
+  $record = Get-Content -LiteralPath $reportPath -Raw | ConvertFrom-Json
+  if (-not $record.passed) { throw "Installed payload verification did not pass: $Name" }
+  return $record
 }
 $defaultData = Join-Path $env:APPDATA 'downbound'
 $exeDir = Join-Path $installRoot 'exe-app'
@@ -199,12 +214,28 @@ $expectedShellVersion = (Get-Item -LiteralPath (Join-Path $root 'installer\publi
 $actualShellVersion = (Get-Item -LiteralPath $uninstallerShellPath).VersionInfo.ProductVersion
 if ($actualShellVersion -ne $expectedShellVersion) { throw "Uninstaller shell version mismatch: $actualShellVersion != $expectedShellVersion" }
 $exeShortcuts=@(Assert-Shortcuts $installedExe)
+$firstPayload = Assert-InstalledPayload $exeDir 'exe-first-install'
 Self-Test $installedExe 'exe-first-install' $exeData
 Write-Host 'Reinstalling EXE (upgrade / repair preservation test)...'
 Run-Checked $exePackage @('/S','/currentuser',"/D=$exeDir")
+$reinstallPayload = Assert-InstalledPayload $exeDir 'exe-reinstall'
 Self-Test $installedExe 'exe-upgrade-restart' $exeData
 $restart = Get-Content (Join-Path $results 'exe-upgrade-restart.json') -Raw | ConvertFrom-Json
 if (-not ($restart.checks | Where-Object name -eq 'Persisted history, settings and actual process restart marker').detail.priorRunObserved) { throw 'EXE reinstall destroyed persisted data.' }
+# Exercise the updater-style silent arguments and restore a deliberately damaged
+# non-executable file. The existing disposable CI account guard remains mandatory.
+$repairFile = Join-Path $exeDir 'LICENSE.electron.txt'
+$expectedRepairFile = Join-Path $root 'dist\win-unpacked\LICENSE.electron.txt'
+if (-not (Test-Path -LiteralPath $repairFile -PathType Leaf) -or
+    -not (Test-Path -LiteralPath $expectedRepairFile -PathType Leaf)) { throw 'Repair fixture missing.' }
+$expectedRepairHash = (Get-FileHash -LiteralPath $expectedRepairFile -Algorithm SHA256).Hash
+[IO.File]::WriteAllText($repairFile, 'Downbound disposable CI repair fixture')
+if ((Get-FileHash -LiteralPath $repairFile -Algorithm SHA256).Hash -ceq $expectedRepairHash) { throw 'Repair fixture was not corrupted.' }
+Run-Checked $exePackage @('/S','/currentuser','--updated',"/D=$exeDir")
+$repairPayload = Assert-InstalledPayload $exeDir 'exe-updater-repair'
+Self-Test $installedExe 'exe-updater-repair' $exeData
+$repairRestart = Get-Content (Join-Path $results 'exe-updater-repair.json') -Raw | ConvertFrom-Json
+if (-not ($repairRestart.checks | Where-Object name -eq 'Persisted history, settings and actual process restart marker').detail.priorRunObserved) { throw 'Updater-style repair destroyed persisted data.' }
 Self-Test $installedExe 'exe-actual-default-profile' $defaultData
 # Exercise the real packaged tray on an isolated profile. Verify release of the
 # renderer, real 10-second idle CPU/RAM readings, and authenticated bridge wake.
@@ -253,6 +284,7 @@ $verified = ($null -eq $exeCleanupError -and $null -eq $nativeRestoreError)
   nativeEntriesVerified=$exeNativeEntries.Count
   installer='Dark WPF setup shell with embedded NSIS x64 engine'
   installerWrapper=$wrapper
+  payloadIntegrity=@{freshInstall=$firstPayload;reinstall=$reinstallPayload;updaterRepair=$repairPayload}
   uninstallerShell=@{path='Downbound Uninstall.exe';version=$actualShellVersion;customWpf=$true;animatedLogoResource='downbound-logo-animation.gif'}
   sourceCommit=$env:GITHUB_SHA
   exe=@{installed=$true;reinstalled=$true;uninstalled=($null -eq $exeCleanupError);applicationFilesRemoved=$exeFilesRemoved}

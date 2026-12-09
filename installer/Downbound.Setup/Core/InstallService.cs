@@ -13,7 +13,7 @@ public sealed record InstallOutcome(string Directory, string ExecutablePath, boo
 
 /// <summary>
 /// Orchestrates one installation:
-///   1. extract the NSIS engine from this EXE's overlay (verified by SHA-256)
+///   1. extract the NSIS engine from the verified split handoff or legacy overlay
 ///   2. inspect the current per-user registration (upgrade / repair detection)
 ///   3. run the engine silently with the user's choices
 ///   4. observe the engine's real side effects to narrate progress

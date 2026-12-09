@@ -41,7 +41,7 @@ function checksum(buffer) {
 }
 async function fixtureServer(
   t,
-  { tls = false, size = 4 * 1024 * 1024, delay = 0, extra } = {},
+  { tls = false, size = 4 * 1024 * 1024, delay = 0, extra, holdAfterBytes } = {},
 ) {
   const data = Buffer.alloc(size);
   for (let i = 0; i < size; i++) data[i] = i % 251;
@@ -151,8 +151,13 @@ async function fixtureServer(
       clearTimeout(timer);
       state.active--;
     });
+    // A test may hold an incomplete response open until the client aborts.
+    // Unlike a timer delay, this prevents completion even on a slow runner.
+    const holdLimit = holdAfterBytes?.(req);
     const write = () => {
       if (stopped) return;
+      if (position <= end && holdLimit != null && position - start >= holdLimit)
+        return;
       if (position > end) {
         res.end();
         return;

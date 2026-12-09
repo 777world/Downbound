@@ -174,23 +174,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
-      - name: Build the branded setup and uninstaller shell
-        run: npm run build:setup-ui
       - name: Run the complete npm test suite
         shell: pwsh
         run: |
           npm test 2>&1 | Tee-Object test-results/windows/full-npm-test.log
           exit $LASTEXITCODE
-      - name: Build NSIS Setup and portable EXEs
+      - name: Build the split branded setup and portable EXE
         shell: pwsh
         run: |
-          node scripts/windows/build-nsis.js 2>&1 | Tee-Object test-results/windows/build.log
+          node scripts/windows/build-split-installer.js 2>&1 | Tee-Object test-results/windows/build.log
           exit $LASTEXITCODE
-      # Never publish the raw white NSIS wizard: the dark WPF shell is the user-facing installer.
-      - name: Wrap NSIS engine with the original dark Downbound setup shell
-        run: node scripts/windows/wrap-installer-release.js
-      # Signing is optional; the wrapper build and verification also run without CSC_LINK.
-      - name: Verify branded setup and matching uninstaller shell
+      # Signing is optional; the split launcher verifies shell, engine and decoder hashes on start.
+      - name: Verify branded split setup and embedded payload manifest
         run: node scripts/windows/verify-installer-wrapper.js
       - name: Capture installer and uninstaller UI at four DPI scales
         shell: pwsh

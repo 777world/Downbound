@@ -7,7 +7,7 @@ using System.Text;
 namespace Downbound.Setup.Core;
 
 /// <summary>
-/// Reads the NSIS engine appended to this executable by scripts/windows/wrap-installer-release.js.
+/// Reads either the legacy NSIS overlay or the verified split-payload handoff from the native launcher.
 ///
 /// Overlay layout (appended after the published single-file EXE):
 ///   [ engine bytes ]

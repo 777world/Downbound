@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.9 - December 9, 2026
+
+- Restore size-optimized split packaging with the black branded WPF installer and uninstaller.
+- Independently verify embedded installer resources, installed application files and repair integrity.
+- Retain the existing application features and align the desktop and browser extension versions.
+
 ## 1.0.8 - December 8, 2026
 
 - Refine desktop workspaces, Media Studio, Torrents and settings for cleaner spacing, responsive layouts, readable long filenames and fewer redundant actions.

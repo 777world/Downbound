@@ -18,8 +18,8 @@ Every official Downbound installer and uninstaller, for every version, uses the 
 | Black theme colours | `installer/Downbound.Setup/Themes/Theme.xaml` |
 | Installer and uninstaller screens | `installer/Downbound.Setup/Views/ShellWindow.xaml`, `Views/Pages.xaml` |
 | Local branded build | `npm run build:win:candidate` (`scripts/windows/build-local-candidate.ps1`) |
-| Wrapping the NSIS engine in the shell | `scripts/windows/installer-wrapper.js`, `wrap-installer-candidate.js`, `wrap-installer-release.js` |
-| Wrapper verification (CI) | `scripts/windows/verify-installer-wrapper.js`, `.github/workflows/release.yml` |
+| Split shell, engine and native launcher | `scripts/windows/build-split-installer.js`, `installer/launcher/launcher.cpp` |
+| Payload and launcher verification (CI) | `scripts/windows/verify-installer-wrapper.js`, `.github/workflows/release.yml` |
 | Regression tests | `tests/installer-black-theme.test.js`, `tests/installer-wrapper.test.js` |
 
 ### Required process

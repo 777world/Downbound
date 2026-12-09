@@ -4,11 +4,9 @@
     Downbound Setup — native WPF bootstrapper + uninstaller shell.
 
     One executable, two roles:
-      * "Downbound Setup.exe"      : the published EXE with the NSIS engine appended as an
-                                   overlay by scripts/windows/wrap-installer-release.js.
-      * "Downbound Uninstall.exe"  : the same published EXE, copied into the install
-                                   directory by electron-builder (extraFiles) and
-                                   registered as UninstallString by installer.nsh.
+      * "Downbound Setup.exe"      : the native split-payload launcher that opens this WPF shell.
+      * "Downbound Uninstall.exe"  : this standalone shell, staged beside NSIS and copied into
+                                   the install directory by installer.nsh.
     Role detection lives in Core/SetupRole.cs.
   -->
 
@@ -32,7 +30,8 @@
     <SelfContained>true</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- The outer 7z archive compresses the WPF runtime more effectively. -->
+    <EnableCompressionInSingleFile>false</EnableCompressionInSingleFile>
     <!-- The self-contained compressed shell is smaller without precompiled ReadyToRun code.
          Preserve the full WPF runtime and every branded installer feature. -->
     <PublishReadyToRun>false</PublishReadyToRun>
