@@ -1,0 +1,1593 @@
+{
+  "version": "1.0.9",
+  "source": "Official public GitHub v1.0.9 release assets",
+  "assets": [
+    {
+      "filename": "Downbound.Setup.exe",
+      "size": 158814720,
+      "sha256": "37a3ea78e172014f60f16906b7c3dff5b2e9aaa233a8954c46871bda8bfab8e1"
+    },
+    {
+      "filename": "Downbound.Portable.exe",
+      "size": 122421672,
+      "sha256": "08908b7396aab4eb1c6a5ea6142caf8b38d5f58caaf09d902188588522cdc986"
+    }
+  ],
+  "captures": [
+    {
+      "file": "frame-00000.png",
+      "ms": 0.1880999999998494
+    },
+    {
+      "file": "frame-00001.png",
+      "ms": 178.80119999999988
+    },
+    {
+      "file": "frame-00002.png",
+      "ms": 387.21849999999995
+    },
+    {
+      "file": "frame-00003.png",
+      "ms": 585.8172999999997
+    },
+    {
+      "file": "frame-00004.png",
+      "ms": 788.5459999999998
+    },
+    {
+      "file": "frame-00005.png",
+      "ms": 991.692
+    },
+    {
+      "file": "frame-00006.png",
+      "ms": 1171.8015
+    },
+    {
+      "file": "frame-00007.png",
+      "ms": 1388.7511999999997
+    },
+    {
+      "file": "frame-00008.png",
+      "ms": 1605.5101
+    },
+    {
+      "file": "frame-00009.png",
+      "ms": 1823.6454999999996
+    },
+    {
+      "file": "frame-00010.png",
+      "ms": 2054.7828
+    },
+    {
+      "file": "frame-00011.png",
+      "ms": 2273.7034999999996
+    },
+    {
+      "file": "frame-00012.png",
+      "ms": 2522.5383999999995
+    },
+    {
+      "file": "frame-00013.png",
+      "ms": 2772.1279999999997
+    },
+    {
+      "file": "frame-00014.png",
+      "ms": 2991.0616
+    },
+    {
+      "file": "frame-00015.png",
+      "ms": 3190.6939999999995
+    },
+    {
+      "file": "frame-00016.png",
+      "ms": 3409.0657999999994
+    },
+    {
+      "file": "frame-00017.png",
+      "ms": 3607.3733999999995
+    },
+    {
+      "file": "frame-00018.png",
+      "ms": 3856.3938
+    },
+    {
+      "file": "frame-00019.png",
+      "ms": 4143.3315
+    },
+    {
+      "file": "frame-00020.png",
+      "ms": 4349.6069
+    },
+    {
+      "file": "frame-00021.png",
+      "ms": 4572.1136
+    },
+    {
+      "file": "frame-00022.png",
+      "ms": 4774.9752
+    },
+    {
+      "file": "frame-00023.png",
+      "ms": 4992.9682999999995
+    },
+    {
+      "file": "frame-00024.png",
+      "ms": 5209.081099999999
+    },
+    {
+      "file": "frame-00025.png",
+      "ms": 5427.644
+    },
+    {
+      "file": "frame-00026.png",
+      "ms": 5641.264999999999
+    },
+    {
+      "file": "frame-00027.png",
+      "ms": 5859.7330999999995
+    },
+    {
+      "file": "frame-00028.png",
+      "ms": 6057.9448999999995
+    },
+    {
+      "file": "frame-00029.png",
+      "ms": 6292.920999999999
+    },
+    {
+      "file": "frame-00030.png",
+      "ms": 6510.4713
+    },
+    {
+      "file": "frame-00031.png",
+      "ms": 6772.3939
+    },
+    {
+      "file": "frame-00032.png",
+      "ms": 6979.201399999999
+    },
+    {
+      "file": "frame-00033.png",
+      "ms": 7194.5271999999995
+    },
+    {
+      "file": "frame-00034.png",
+      "ms": 7427.7552000000005
+    },
+    {
+      "file": "frame-00035.png",
+      "ms": 7679.5865
+    },
+    {
+      "file": "frame-00036.png",
+      "ms": 7877.788
+    },
+    {
+      "file": "frame-00037.png",
+      "ms": 8149.018999999999
+    },
+    {
+      "file": "frame-00038.png",
+      "ms": 8366.348399999999
+    },
+    {
+      "file": "frame-00039.png",
+      "ms": 8597.259600000001
+    },
+    {
+      "file": "frame-00040.png",
+      "ms": 8818.321100000001
+    },
+    {
+      "file": "frame-00041.png",
+      "ms": 9045.2229
+    },
+    {
+      "file": "frame-00042.png",
+      "ms": 9263.464800000002
+    },
+    {
+      "file": "frame-00043.png",
+      "ms": 9486.5733
+    },
+    {
+      "file": "frame-00044.png",
+      "ms": 9710.4938
+    },
+    {
+      "file": "frame-00045.png",
+      "ms": 9911.9077
+    },
+    {
+      "file": "frame-00046.png",
+      "ms": 10125.9176
+    },
+    {
+      "file": "frame-00047.png",
+      "ms": 10348.790099999998
+    },
+    {
+      "file": "frame-00048.png",
+      "ms": 10564.8011
+    },
+    {
+      "file": "frame-00049.png",
+      "ms": 10764.0356
+    },
+    {
+      "file": "frame-00050.png",
+      "ms": 10960.7661
+    },
+    {
+      "file": "frame-00051.png",
+      "ms": 11214.11
+    },
+    {
+      "file": "frame-00052.png",
+      "ms": 11449.188999999998
+    },
+    {
+      "file": "frame-00053.png",
+      "ms": 11647.5079
+    },
+    {
+      "file": "frame-00054.png",
+      "ms": 11864.354299999999
+    },
+    {
+      "file": "frame-00055.png",
+      "ms": 12080.2144
+    },
+    {
+      "file": "frame-00056.png",
+      "ms": 12315.0082
+    },
+    {
+      "file": "frame-00057.png",
+      "ms": 12513.867900000001
+    },
+    {
+      "file": "frame-00058.png",
+      "ms": 12732.274300000001
+    },
+    {
+      "file": "frame-00059.png",
+      "ms": 12929.8
+    },
+    {
+      "file": "frame-00060.png",
+      "ms": 13149.2965
+    },
+    {
+      "file": "frame-00061.png",
+      "ms": 13366.210599999999
+    },
+    {
+      "file": "frame-00062.png",
+      "ms": 13569.2568
+    },
+    {
+      "file": "frame-00063.png",
+      "ms": 13799.964499999998
+    },
+    {
+      "file": "frame-00064.png",
+      "ms": 14031.6678
+    },
+    {
+      "file": "frame-00065.png",
+      "ms": 14250.691599999998
+    },
+    {
+      "file": "frame-00066.png",
+      "ms": 14484.677800000001
+    },
+    {
+      "file": "frame-00067.png",
+      "ms": 14703.320200000002
+    },
+    {
+      "file": "frame-00068.png",
+      "ms": 14933.109400000001
+    },
+    {
+      "file": "frame-00069.png",
+      "ms": 16645.9041
+    }
+  ],
+  "samples": [
+    {
+      "ms": 178.76909999999998,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "connecting",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "connecting",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 387.21429999999964,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "connecting",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "connecting",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 585.8141,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "connecting",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "connecting",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 788.5414999999998,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 991.6844999999998,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 1171.7968999999998,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 10154280,
+          "speed": 24997476.68829247,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 1388.7444,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 10154280,
+          "speed": 24997476.68829247,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 1605.5031,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 16532811,
+          "speed": 22100310.480917785,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 1823.6329,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 16532811,
+          "speed": 22100310.480917785,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 2054.7769,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 18350975,
+          "speed": 16470646.782832315,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 2273.6967999999997,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 33998058,
+          "speed": 23727251.94797334,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 2522.5297,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 33998058,
+          "speed": 23727251.94797334,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 2772.1193999999996,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 44670150,
+          "speed": 24678341.51629204,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 2990.8383999999996,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 44670150,
+          "speed": 24678341.51629204,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 3190.6859999999997,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 50906062,
+          "speed": 21769823.490371063,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 3409.0554,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 50906062,
+          "speed": 21769823.490371063,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 3607.3679999999995,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 64448568,
+          "speed": 25638389.48839683,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 3856.3859999999995,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 74094571,
+          "speed": 25145805.96182577,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 4143.3215,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 74094571,
+          "speed": 25145805.96182577,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 4349.5993,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 81721870,
+          "speed": 23202159.03214932,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 4572.1026999999995,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 81721870,
+          "speed": 23202159.03214932,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 4774.9684,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 89914472,
+          "speed": 22332560.864914063,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 4992.9598,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 89914472,
+          "speed": 22332560.864914063,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 5209.0743999999995,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 98655254,
+          "speed": 22180650.25965523,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 5427.6318,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 98655254,
+          "speed": 22180650.25965523,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 0,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 5641.2585,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 109898484,
+          "speed": 24043826.964104667,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 3120456,
+          "speed": 7797471.289758159,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 5859.7272,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 113812033,
+          "speed": 19482623.044689685,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 3120456,
+          "speed": 7797471.289758159,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 6057.9367,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 113812033,
+          "speed": 19482623.044689685,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 4208072,
+          "speed": 6173468.360204693,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 6292.9096,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 115946888,
+          "speed": 14955730.003101693,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 4208072,
+          "speed": 6173468.360204693,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 6510.4577,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 115946888,
+          "speed": 14955730.003101693,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 7623048,
+          "speed": 6928954.078278895,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 6772.3846,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 118301331,
+          "speed": 12054664.121328399,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 9004240,
+          "speed": 5816949.635749429,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 6979.1938,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 118301331,
+          "speed": 12054664.121328399,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 9004240,
+          "speed": 5816949.635749429,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 7194.518800000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 120624872,
+          "speed": 10055547.706575733,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 10629968,
+          "speed": 5254619.390999672,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 7427.7501999999995,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 120624872,
+          "speed": 10055547.706575733,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 10629968,
+          "speed": 5254619.390999672,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 7679.578199999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 122053558,
+          "speed": 7981207.486224705,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 14055056,
+          "speed": 6317552.558568528,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 7877.7813,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "downloading",
+          "bytes": 122421672,
+          "speed": 5721744.17275644,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 14055056,
+          "speed": 6317552.558568528,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 8148.766699999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 21580072,
+          "speed": 10314931.329571929,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 8366.337899999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 30815824,
+          "speed": 14195059.75169866,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 8597.2507,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 30815824,
+          "speed": 14195059.75169866,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 8818.313300000002,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 47486371,
+          "speed": 22948492.642889284,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 9045.215799999998,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 47486371,
+          "speed": 22948492.642889284,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 9263.4551,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 60467419,
+          "speed": 26008297.500422366,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 9486.564900000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 60467419,
+          "speed": 26008297.500422366,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 9710.484199999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 66549659,
+          "speed": 22552135.075246803,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 9911.9055,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 81689356,
+          "speed": 27441934.051548995,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 10125.913199999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 81689356,
+          "speed": 27441934.051548995,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 10348.787499999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 92151934,
+          "speed": 27035401.489582013,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 10564.795900000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 92151934,
+          "speed": 27035401.489582013,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 10764.0328,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 96027791,
+          "speed": 21484278.856061555,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 10960.7604,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 96027791,
+          "speed": 21484278.856061555,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 11214.1067,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 107033387,
+          "speed": 23395868.432068653,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 11449.1859,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 107033387,
+          "speed": 23395868.432068653,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 11647.505700000002,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 112732507,
+          "speed": 20478539.10065376,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 11864.350900000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 112732507,
+          "speed": 20478539.10065376,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 12080.212,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 126939888,
+          "speed": 25265068.575690527,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 12315.004700000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 132850016,
+          "speed": 21918881.83286346,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 12513.865600000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 132850016,
+          "speed": 21918881.83286346,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 12732.2703,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 136076244,
+          "speed": 17485706.55255311,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 12929.7952,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 136076244,
+          "speed": 17485706.55255311,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 13149.215400000001,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 147965841,
+          "speed": 21491121.029201575,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 13366.206699999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 147965841,
+          "speed": 21491121.029201575,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 13569.253099999998,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 153012939,
+          "speed": 18652179.801893584,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 13799.961599999999,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 153012939,
+          "speed": 18652179.801893584,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 14031.6653,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 157084036,
+          "speed": 15939342.40899273,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 14250.6891,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 157084036,
+          "speed": 15939342.40899273,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 14484.6737,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "downloading",
+          "bytes": 158483064,
+          "speed": 11956491.440120896,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 14703.315300000002,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "processing",
+          "bytes": 158814720,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    },
+    {
+      "ms": 14933.1057,
+      "rows": [
+        {
+          "name": "Downbound.Portable.exe",
+          "status": "completed",
+          "bytes": 122421672,
+          "speed": 0,
+          "error": null
+        },
+        {
+          "name": "Downbound.Setup.exe",
+          "status": "completed",
+          "bytes": 158814720,
+          "speed": 0,
+          "error": null
+        }
+      ]
+    }
+  ],
+  "scope": "Actual installed application; isolated profile; real internet transfers; no benchmark comparison; destination paths concealed in captures; original frame timestamps"
+}

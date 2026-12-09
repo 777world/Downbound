@@ -1,5 +1,13 @@
 # Product gallery
 
+## Live download
+
+![Real-time public GitHub download](visuals/v1.0.9/live-transfer.gif)
+
+[Full-resolution MP4](visuals/v1.0.9/live-transfer.mp4) ? [Capture evidence](visuals/v1.0.9/live-transfer-report.json)
+
+Recorded on the installed v1.0.9 application, using the public installer and portable release assets. Both transfers completed and matched their published SHA-256 hashes (281,236,392 bytes total). The recording preserves elapsed time; only destination paths are concealed. The sampled peak was 27.44 decimal MB/s for one transfer. Actual rates vary with the network and source server; this is a demonstration, not a comparative benchmark.
+
 ## Downbound 1.0.9 desktop
 
 Actual installed Windows application, captured in a separate profile. Four local project-file downloads completed with byte-for-byte verification. Folder paths have been redacted; no internet speed claim is made.

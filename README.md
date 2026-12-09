@@ -23,10 +23,10 @@
 </p>
 
 <p align="center">
-  <a href="docs/visuals/v1.0.9/downloads-obsidian.png"><img src="docs/visuals/v1.0.9/downloads-obsidian.png" alt="Downbound 1.0.9 desktop download library with four completed transfers in the Obsidian theme" width="960"></a>
+  <a href="docs/visuals/v1.0.9/live-transfer.mp4"><img src="docs/visuals/v1.0.9/live-transfer.gif" alt="Real-time Downbound 1.0.9 download of both official release packages from GitHub, showing progress, live transfer speeds and completion" width="960"></a>
 </p>
 
-<p align="center"><sub>Downbound 1.0.9 &middot; Obsidian. Actual desktop capture with verified local downloads; folder paths redacted. <a href="docs/visuals/v1.0.9/downloads-porcelain.png">Light appearance</a></sub></p>
+<p align="center"><sub>Downbound 1.0.9 &middot; Real-time download of 281.24 MB from GitHub. Both files verified. <a href="docs/visuals/v1.0.9/live-transfer.mp4">Watch MP4</a> &middot; <a href="docs/visuals/v1.0.9/downloads-porcelain.png">Light appearance</a></sub></p>
 
 ## Features
 
