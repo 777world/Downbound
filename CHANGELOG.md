@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.10 - December 10, 2026
+
+- Reduce transfer-queue and progress-persistence overhead with batched SQLite transactions and efficient queue scheduling.
+- Reduce hidden-window rendering, bound preview caches, reconcile unchanged download snapshots and retire idle HTTP workers sooner.
+- Improve checksum streaming, torrent progress accounting, media format processing and startup resource usage.
+- Add reproducible Windows resource benchmarks and endurance diagnostics. The 1.0.9 V7 candidate completed 488 isolated workload cycles (5,856 SHA-256-verified files, 91.5 GiB) over two hours with no recorded renderer exceptions or idle transfer workers. This is candidate evidence, not a claim that the rebuilt 1.0.10 installer has passed the release gate.
+
 ## 1.0.9 - December 9, 2026
 
 - Restore size-optimized split packaging with the black branded WPF installer and uninstaller.

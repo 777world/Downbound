@@ -13,7 +13,7 @@
   <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/visuals/buttons/portable.svg"><img src="docs/visuals/buttons/portable-light.svg" alt="Download portable edition" width="224" height="48"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/777world/Downbound/releases/latest">v1.0.9</a> &middot; Windows 10/11 x64 &middot; 158.81 MB installer / 122.42 MB portable</p>
+<p align="center"><a href="https://github.com/777world/Downbound/releases/latest">Latest release</a> &middot; Windows 10/11 x64</p>
 
 <p align="center">
   <a href="https://777world.github.io/Downbound/">Website</a> &middot;
@@ -53,7 +53,7 @@ Twelve themes and seven interface languages. [Light appearance](docs/visuals/v1.
 | **158.81 MB** | **122.42 MB** | **1,097 passed** |
 | 39.84% smaller | 30.85% smaller | Zero failures |
 
-Compared with v1.0.8 release downloads (decimal MB). The installer combines a native C++ launcher, compressed .NET 10/WPF shell and separate NSIS engine. The desktop application uses Electron.
+Historical v1.0.9 measurements compared with v1.0.8 release downloads (decimal MB). The installer combines a native C++ launcher, compressed .NET 10/WPF shell and separate NSIS engine. The desktop application uses Electron.
 
 [Packaging details](docs/PACKAGING.md) &middot; [Native setup preview](docs/visuals/v1.0.9/installer-welcome.png) &middot; [Release checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt)
 
