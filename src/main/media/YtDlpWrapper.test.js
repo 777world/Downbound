@@ -418,3 +418,36 @@ test("TikTok, Instagram and Facebook downloads cap fragmented-stream concurrency
     assert.equal(args[index + 1], "4");
   }
 });
+
+test("cache hits retain original extraction expiry and refresh stale URLs", async (t) => {
+  const wrapper = new YtDlpWrapper();
+  let now = 100000, calls = 0;
+  t.mock.method(Date, "now", () => now);
+  wrapper.getInfo = async () => ({ title: "Generation " + ++calls, formats: [] });
+  const url = "https://www.youtube.com/watch?v=abcdefghijk";
+  assert.equal((await wrapper.getFormats(url)).title, "Generation 1");
+  now += 59000;
+  assert.equal((await wrapper.getFormats(url)).title, "Generation 1");
+  assert.equal(wrapper.mediaInfo.get("youtube:abcdefghijk").fetchedAt,100000);
+  now += 1000;
+  assert.equal((await wrapper.getFormats(url)).title, "Generation 2");
+  assert.equal(calls,2);
+  await assert.rejects(wrapper.getFormats(url,{signal:AbortSignal.abort()}),/Media operation stopped/);
+  assert.equal(calls,2);
+});
+test("abandoned extraction cannot overwrite newer cached metadata", async () => {
+  const wrapper = new YtDlpWrapper();
+  const pending = [];
+  wrapper.getInfo = () => new Promise(resolve=>pending.push(resolve));
+  const url = "https://www.youtube.com/watch?v=abcdefghijk";
+  const controller = new AbortController();
+  const first = wrapper.getFormats(url,{signal:controller.signal});
+  controller.abort();
+  await assert.rejects(first,/Media operation stopped/);
+  const second = wrapper.getFormats(url);
+  pending[1]({title:"fresh",formats:[]});
+  assert.equal((await second).title,"fresh");
+  pending[0]({title:"abandoned",formats:[]});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal((await wrapper.getFormats(url)).title,"fresh");
+});

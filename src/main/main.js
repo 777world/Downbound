@@ -115,7 +115,7 @@ function send(channel, data) {
   if (win && !win.isDestroyed()) {
     if (
       (!win.isVisible() || win.isMinimized()) &&
-      ["download:progress", "downloads:changed"].includes(channel)
+      ["download:progress", "download:progress-batch", "downloads:changed"].includes(channel)
     )
       return;
     win.webContents.send(channel, data);

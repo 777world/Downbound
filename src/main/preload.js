@@ -108,6 +108,7 @@ const events = [
   "queue:action-state",
   "downloads:changed",
   "download:progress",
+  "download:progress-batch",
   "download:status",
   "download:complete",
   "download:completion-alert",

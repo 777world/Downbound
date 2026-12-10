@@ -2,21 +2,18 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { validateUrl } = require("./engine/utils");
 const { isTrustedRendererSender } = require("./renderer-security");
-const { inspectTorrent } = require("./engine/TorrentMetadata");
 const { PlaybackDownloadRouter } = require("./media/PlaybackDownloadRouter");
-const { recentMetadata, saveMetadata } = require("./media/metadata-export");
-const { queueMediaClips } = require("./media/queue-media-clips");
 const { mediaFormatsResponse } = require("./media/media-failure");
 
 function createHandlers({ services: s, desktop }) {
   const { manager, settings, mediaDetector, mediaTools, downloadTags, downloadQueues } = s;
-  const { LibraryTools } = require("./utils/library-tools");
-  const library = new LibraryTools(manager);
+  let library;
+  const libraryTools = () => (library ||= new (require("./utils/library-tools").LibraryTools)(manager));
   const { QueueAction } = require("./utils/queue-action");
   const queueAction = new QueueAction(manager, desktop);
   desktop?.app.once("before-quit", () => {
     queueAction.cancel();
-    for (const id of library.jobs.keys()) library.cancel(id);
+    if (library) for (const id of library.jobs.keys()) library.cancel(id);
   });
   const desktopOnly = () => {
     if (!desktop)
@@ -178,7 +175,7 @@ function createHandlers({ services: s, desktop }) {
       return extractZipArchive(item.filePath, choice.filePaths[0]);
     },
     "torrent:inspect": ({ torrent }) =>
-      inspectTorrent(torrent, {
+      require("./engine/TorrentMetadata").inspectTorrent(torrent, {
         trackers: s.trackerList?.getTrackers() || [],
       }),
     "torrent:finish-seeding": async (id) => {
@@ -394,9 +391,9 @@ function createHandlers({ services: s, desktop }) {
       return downloadTags.importData(data);
     },
     "download:preview": (id) => {const item=manager.requireItem(id);if(item.networkPolicy==="debrid-private")throw Error("Private Debrid source previews are disabled.");return s.previews.get(item);},
-    "download:local-preview": (id) => library.preview(id),
-    "download:verify": ({ id, expected }) => library.verify(id, expected),
-    "download:verify-cancel": (id) => library.cancel(id),
+    "download:local-preview": (id) => libraryTools().preview(id),
+    "download:verify": ({ id, expected }) => libraryTools().verify(id, expected),
+    "download:verify-cancel": (id) => library?.cancel(id),
     "queue:action": (action) =>
       action === undefined ? queueAction.state : queueAction.arm(action),
     "download:open-file": (id) => openKnown(id, false),
@@ -526,7 +523,7 @@ function createHandlers({ services: s, desktop }) {
       }
       return id;
     },
-    "media:download-clips": (options) => queueMediaClips(mediaDetector, manager, options),
+    "media:download-clips": (options) => require("./media/queue-media-clips").queueMediaClips(mediaDetector, manager, options),
     "media:download-subtitle": (options) =>
       manager.addMedia({
         ...mediaDetector.subtitleSelection(options),
@@ -534,13 +531,13 @@ function createHandlers({ services: s, desktop }) {
         queueId: options.queueId,
       }),
     "media:export-metadata": ({ analysisId }) =>
-      saveMetadata(mediaDetector, desktopOnly(), [analysisId]),
+      require("./media/metadata-export").saveMetadata(mediaDetector, desktopOnly(), [analysisId]),
     "media:recent-metadata": () => {
       desktopOnly();
-      return recentMetadata(mediaDetector);
+      return require("./media/metadata-export").recentMetadata(mediaDetector);
     },
     "media:export-metadata-batch": ({ analysisIds }) =>
-      saveMetadata(mediaDetector, desktopOnly(), analysisIds, true),
+      require("./media/metadata-export").saveMetadata(mediaDetector, desktopOnly(), analysisIds, true),
     "media:download-thumbnail": (options) =>
       manager.addDownload({
         ...mediaDetector.thumbnailSelection(options),

@@ -1,0 +1,14 @@
+{
+  "jobs": 6,
+  "connections": 4,
+  "origins": 3,
+  "heavyMiB": 8,
+  "cycleMiB": 8,
+  "cycles": 5,
+  "minimumDurationMs": 0,
+  "idleMs": 8500,
+  "waveTimeoutMs": 180000,
+  "postGc": true,
+  "snapshotEvery": 4,
+  "testVisibilityGate": true
+}

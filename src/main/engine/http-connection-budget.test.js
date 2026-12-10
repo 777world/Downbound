@@ -415,3 +415,53 @@ test("repeated throttling holds the reduced limit until cooldown expires", async
   assert.equal(state.limit,3);
   assert.equal(budget.active,0);
 });
+
+test("global contention rotates between eligible origins while preserving per-origin FIFO", async () => {
+  const budget = new HttpConnectionBudget({ global: 1, initial: 1, maximum: 1 });
+  const order = [];
+  const a = "https://busy.example";
+  const b = "https://interactive.example";
+  const first = await budget.acquire(a);
+  const requests = [
+    ...[1,2,3].map(i => budget.acquire(a).then(release => { order.push("a"+i); release(); })),
+    ...[1,2].map(i => budget.acquire(b).then(release => { order.push("b"+i); release(); })),
+  ];
+  first();
+  await Promise.all(requests);
+  assert.deepEqual(order, ["a1","b1","a2","b2","a3"]);
+  assert.equal(budget.active, 0);
+  assert.equal(budget.waiting.size, 0);
+});
+
+test("queued cancellation removes the correct origin entry and keeps the remaining FIFO", async () => {
+  const budget = new HttpConnectionBudget({global:1,initial:1,maximum:1});
+  const origin = "https://cancel.example";
+  const first = await budget.acquire(origin);
+  const controller = new AbortController();
+  const cancelled = budget.acquire(origin, controller.signal);
+  const next = budget.acquire(origin);
+  controller.abort();
+  await assert.rejects(cancelled, {name:"AbortError"});
+  assert.equal(budget.origins.get(origin).waiting,1);
+  first();
+  const release = await next;
+  assert.equal(budget.origins.get(origin).waiting,0);
+  release();
+  assert.equal(budget.active,0);
+  assert.equal(budget.waiting.size,0);
+});
+
+test("backoff timer waits for available global capacity and wakes after a release", async () => {
+  const budget = new HttpConnectionBudget({global:1,initial:1,maximum:1});
+  const a = "https://backoff.example", b = "https://busy.example";
+  const first = await budget.acquire(a);
+  first({statusCode:429,retryAfterMs:30});
+  const other = await budget.acquire(b);
+  const waiting = budget.acquire(a);
+  assert.equal(budget.timer,undefined);
+  other();
+  const release = await waiting;
+  release();
+  assert.equal(budget.active,0);
+  assert.equal(budget.waiting.size,0);
+});

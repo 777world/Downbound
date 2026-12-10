@@ -82,6 +82,24 @@ function selectedTorrentFiles(torrent, selectedFiles, priorities = {}) {
   });
 }
 
+// WebTorrent's file.downloaded getter scans every piece in that file.
+// A completed file already has its verified length; only unfinished files
+// need that scan. Check done on every sample in case a piece is invalidated.
+function selectedTorrentDownloaded(files) {
+  let bytes = 0;
+  for (const file of files) {
+    if (file.done) bytes += file.length;
+    else if (file.length) bytes += Math.max(0, Math.min(file.length, file.downloaded));
+  }
+  return bytes;
+}
+
+function countSeeders(wires = []) {
+  let seeds = 0;
+  for (const wire of wires) if (wire.isSeeder) seeds++;
+  return seeds;
+}
+
 class TorrentEngine extends EventEmitter {
   constructor(options = {}) {
     super();
@@ -296,8 +314,6 @@ class TorrentEngine extends EventEmitter {
           torrent.critical(last, last);
         }
       }
-      const selectedDownloaded = () =>
-        files.reduce((sum, file) => sum + file.downloaded, 0);
       const selectedDone = () => files.every((file) => file.done);
       const connectedTrackers = new Set();
       let trackerReportedPeers = 0;
@@ -331,17 +347,17 @@ class TorrentEngine extends EventEmitter {
           if (this.wantedState) return resolve();
           const peers = torrent.numPeers || 0;
           if (selectedDone()) return resolve();
-          const seeds = (torrent.wires || []).filter(
-            (wire) => wire.isSeeder,
-          ).length;
-          const stalledFor = Date.now() - this.lastVerifiedAt;
+          const seeds = countSeeders(torrent.wires || []);
+          const now = Date.now();
+          const stalledFor = now - this.lastVerifiedAt;
           if (stalledFor > NO_PROGRESS_TIMEOUT_MS)
             return reject(
               new Error(
                 "No new torrent pieces were verified for 30 minutes. Verified pieces are kept. Resume when more pieces are available.",
               ),
             );
-          const downloadedSize = selectedDownloaded();
+          const downloadedSize = selectedTorrentDownloaded(files);
+          const speed = torrent.downloadSpeed || 0;
           this.emit("progress", this.id, {
             downloadedSize,
             totalSize,
@@ -351,12 +367,11 @@ class TorrentEngine extends EventEmitter {
                 : peers
                   ? "Waiting for peers with missing pieces"
                   : "Waiting for peers to continue downloading",
-            speed: torrent.downloadSpeed || 0,
+            speed,
             uploadSpeed: torrent.uploadSpeed || 0,
             eta:
-              torrent.downloadSpeed > 0
-                ? Math.max(0, totalSize - downloadedSize) /
-                  torrent.downloadSpeed
+              speed > 0
+                ? Math.max(0, totalSize - downloadedSize) / speed
                 : null,
             peers,
             seeds,
@@ -367,10 +382,10 @@ class TorrentEngine extends EventEmitter {
             peerConnectionWarning:
               trackerReportedPeers > 0 &&
               peers === 0 &&
-              Date.now() - startedAt > 60_000,
+              now - startedAt > 60_000,
             trackerWarning:
               announce.length > 0 &&
-              Date.now() - startedAt > 60_000 &&
+              now - startedAt > 60_000 &&
               connectedTrackers.size === 0,
             trackerEmptyWarning: false,
             emptyPeerSources: [],
@@ -571,4 +586,6 @@ module.exports = {
   supplementalTrackers,
   trackerUrls,
   selectedTorrentFiles,
+  selectedTorrentDownloaded,
+  countSeeders,
 };

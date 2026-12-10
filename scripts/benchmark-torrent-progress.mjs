@@ -1,0 +1,30 @@
+import { performance } from "node:perf_hooks";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import assert from "node:assert/strict";
+import File from "webtorrent/lib/file.js";
+const require=createRequire(import.meta.url);
+const {selectedTorrentDownloaded}=require("../src/main/engine/TorrentEngine");
+const pieceLength=262144, count=65536;
+const pieces=Array.from({length:count},(_,i)=>i<count-1024?null:{length:pieceLength,missing:pieceLength/2});
+let reads=0;
+const torrent={pieceLength,lastPieceLength:pieceLength,pieces,bitfield:{get:i=>{reads++;return i<count-1024}},client:{}};
+const files=Array.from({length:64},(_,i)=>new File(torrent,{name:"file-"+i+".bin",path:"file-"+i+".bin",offset:i*1024*pieceLength,length:1024*pieceLength}));
+files.slice(0,-1).forEach(file=>file.done=true);
+const before=()=>files.reduce((sum,file)=>sum+file.downloaded,0);
+const after=()=>selectedTorrentDownloaded(files);
+const results={before:[],after:[]};
+const funcs={before,after};
+for(let trial=-1;trial<5;trial++)for(const mode of trial%2===0?["before","after"]:["after","before"]){
+ reads=0;let result;
+ const start=performance.now();
+ for(let i=0;i<500;i++)result=funcs[mode]();
+ const ms=performance.now()-start;
+ if(trial>=0)results[mode].push({ms,reads,result});
+ assert.equal(result,mode==="after"?63*1024*pieceLength+Math.max(0,Math.min(files.at(-1).length,files.at(-1).downloaded)):before());
+}
+const median=a=>a.slice().sort((a,b)=>a-b)[2];
+const summary=Object.fromEntries(Object.entries(results).map(([k,v])=>[k,{medianMs:median(v.map(x=>x.ms)),pieceReads:v[0].reads,reportedBytes:v[0].result}]));
+const output={pieceLength,pieces:count,files:64,completedFiles:63,samples:500,results,summary};
+console.log(JSON.stringify(output,null,2));
+if(process.argv[2])fs.writeFileSync(process.argv[2],JSON.stringify(output,null,2));

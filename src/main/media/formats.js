@@ -32,89 +32,81 @@ function normalizeFormats(info) {
       audioCodec(format) &&
       !format.has_drm,
   );
-  return (info.formats || [])
-    .filter((format) => {
-      const video = videoCodec(format);
-      const audio = audioCodec(format);
-      return (
-        format.format_id &&
-        format.url &&
-        (video || audio) &&
-        !format.has_drm &&
-        !["mhtml", "html", "json", "jpg", "png"].includes(format.ext) &&
-        !/storyboard|thumbnail|images/i.test(format.format_note || "")
-      );
-    })
-    .map((format) => {
-      const hasVideo = videoCodec(format);
-      const hasAudio = audioCodec(format);
-      return {
-        formatId: String(format.format_id),
-        ext: format.ext || "unknown",
-        group: hasVideo ? "video" : "audio",
-        hasVideo,
-        hasAudio,
-        mergeAudio: hasVideo && format.acodec === "none" && separateAudio,
-        audioUnknown: hasVideo && !format.acodec,
-        quality: hasVideo
-          ? format.height
-            ? `${format.height}p`
-            : format.resolution || format.format_note || "Original"
-          : format.abr
-            ? `${Math.round(format.abr)} kbps`
-            : format.format_note || "Audio",
-        width: format.width || null,
-        height: format.height || null,
-        fps: format.fps || null,
-        previewUrl:
-          hasVideo &&
-          hasAudio &&
-          /^https:\/\//i.test(format.url || "") &&
-          /^(https?)$/.test(format.protocol || "https")
-            ? format.url
-            : null,
-        resolution:
-          format.width && format.height
-            ? `${format.width} × ${format.height}`
-            : null,
-        filesize: format.filesize || format.filesize_approx || null,
-        approximateSize: !format.filesize && !!format.filesize_approx,
-        vcodec: hasVideo ? format.vcodec : null,
-        acodec: hasAudio ? format.acodec : null,
-        bitrate: format.abr || format.tbr || null,
-        audioChannels: format.audio_channels || null,
-        language: format.language || null,
-        originalAudio: hasAudio && originalAudio(format, info),
-        note: format.format_note || null,
-        protocol: format.protocol || null,
-      };
-    })
-    .sort(
-      (a, b) =>
-        (b.height || 0) - (a.height || 0) ||
-        (b.fps || 0) - (a.fps || 0) ||
-        (b.bitrate || 0) - (a.bitrate || 0),
-    )
-    .filter((format) => {
-      // Preserve codec, language, frame-rate and HDR distinctions; remove only true equivalent entries.
-      const key = JSON.stringify([
-        format.group,
-        format.ext,
-        format.height,
-        format.width,
-        format.fps,
-        format.vcodec,
-        format.acodec,
-        format.bitrate,
-        format.language,
-        format.originalAudio,
-        format.audioChannels,
-        format.note,
-      ]);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
+  const result = [];
+  for (const format of info.formats || []) {
+    if (!format.format_id || !format.url || format.has_drm ||
+        ["mhtml", "html", "json", "jpg", "png"].includes(format.ext) ||
+        /storyboard|thumbnail|images/i.test(format.format_note || ""))
+      continue;
+    const hasVideo = videoCodec(format);
+    const hasAudio = audioCodec(format);
+    if (!hasVideo && !hasAudio) continue;
+    const normalized = {
+      formatId: String(format.format_id),
+      ext: format.ext || "unknown",
+      group: hasVideo ? "video" : "audio",
+      hasVideo,
+      hasAudio,
+      mergeAudio: hasVideo && format.acodec === "none" && separateAudio,
+      audioUnknown: hasVideo && !format.acodec,
+      quality: hasVideo
+        ? format.height
+          ? `${format.height}p`
+          : format.resolution || format.format_note || "Original"
+        : format.abr
+          ? `${Math.round(format.abr)} kbps`
+          : format.format_note || "Audio",
+      width: format.width || null,
+      height: format.height || null,
+      fps: format.fps || null,
+      previewUrl:
+        hasVideo &&
+        hasAudio &&
+        /^https:\/\//i.test(format.url || "") &&
+        /^(https?)$/.test(format.protocol || "https")
+          ? format.url
+          : null,
+      resolution:
+        format.width && format.height
+          ? `${format.width} × ${format.height}`
+          : null,
+      filesize: format.filesize || format.filesize_approx || null,
+      approximateSize: !format.filesize && !!format.filesize_approx,
+      vcodec: hasVideo ? format.vcodec : null,
+      acodec: hasAudio ? format.acodec : null,
+      bitrate: format.abr || format.tbr || null,
+      audioChannels: format.audio_channels || null,
+      language: format.language || null,
+      originalAudio: hasAudio && originalAudio(format, info),
+      note: format.format_note || null,
+      protocol: format.protocol || null,
+    };
+    // Equivalent entries have identical sort keys; stable sorting previously
+    // retained the first input entry. Deduplicate before sorting.
+    const key = JSON.stringify([
+      normalized.group,
+      normalized.ext,
+      normalized.height,
+      normalized.width,
+      normalized.fps,
+      normalized.vcodec,
+      normalized.acodec,
+      normalized.bitrate,
+      normalized.language,
+      normalized.originalAudio,
+      normalized.audioChannels,
+      normalized.note,
+    ]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push(normalized);
+  }
+  return result.sort(
+    (a, b) =>
+      (b.height || 0) - (a.height || 0) ||
+      (b.fps || 0) - (a.fps || 0) ||
+      (b.bitrate || 0) - (a.bitrate || 0),
+  );
 }
 function mediaUrl(value) {
   try {

@@ -463,3 +463,79 @@ test("a pending retry respects the destination queue's manual-start policy after
   assert.notEqual(item.manualQueueStart, true);
   assert.equal(queue.running.size, 0);
 });
+
+test("full slots leave the waiting queue untouched until the next admission", async (t) => {
+  const active = { id: "active", queueId: "default", status: "downloading", queueOrder: 1 };
+  const low = { id: "low", queueId: "default", status: "queued", queueOrder: 2 };
+  const high = { id: "high", queueId: "default", status: "queued", priority: 10, queueOrder: 3 };
+  const starts = [];
+  const queue = queueHarness(active, item => {
+    const task = deferred();
+    return { start() { starts.push(item.id); item.status = "downloading"; return task.promise; }, shutdown() { task.resolve(); } };
+  });
+  queue.items.set(low.id, low);
+  queue.items.set(high.id, high);
+  queue.running.set(active.id, {});
+  queue.queue.push(low.id, high.id);
+  let sortCalls = 0;
+  queue.queue.sort = function (compare) { sortCalls++; return Array.prototype.sort.call(this, compare); };
+  for (let i = 0; i < 20; i++) queue.pump();
+  assert.equal(sortCalls, 0);
+  assert.deepEqual(starts, []);
+  queue.running.delete(active.id);
+  active.status = "completed";
+  queue.pump();
+  assert.deepEqual(starts, ["high"]);
+  assert.equal(sortCalls, 1);
+  await queue.shutdown();
+});
+
+test("blocked queue policy is computed once per admission pass and refreshed on the next pass", async (t) => {
+  const item = { id: "0", queueId: "manual", status: "queued", queueOrder: 1 };
+  let started;
+  const queue = queueHarness(item, item => {
+    const task = deferred();
+    return { start() { started = item.id; item.status = "downloading"; return task.promise; }, shutdown() { task.resolve(); } };
+  });
+  queue.queueConfigs = new Map([["manual", { id: "manual", paused: false, settings: { automaticProgression: false } }]]);
+  for (let i = 1; i < 2000; i++) queue.items.set(String(i), { id: String(i), queueId: "manual", status: "queued", queueOrder: i + 1 });
+  queue.queue = [...queue.items.keys()];
+  const policy = t.mock.method(queue, "queueSettingsFor", queue.queueSettingsFor);
+  queue.pump();
+  assert.equal(policy.mock.callCount(), 1);
+  assert.equal(started, undefined);
+  queue.queueConfigs.get("manual").settings.automaticProgression = true;
+  queue.pump();
+  assert.equal(started, "0");
+  assert.equal(policy.mock.callCount(), 2);
+  await queue.shutdown();
+});
+
+test("reordering large history avoids spread limits and advances order even if persistence fails", () => {
+  const item = { id: "one", status: "queued", queueOrder: 2 };
+  const second = { id: "two", status: "queued", queueOrder: 3 };
+  const queue = queueHarness(item, () => null);
+  queue.stopped = true;
+  queue.items.set(second.id, second);
+  for (let i = 0; i < 130000; i++)
+    queue.items.set("old-"+i, { id: "old-"+i, status: "completed", queueOrder: i+10 });
+  assert.equal(queue.reorder(["two", "one"]), true);
+  assert.equal(second.queueOrder, 130010);
+  assert.equal(item.queueOrder, 130011);
+  queue.persist = () => { throw new Error("disk write failed"); };
+  assert.throws(() => queue.reorder(["one", "two"]), /disk write failed/);
+  assert.equal(item.queueOrder, 130012);
+  assert.equal(queue.allocateQueueOrder(), 130013);
+});
+
+test("manual start selects highest priority, earliest order and stable ties without sorting", () => {
+  const make = (id, priority, queueOrder, extra = {}) => ({ id, priority, queueOrder, queueId: "default", status: "queued", ...extra });
+  const rows = [make("low", 1, 1), make("later", 3, 4), make("first", 3, 2), make("tie", 3, 2), make("already", 10, 1, { manualQueueStart: true })];
+  const queue = queueHarness(rows[0], () => null);
+  queue.stopped = true;
+  for (const item of rows) queue.items.set(item.id, item);
+  assert.equal(queue.startNext("default"), true);
+  assert.equal(rows[2].manualQueueStart, true);
+  assert.equal(queue.startNext("default"), true);
+  assert.equal(rows[3].manualQueueStart, true);
+});

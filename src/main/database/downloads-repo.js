@@ -41,6 +41,11 @@ class DownloadsRepo {
       "SELECT * FROM downloads ORDER BY createdAt DESC, rowid DESC",
     );
     this.deleteOne = this.db.prepare("DELETE FROM downloads WHERE id=?");
+    // Progress samples already share a flush interval. Commit that interval
+    // atomically instead of issuing a separate WAL transaction for each job.
+    this.saveProgressBatch = this.db.transaction((items) =>
+      items.map((item) => this.save(item, item)),
+    );
   }
   normalize(item, previous) {
     if (previous === undefined) previous = this.get(item.id);

@@ -353,3 +353,33 @@ test("torrent inspection returns the complete multi-file list before queueing", 
   );
   assert.ok(info.infoHash);
 });
+
+test("torrent progress skips verified files, retains live partials, and reacts to invalidation", () => {
+  const { selectedTorrentDownloaded, countSeeders } = require("./TorrentEngine");
+  let reads = 0;
+  const complete = { length: 65536, done: true, get downloaded() { reads++; return 32768; } };
+  const partial = { length: 100, done: false, get downloaded() { reads++; return 40; } };
+  const empty = { length: 0, done: true, get downloaded() { throw Error("empty file scan"); } };
+  assert.equal(selectedTorrentDownloaded([complete, partial, empty]), 65576);
+  assert.equal(reads, 1);
+  complete.done = false;
+  assert.equal(selectedTorrentDownloaded([complete, partial, empty]), 32808);
+  assert.equal(reads, 3);
+  assert.equal(selectedTorrentDownloaded([{length:10,done:false,downloaded:-2},{length:10,done:false,downloaded:20}]),10);
+  assert.equal(countSeeders([{isSeeder:true},{isSeeder:false},{isSeeder:true}]),2);
+  assert.equal(countSeeders(),0);
+});
+
+test("progress uses actual WebTorrent file getters for unfinished files", async () => {
+  const { selectedTorrentDownloaded } = require("./TorrentEngine");
+  const { default: File } = await import("webtorrent/lib/file.js");
+  const torrent = {pieceLength:16384,lastPieceLength:16383,pieces:[null,null,{missing:8192,length:16383}],bitfield:{get:i=>i<2},client:{}};
+  const first = new File(torrent,{name:"first.bin",path:"first.bin",offset:0,length:32768});
+  const last = new File(torrent,{name:"last.bin",path:"last.bin",offset:32768,length:16383});
+  first.done=true;
+  assert.equal(selectedTorrentDownloaded([first,last]),32768+8191);
+  first.done=false;
+  torrent.bitfield.get=i=>i===0;
+  torrent.pieces[1]={missing:8192,length:16384};
+  assert.equal(selectedTorrentDownloaded([first,last]),Math.max(0,Math.min(first.length,first.downloaded))+Math.max(0,Math.min(last.length,last.downloaded)));
+});

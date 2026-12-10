@@ -22,9 +22,9 @@ const methods = {
   },
 
   persist(item) {
-    this.progressDirty.delete(item.id);
     if (this.repo && !item.privateSession)
       Object.assign(item, this.repo.save(item, item));
+    this.progressDirty.delete(item.id);
   },
 
   queueProgress(id, progress) {
@@ -34,10 +34,22 @@ const methods = {
       this.progressTimer = setTimeout(() => this.flushProgress(), 250);
       this.progressTimer.unref?.();
     }
-    if (!this.persistenceTimer) {
-      this.persistenceTimer = setTimeout(() => this.flushPersistence(), 2000);
-      this.persistenceTimer.unref?.();
-    }
+    this.schedulePersistence();
+  },
+
+  schedulePersistence() {
+    if (this.persistenceTimer) return;
+    this.persistenceTimer = setTimeout(() => {
+      try {
+        this.flushPersistence();
+      } catch {
+        // Retain dirty entries after rollback and retry at the normal cadence.
+        // Do not log raw database errors, which can contain private data.
+        this.emit("persistence-error");
+        if (!this.stopped && this.progressDirty.size) this.schedulePersistence();
+      }
+    }, 2000);
+    this.persistenceTimer.unref?.();
   },
 
   flushProgress() {
@@ -45,21 +57,41 @@ const methods = {
     this.progressTimer = null;
     const pending = [...this.pendingProgress];
     this.pendingProgress.clear();
+    const batch = [];
     for (const [id, progress] of pending) {
       if (!this.items.has(id)) continue;
       this.onProgress(id, progress);
-      this.emit("progress", { id, ...progress });
+      const update = { id, ...progress };
+      this.emit("progress", update);
+      batch.push(update);
     }
+    if (batch.length) this.emit("progress-batch", batch);
   },
 
   flushPersistence() {
     clearTimeout(this.persistenceTimer);
     this.persistenceTimer = null;
-    for (const id of this.progressDirty) {
-      const item = this.items.get(id);
-      if (item) this.persist(item);
+    if (typeof this.repo?.saveProgressBatch !== "function") {
+      for (const id of this.progressDirty) {
+        const item = this.items.get(id);
+        if (item) this.persist(item);
+      }
+      this.progressDirty.clear();
+      return;
     }
-    this.progressDirty.clear();
+    const ids = [...this.progressDirty];
+    const items = [];
+    for (const id of ids) {
+      const item = this.items.get(id);
+      if (item && !item.privateSession) items.push(item);
+    }
+    // Never acknowledge a dirty entry or modify the in-memory item until
+    // SQLite has committed the whole batch. Terminal saves remain immediate.
+    if (items.length) {
+      const saved = this.repo.saveProgressBatch(items);
+      for (let i = 0; i < items.length; i++) Object.assign(items[i], saved[i]);
+    }
+    for (const id of ids) this.progressDirty.delete(id);
   },
 
   discardProgress(id) {
@@ -237,6 +269,16 @@ const methods = {
 
   async restoreDownloads() {
     const tagAssignments = this.downloadTagsRepo?.getAllAssignments() || new Map();
+    // Only batch finished history. Active/recoverable jobs, including vault
+    // migrations, keep their original immediate persistence boundaries.
+    const history = [];
+    const flushHistory = () => {
+      if (!history.length) return;
+      const items = history.splice(0).filter(item => this.items.get(item.id) === item && !item.privateSession);
+      if (!items.length) return;
+      const saved = this.repo.saveProgressBatch(items);
+      for (let i = 0; i < items.length; i++) Object.assign(items[i], saved[i]);
+    };
     for (const saved of this.repo?.getAll() || []) {
       const hadPersistedSession = Object.keys(saved.headers || {}).some((key) =>
         isSensitiveHeader(key),
@@ -332,7 +374,15 @@ const methods = {
       }
       await this.restoreMegaKey?.(item);
       this.items.set(item.id, item);
-      this.persist(item);
+      // Seed the order allocator from every persisted entry, including
+      // completed history. Deleting an entry never lowers the high-water mark.
+      if (Number.isFinite(item.queueOrder))
+        this.queueSequence = Math.max(this.queueSequence || 0, item.queueOrder);
+      if (typeof this.repo?.saveProgressBatch === "function" &&
+          ["completed", "cancelled"].includes(item.status) && !item.privateSession) {
+        history.push(item);
+        if (history.length >= 128) flushHistory();
+      } else this.persist(item);
       if (
         !/^sftp:/i.test(item.url) &&
         !this.megaNeedsKey?.(item) &&
@@ -345,6 +395,7 @@ const methods = {
       )
         this.queue.push(item.id);
     }
+    flushHistory();
     if (this.settings.resumeOnStartup) {
       for (const id of this.queue) {
         const item = this.items.get(id);

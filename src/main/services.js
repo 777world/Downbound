@@ -218,10 +218,13 @@ async function createServices({
     );
   };
   manager.on("changed", updateTransferActivity);
+  manager.on("persistence-error", () =>
+    logger?.warn("Download progress could not be saved. Retrying at the next checkpoint."),
+  );
   for (const [event, channel] of [
     ["changed", "downloads:changed"],
     ["added", "download:added"],
-    ["progress", "download:progress"],
+    ["progress-batch", "download:progress-batch"],
     ["status", "download:status"],
     ["complete", "download:complete"],
     ["download-error", "download:error"],

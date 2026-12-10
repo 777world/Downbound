@@ -154,3 +154,42 @@ test("interrupted retry does not carry manual start permission across restart", 
   assert.equal(manager.items.get("retrying").status, "queued");
   assert.equal(manager.items.get("retrying").manualQueueStart, undefined);
 });
+
+test("restore seeds the queue sequence from completed and paused history without reducing it", async () => {
+  const manager = restoreHarness([
+    { id: "older", queueOrder: 5, status: "paused", headers: {} },
+    { id: "completed", queueOrder: 90000, status: "completed", headers: {} },
+    { id: "legacy", status: "paused", headers: {} },
+  ], [{ id: "default", settings: {} }]);
+  manager.queueSequence = 10;
+  await manager.restoreDownloads();
+  assert.equal(manager.queueSequence, 90000);
+  const { allocateQueueOrder } = require("./DownloadQueue");
+  manager.items.delete("completed");
+  assert.equal(allocateQueueOrder.call(manager), 90001);
+  assert.equal(allocateQueueOrder.call(manager), 90002);
+});
+
+test("startup history batches are bounded, and recoverable entries are persisted immediately", async () => {
+  const rows = Array.from({length:260},(_,i)=>({id:"history-"+i,status:"completed",url:"https://example.test/"+i,headers:{},queueOrder:i+1}));
+  rows.splice(129,0,{id:"interrupted",status:"downloading",url:"https://example.test/live",headers:{}});
+  const manager = restoreHarness(rows,[{id:"default",settings:{},paused:false}]);
+  const batches=[];
+  manager.repo.saveProgressBatch = items => {
+    batches.push(items.map(x=>x.id));
+    return items.map(x=>({...x}));
+  };
+  await manager.restoreDownloads();
+  assert.deepEqual(batches.map(x=>x.length),[128,128,4]);
+  assert.equal(batches.flat().includes("interrupted"),false);
+  assert.equal(manager.persisted.length,1);
+  assert.equal(manager.persisted[0].status,"paused");
+  assert.equal(manager.items.size,261);
+  assert.equal(manager.pumpCalls,1);
+});
+test("a startup batch failure never starts the transfer scheduler", async () => {
+  const manager = restoreHarness([{id:"history",status:"completed",url:"https://example.test/file",headers:{}}],[{id:"default",settings:{},paused:false}]);
+  manager.repo.saveProgressBatch=()=>{throw Error("fixture disk failure");};
+  await assert.rejects(manager.restoreDownloads(),/fixture disk failure/);
+  assert.equal(manager.pumpCalls,0);
+});

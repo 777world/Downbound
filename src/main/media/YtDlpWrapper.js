@@ -396,7 +396,10 @@ class YtDlpWrapper {
       this.mediaInfoRequests.set(key, request);
       const clear = (info) => {
         request.settled = true;
-        if (info) this.rememberMediaInfo(key, info);
+        // An abandoned extraction must not overwrite a newer request's cache.
+        if (info && !controller.signal.aborted &&
+            this.mediaInfoRequests.get(key) === request)
+          this.rememberMediaInfo(key, info);
         if (
           request.subscribers === 0 &&
           this.mediaInfoRequests.get(key) === request
@@ -453,6 +456,7 @@ class YtDlpWrapper {
       this.mediaInfo.delete(this.mediaInfo.keys().next().value);
   }
   async getFormats(url, options) {
+    if (options?.signal?.aborted) throw new Error("Media operation stopped.");
     const key = mediaInfoCacheKey(url);
     const ttlMs = mediaInfoCacheTtl(key);
     const now = Date.now();
@@ -463,7 +467,13 @@ class YtDlpWrapper {
         ? await this.getSharedInfo(url, key, options?.signal)
         : await this.getInfo(url, options);
     }
-    this.rememberMediaInfo(key, info);
+    if (options?.signal?.aborted) throw new Error("Media operation stopped.");
+    // Cache age is measured from extraction, not the latest UI read. Repeated
+    // analysis must not extend the lifetime of expiring CDN URLs indefinitely.
+    if (cached && info === cached.info && this.mediaInfo.get(key) === cached) {
+      this.mediaInfo.delete(key);
+      this.mediaInfo.set(key, cached);
+    }
     return {
       title: cleanMediaTitle(info.title, url),
       url: info.webpage_url || url,
