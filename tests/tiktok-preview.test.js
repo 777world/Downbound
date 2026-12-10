@@ -133,7 +133,7 @@ test("YouTube quality analysis uses a bounded metadata retry budget", async () =
 test("Idle HTTP and torrent workers are reaped promptly without eager process creation", () => {
   const http = new TransferWorker("http");
   const torrent = new TransferWorker("torrent");
-  assert.equal(http.idleTimeout, 15_000);
+  assert.equal(http.idleTimeout, 5_000);
   assert.equal(torrent.idleTimeout, 15_000);
   assert.equal(http.child, undefined);
   assert.equal(torrent.child, undefined);

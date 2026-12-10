@@ -44,10 +44,13 @@ test("DownloadManager rejects unbounded, cross-origin, and incomplete live rendi
  await assert.rejects(()=>manager.add({...base,liveAudioUrl:audio}),/bounded public HLS manifest/);
  await assert.rejects(()=>manager.add({...base,liveVariantUrl:variant,playbackSite:"twitch"}),/bounded live recording/);
 });
-test("download database metadata never persists expiring live rendition URLs",()=>{
- const {DownloadsRepo}=require("../database/downloads-repo");
- const db={prepare:()=>({run(){},get(){return null},all(){return []}})};
- const repo=new DownloadsRepo({db});
+test("download database metadata never persists expiring live rendition URLs",async t=>{
+ const {Database}=require("../database/database");
+ const root=await fs.mkdtemp(path.join(os.tmpdir(),"downbound-live-metadata-"));
+ const db=new Database(root);
+ t.after(async()=>{db.close();await fs.rm(root,{recursive:true,force:true});});
+ await db.initialize();
+ const repo=new DownloadsRepo(db);
  const item={id:"job",url:master,filename:"live.mp4",savePath:"C:/Downloads",status:"queued",headers:{},liveVariantUrl:variant,liveAudioUrl:audio,liveRecordingSeconds:300};
  const row=repo.normalize(item,{});
  const metadata=JSON.parse(row.metadata);
