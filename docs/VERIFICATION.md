@@ -27,13 +27,25 @@ On a prepared Windows development machine:
 
 See [installation and development](INSTALL_WINDOWS.md) for prerequisites.
 
-## Current published release: 1.0.9
+## Current published release: 1.0.10
+
+[Official release](https://github.com/777world/Downbound/releases/tag/v1.0.10) | [Windows CI](https://github.com/777world/Downbound/actions/runs/48653867061) | [Source checks](https://github.com/777world/Downbound/actions/runs/48653866777)
+
+The tested source commit is 0fae286dc8f9aa2f3c4d22a0cfb3439ee5714956. The published tag points to merged commit c946fb83c85f282bfafa7c5a745562e7486ca810; both have identical source tree 53510c440c7cd10ebb93e1edafde7ae48185cd30.
+
+- 833 desktop source tests and 177 browser-handoff source tests passed, with zero failures or skips in those groups. The complete npm test suite and dependency audit also passed CI.
+- Installer lifecycle, reinstall, updater-style repair and portable launcher verification passed.
+- All 11 published assets were independently downloaded and SHA-256 verified, including the update metadata and exact corresponding-source archive.
+- [Two-hour V7 candidate endurance report](benchmarks/v7-endurance.md) and [488 cycle measurements](benchmarks/v7-endurance-cycles.csv) identify the measured workload, resource behavior and limitations. Candidate evidence is not a second endurance run on the published 1.0.10 binaries.
+- The executables remain unsigned. Real-browser and live public update service coverage are separate from CI.
+
+## Historical published release: 1.0.9
 
 The [official v1.0.9 release](https://github.com/777world/Downbound/releases/tag/v1.0.9) is built from tested commit `a2c5d3631a9f6a766537d482016eca3d2c07cbcc`. The [complete Windows verification](https://github.com/777world/Downbound/actions/runs/48217731002) passed 1,097 automated tests with zero failures or skips, plus fresh installation, reinstallation, updater-style repair, actual uninstall, profile retention and portable launcher checks. All 397 installed application files matched their expected hashes in each installation/repair comparison.
 
 The [exact v1.0.8 to v1.0.9 upgrade test](https://github.com/777world/Downbound/actions/runs/48242065273) verified both public/candidate installer hashes, installed the previous release, upgraded in place, retained history and settings and uninstalled the new version. This exercised updater-style arguments, not the entire live public update service.
 
-The setup is 158,814,720 bytes and the portable edition is 122,421,672 bytes. All eight published assets were independently downloaded and SHA-256 verified. [Checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt), the exact FFmpeg corresponding-source archive and build manifest accompany the current release. The EXEs are unsigned.
+The setup is 158,814,720 bytes and the portable edition is 122,421,672 bytes. All eight published assets were independently downloaded and SHA-256 verified. [Checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt), the exact FFmpeg corresponding-source archive and build manifest accompanied that release. Its old executables and update feed have been retired; the exact corresponding source and historical records remain at their original URLs. The EXEs were unsigned.
 
 ## Historical release evidence
 

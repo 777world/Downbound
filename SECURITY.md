@@ -4,7 +4,7 @@
 
 Please do not publish credentials, exploit details, or an unpatched vulnerability in a public issue.
 
-Use GitHub's **Private vulnerability reporting** feature on this repository, if it is enabled, to send the maintainer a private report. Include the affected version, the impact, and clear reproduction steps where possible.
+Use [GitHub private vulnerability reporting](https://github.com/777world/Downbound/security/advisories/new) to send the maintainer a private report. Include the affected version, the impact, and clear reproduction steps where possible.
 
 If private vulnerability reporting is unavailable, contact the repository owner privately through GitHub before disclosing the issue publicly.
 
