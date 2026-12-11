@@ -13,7 +13,7 @@
   <a href="https://github.com/777world/Downbound/releases/latest/download/Downbound.Portable.exe"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/visuals/buttons/portable.svg"><img src="docs/visuals/buttons/portable-light.svg" alt="Download portable edition" width="224" height="48"></picture></a>
 </p>
 
-<p align="center"><a href="https://github.com/777world/Downbound/releases/latest">Latest release</a> &middot; Windows 10/11 x64</p>
+<p align="center"><a href="https://github.com/777world/Downbound/releases/latest">v1.0.10</a> &middot; Windows 10/11 x64</p>
 
 <p align="center">
   <a href="https://777world.github.io/Downbound/">Website</a> &middot;
@@ -48,12 +48,12 @@ Twelve themes and seven interface languages. [Light appearance](docs/visuals/v1.
 
 ## Windows packages
 
-| Installer | Portable | Release tests |
+| Installer | Portable | Endurance qualification |
 | ---: | ---: | ---: |
-| **158.81 MB** | **122.42 MB** | **1,097 passed** |
-| 39.84% smaller | 30.85% smaller | Zero failures |
+| **158.81 MB** | **122.43 MB** | **2 hours** |
+| 158,806,016 bytes | 122,429,234 bytes | 5,856 verified files |
 
-Historical v1.0.9 measurements compared with v1.0.8 release downloads (decimal MB). The installer combines a native C++ launcher, compressed .NET 10/WPF shell and separate NSIS engine. The desktop application uses Electron.
+Current v1.0.10 download sizes (decimal MB). The endurance run used the preceding V7 candidate; the published 1.0.10 packages passed separate Windows CI. The installer combines a native C++ launcher, compressed .NET 10/WPF shell and separate NSIS engine. The desktop application uses Electron.
 
 [Packaging details](docs/PACKAGING.md) &middot; [Native setup preview](docs/visuals/v1.0.9/installer-welcome.png) &middot; [Release checksums](https://github.com/777world/Downbound/releases/latest/download/SHA256SUMS.txt)
 
@@ -61,9 +61,9 @@ Historical v1.0.9 measurements compared with v1.0.8 release downloads (decimal M
 
 Run the installer for desktop shortcuts and browser integration, or choose the portable edition to run without installation. Both are for 64-bit Windows 10/11. The executables are unsigned; Windows SmartScreen may warn. Verify the release checksums before running either file.
 
-The v1.0.9 release passed **1,097 automated tests**, with no failures or skips. Fresh installation, reinstallation and repair verified all 397 application files. Uninstallation, portable operation and the exact upgrade from v1.0.8 were tested.
+The v1.0.10 release passed Windows CI, including **833 desktop and 177 browser-handoff source tests** with zero failures or skips in those groups, installer lifecycle and portable verification. All 11 published assets were independently re-downloaded and hash verified. The V7 candidate completed 488 workload cycles (91.50 GiB) with zero recorded renderer exceptions and no retained idle transfer workers.
 
-[Installation guide](docs/INSTALL_WINDOWS.md) &middot; [Windows CI results](https://github.com/777world/Downbound/actions/runs/48217731002) &middot; [Upgrade verification](https://github.com/777world/Downbound/actions/runs/48242065273)
+[Installation guide](docs/INSTALL_WINDOWS.md) &middot; [Windows CI results](https://github.com/777world/Downbound/actions/runs/48653867061) &middot; [Endurance report](docs/benchmarks/v7-endurance.md) &middot; [Cycle measurements](docs/benchmarks/v7-endurance-cycles.csv)
 
 ## Technology and privacy
 

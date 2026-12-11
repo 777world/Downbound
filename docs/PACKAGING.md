@@ -2,10 +2,10 @@
 
 ## Measured release sizes
 
-| Package | v1.0.8 | v1.0.9 | Reduction |
+| Package | v1.0.8 | v1.0.9 | v1.0.10 |
 | --- | ---: | ---: | ---: |
-| Installer | 263,982,437 bytes | 158,814,720 bytes | 39.84% |
-| Portable | 177,033,657 bytes | 122,421,672 bytes | 30.85% |
+| Installer | 263,982,437 bytes | 158,814,720 bytes | 158,806,016 bytes |
+| Portable | 177,033,657 bytes | 122,421,672 bytes | 122,429,234 bytes |
 
 These are compressed download sizes, not installed disk usage or memory consumption.
 
@@ -15,9 +15,11 @@ The application itself uses Electron 45 (Chromium and Node.js), React 18, JavaSc
 
 ## Verification
 
-The published 1.0.9 package passed 1,097 automated tests with zero failures or skips, exact installed-file comparisons for 397 application files after installation/reinstallation/repair, portable verification, and an actual previous-release upgrade preserving history and settings. The exact upgrade test exercised updater-style arguments, not the entire live update service. The EXEs are unsigned.
+The [published 1.0.10 package](https://github.com/777world/Downbound/releases/tag/v1.0.10) passed the [Windows verification workflow](https://github.com/777world/Downbound/actions/runs/48653867061). See [current verification](VERIFICATION.md) and the [V7 endurance report](benchmarks/v7-endurance.md) for exact scope and measurements.
 
-- [Official release](https://github.com/777world/Downbound/releases/tag/v1.0.9)
+The historical 1.0.9 package passed 1,097 automated tests with zero failures or skips, exact installed-file comparisons for 397 application files after installation/reinstallation/repair, portable verification, and an actual previous-release upgrade preserving history and settings. The exact upgrade test exercised updater-style arguments, not the entire live update service. The EXEs are unsigned.
+
+- [Official release](https://github.com/777world/Downbound/releases/latest)
 - [Complete Windows verification](https://github.com/777world/Downbound/actions/runs/48217731002)
 - [Exact upgrade verification](https://github.com/777world/Downbound/actions/runs/48242065273)
 - [Verification documentation](VERIFICATION.md)

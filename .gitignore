@@ -69,3 +69,6 @@ id_ed25519.*
 /scripts/windows/diagnose-*.js
 /scripts/windows/test-live-*.js
 /scripts/windows/test-image-gallery.js
+
+# Local verification evidence and unpublished release staging
+/.local-test-results/
