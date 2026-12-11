@@ -206,3 +206,54 @@ test("worker bootstrap does not eagerly load unrelated transfer engines",()=>{
     assert.ok(!loaded.includes(module),module+" loaded before first job");
   assert.ok(loaded.includes("worker-errors.js"));
 });
+
+test("HTTP idle grace is five seconds; active and retained torrent jobs are not retired", async (t) => {
+  const worker=new TransferWorker("http");
+  const torrent=new TransferWorker("torrent");
+  assert.equal(worker.idleTimeout,5000);
+  assert.equal(torrent.idleTimeout,15000);
+  const child=new EventEmitter();
+  child.connected=true;
+  worker.child=child;
+  let closes=0;
+  worker.close=async()=>{closes++;worker.child=null;};
+  const transfer={id:"a"};
+  worker.jobs.set(transfer.id,transfer);
+  assert.equal(await worker.retireIfIdle(),false);
+  t.mock.timers.enable({apis:["setTimeout"]});
+  worker.release(transfer);
+  t.mock.timers.tick(4999);
+  assert.equal(closes,0);
+  t.mock.timers.tick(1);
+  assert.equal(closes,1);
+});
+
+test("a delayed reservation response from an exited worker never reaches its replacement", async () => {
+  const worker=new TransferWorker("http");
+  const oldChild={connected:true,disconnect(){this.connected=false;}};
+  const newChild={connected:true};
+  let resolveReservation,entered;
+  const pending=new Promise(r=>resolveReservation=r),started=new Promise(r=>entered=r);
+  const outgoing=[];
+  worker.send=message=>outgoing.push(message);
+  worker.child=oldChild;
+  worker.start=transfer=>worker.jobs.set(transfer.id,transfer);
+  const first=worker.createTransfer({id:"same",reserveTarget:()=>{entered();return pending;}});
+  first.on("error",()=>{});
+  const task=first.start();
+  first.message({type:"reserve",info:{filename:"old.bin"}});
+  await started;
+  worker.fail(oldChild);
+  await task;
+  worker.child=newChild;
+  const second=worker.createTransfer({id:"same",reserveTarget:()=>({filename:"fresh.bin"})});
+  second.start();
+  resolveReservation({filename:"old.bin"});
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(outgoing,[]);
+  second.message({type:"reserve",info:{filename:"fresh.bin"}});
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual(outgoing,[{type:"reserved",id:"same",value:{filename:"fresh.bin"}}]);
+  second.message({type:"settled"});
+  clearTimeout(worker.idleTimer);
+});

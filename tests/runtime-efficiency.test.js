@@ -48,3 +48,28 @@ test("progress coalesces at 250ms, terminal flush remains immediate and removed 
   t.mock.timers.tick(2000);
   assert.equal(updates.length,2);
 });
+
+test("one progress batch per flush retains per-job callbacks and precedes terminal snapshots", t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const manager = new DownloadManager();
+  for (const id of ["a","b","removed"]) manager.items.set(id, {id});
+  const events = [];
+  manager.on("progress", data => events.push(["single", data]));
+  manager.on("progress-batch", data => events.push(["batch", data]));
+  manager.queueProgress("a",{downloadedSize:1});
+  manager.queueProgress("b",{downloadedSize:2});
+  manager.queueProgress("a",{downloadedSize:3});
+  manager.queueProgress("removed",{downloadedSize:4});
+  manager.items.delete("removed");
+  manager.flushProgress();
+  assert.deepEqual(events, [
+    ["single",{id:"a",downloadedSize:3}],
+    ["single",{id:"b",downloadedSize:2}],
+    ["batch",[{id:"a",downloadedSize:3},{id:"b",downloadedSize:2}]],
+  ]);
+  manager.flushProgress();
+  assert.equal(events.length,3);
+  manager.discardProgress("a");
+  manager.discardProgress("b");
+  manager.discardProgress("removed");
+});

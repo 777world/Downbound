@@ -5,7 +5,8 @@ const { deserializeError, serializeError } = require("./worker-errors");
 
 // Idle workers have no live or retained paused jobs. Release both process types
 // promptly, while preserving active and deliberately paused torrent sessions.
-const IDLE_TIMEOUT = 15 * 1000;
+const HTTP_IDLE_TIMEOUT = 5 * 1000;
+const TORRENT_IDLE_TIMEOUT = 15 * 1000;
 const SHUTDOWN_TIMEOUT = 15000;
 const ENTRY = path.join(__dirname, "transfer-worker-child.js");
 const OPTIONS = [
@@ -125,16 +126,17 @@ class WorkerTransfer extends EventEmitter {
       return;
     }
     if (message.type === "reserve") {
+      const child = this.worker.child;
+      const current = () => !this.finished &&
+        this.worker.child === child && this.worker.jobs.get(this.id) === this;
+      const reply = (result) => {
+        if (current()) this.worker.send({ type: "reserved", id: this.id, ...result });
+      };
       Promise.resolve()
-        .then(() => this.options.reserveTarget(message.info))
+        .then(() => current() ? this.options.reserveTarget(message.info) : undefined)
         .then(
-          (value) => this.worker.send({ type: "reserved", id: this.id, value }),
-          (error) =>
-            this.worker.send({
-              type: "reserved",
-              id: this.id,
-              error: serializeError(error),
-            }),
+          (value) => reply({ value }),
+          (error) => reply({ error: serializeError(error) }),
         );
       return;
     }
@@ -176,7 +178,9 @@ class TransferWorker {
     this.kind = kind;
     this.startProcess = startProcess;
     this.jobs = new Map();
-    this.idleTimeout = IDLE_TIMEOUT;
+    // HTTP has no peer-discovery state to preserve between completed jobs.
+    // Keep the existing torrent grace period and never retire retained jobs.
+    this.idleTimeout = kind === "http" ? HTTP_IDLE_TIMEOUT : TORRENT_IDLE_TIMEOUT;
   }
 
   createTransfer(options, torrent) {

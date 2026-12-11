@@ -64,8 +64,8 @@ test("Windows registration writes both registry views and browser-specific plus 
   const manifest = JSON.parse(await fs.readFile(result.path, "utf8"));
   assert.equal(manifest.name, "com.downbound.native");
   assert.deepEqual(
-    calls.map(({ args }) => args.at(-1)),
-    ["/reg:64", "/reg:32", "/reg:64", "/reg:32"],
+    calls.map(({ args }) => args.at(-1)).sort(),
+    ["/reg:32", "/reg:32", "/reg:64", "/reg:64"],
   );
   assert.ok(
     calls.some(({ args }) =>

@@ -69,7 +69,7 @@ import DownloadDetails from "./components/DownloadDetails";
 import { Button, IconButton, Toasts } from "./components/ui";
 import { active, bytes } from "./utils/format";
 import { isTorrentAddress } from "./utils/torrent-file-action.mjs";
-import { startupTab } from "./utils/startup-route.mjs";
+import { startupTab, shellBootstrap } from "./utils/startup-route.mjs";
 import ErrorBoundary from "./components/ErrorBoundary";
 const MediaPage = React.lazy(() => import("./pages/MediaPage"));
 const BrowserPage = React.lazy(() => import("./pages/BrowserPage"));
@@ -437,7 +437,7 @@ function StatusBar({ version, bridge }) {
 function DetailSheet() {
   const detailId = useUIStore((state) => state.details);
   const metadata = useDownloadStore((state) =>
-    detailId ? state.downloads.find((entry) => entry.id === detailId) : null,
+    detailId ? state.downloadsById.get(detailId) : null,
   );
   const progress = useDownloadStore((state) =>
     detailId ? state.progressById[detailId] : null,
@@ -468,12 +468,8 @@ export default function App() {
     };
     const visible = () => {
       wake();
-      if (document.visibilityState === "visible")
-        api
-          .invoke("download:get-all")
-          .then((rows) => useDownloadStore.getState().setDownloads(rows))
-          .catch(() => {});
-      else document.querySelectorAll("video").forEach((video) => video.pause());
+      if (document.visibilityState !== "visible")
+        document.querySelectorAll("video").forEach((video) => video.pause());
     };
     // Pointer movement alone does not repeatedly reset a timer on every pixel.
     let lastWake = 0;
@@ -599,7 +595,7 @@ export default function App() {
       setBridge(data.bridge);
       const initialUpdate = data.update || { status: "idle" };
       setUpdate(initialUpdate);
-      setBoot(data);
+      setBoot(shellBootstrap(data));
       for (const request of data.pendingRequests)
         useUIStore.getState().addRequest(request);
       // Setup is only a first-launch destination. A browser that is already

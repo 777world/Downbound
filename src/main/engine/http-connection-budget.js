@@ -38,7 +38,9 @@ class HttpConnectionBudget {
     this.initial = initial;
     this.maximum = maximum;
     this.origins = new Map();
-    this.waiting = [];
+    // FIFO within each origin, round-robin between eligible origins.
+    // A single large range batch cannot monopolize newly freed global slots.
+    this.waiting = new Map();
     this.active = 0;
   }
 
@@ -89,15 +91,21 @@ class HttpConnectionBudget {
     );
     return new Promise((resolve, reject) => {
       const entry = { state, signal, resolve };
+      let pending = this.waiting.get(state);
+      if (!pending) {
+        pending = new Set();
+        this.waiting.set(state, pending);
+      }
       entry.abort = () => {
-        const index = this.waiting.indexOf(entry);
-        if (index >= 0) this.waiting.splice(index, 1);
+        if (!pending.delete(entry)) return;
+        if (!pending.size) this.waiting.delete(state);
         state.waiting--;
         reject(signal.reason);
+        this.pruneIdleOrigins();
         this.drain();
       };
       state.waiting++;
-      this.waiting.push(entry);
+      pending.add(entry);
       signal?.addEventListener("abort", entry.abort, { once: true });
       this.drain();
     });
@@ -196,35 +204,42 @@ class HttpConnectionBudget {
     clearTimeout(this.timer);
     this.timer = undefined;
     const now = Date.now();
-    let nextRetry = Infinity;
-    for (
-      let index = 0;
-      index < this.waiting.length && this.active < this.global;
-    ) {
-      const entry = this.waiting[index];
-      const { state, signal } = entry;
-      if (state.active >= state.limit || state.retryAt > now) {
-        if (state.retryAt > now) nextRetry = Math.min(nextRetry, state.retryAt);
-        index++;
-        continue;
+    // If every global slot is busy, a release will wake the scheduler.
+    // Do not arm a retry timer that cannot admit work.
+    while (this.active < this.global && this.waiting.size) {
+      let nextRetry = Infinity;
+      let admitted = false;
+      for (const [state, pending] of this.waiting) {
+        if (state.retryAt > now) {
+          nextRetry = Math.min(nextRetry, state.retryAt);
+          continue;
+        }
+        if (state.active >= state.limit) continue;
+        const entry = pending.values().next().value;
+        pending.delete(entry);
+        // Move this origin behind other eligible origins, preserving its FIFO.
+        this.waiting.delete(state);
+        if (pending.size) this.waiting.set(state, pending);
+        entry.signal?.removeEventListener("abort", entry.abort);
+        state.waiting--;
+        state.active++;
+        this.active++;
+        const throttleWave = state.throttleWave;
+        let released = false;
+        entry.resolve((response) => {
+          if (released) return;
+          released = true;
+          this.release(state, response, throttleWave);
+        });
+        admitted = true;
+        break;
       }
-      this.waiting.splice(index, 1);
-      signal?.removeEventListener("abort", entry.abort);
-      state.waiting--;
-      state.active++;
-      this.active++;
-      const throttleWave = state.throttleWave;
-      // The lease is consumed at most once. A duplicate close/error callback
-      // must never create negative counts or release another request's slot.
-      let released = false;
-      entry.resolve((response) => {
-        if (released) return;
-        released = true;
-        this.release(state, response, throttleWave);
-      });
+      if (!admitted) {
+        if (Number.isFinite(nextRetry))
+          this.timer = setTimeout(() => this.drain(), Math.max(1, nextRetry - now));
+        break;
+      }
     }
-    if (Number.isFinite(nextRetry))
-      this.timer = setTimeout(() => this.drain(), Math.max(1, nextRetry - now));
   }
 }
 

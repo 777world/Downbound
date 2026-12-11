@@ -1,0 +1,12 @@
+{
+  "jobs": 12,
+  "connections": 8,
+  "origins": 4,
+  "heavyMiB": 16,
+  "cycleMiB": 16,
+  "cycles": 10,
+  "minimumDurationMs": 300000,
+  "idleMs": 8500,
+  "waveTimeoutMs": 180000,
+  "postGc": true
+}

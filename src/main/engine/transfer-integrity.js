@@ -1,8 +1,6 @@
 const { createHash } = require("node:crypto");
-const { createReadStream } = require("node:fs");
 const fs = require("node:fs/promises");
 const path = require("node:path");
-const { pipeline } = require("node:stream/promises");
 const { syncDirectory } = require("./durable-partials");
 
 const MAX_FILE_CONNECTIONS = 64;
@@ -58,12 +56,31 @@ function validateRepresentation(
 
 async function verifyChecksum(file, expected, signal) {
   if (!expected) return;
+  const checkAbort = () => {
+    if (signal?.aborted) {
+      throw Object.assign(new Error("The operation was aborted", {
+        cause: signal.reason,
+      }), { name: "AbortError", code: "ABORT_ERR" });
+    }
+  };
+  checkAbort();
   const hash = createHash("sha256");
-  for await (const chunk of createReadStream(file, {
-    signal,
-    highWaterMark: 1024 * 1024,
-  }))
-    hash.update(chunk);
+  const handle = await fs.open(file, "r");
+  try {
+    checkAbort();
+    // One reusable buffer per verification instead of allocating a fresh
+    // stream chunk for every MiB. Never hash bytes outside the completed read.
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    while (true) {
+      const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
+      checkAbort();
+      if (!bytesRead) break;
+      hash.update(bytesRead === buffer.length ? buffer : buffer.subarray(0, bytesRead));
+    }
+  } finally {
+    await handle.close();
+  }
+  checkAbort();
   if (hash.digest("hex") !== expected) {
     const error = new Error(
       "The downloaded file does not match the server's SHA-256 checksum.",
@@ -73,63 +90,79 @@ async function verifyChecksum(file, expected, signal) {
   }
 }
 
+function sameIdentity(a, b) {
+  return a.isFile() && b.isFile() && a.dev === b.dev && a.ino === b.ino;
+}
+
+function changedFile(code) {
+  return Object.assign(new Error(
+    code === "SOURCE_CHANGED"
+      ? "The verified source changed while the file was being published."
+      : "The destination changed while the file was being published.",
+  ), { code });
+}
+
 async function removeCreatedFile(target, identity) {
   let current;
   try {
-    current = await fs.stat(target);
+    current = await fs.lstat(target);
   } catch (error) {
     if (error.code === "ENOENT") return;
     throw error;
   }
-  if (current.dev === identity.dev && current.ino === identity.ino)
-    await fs.unlink(target);
+  // Never follow a replacement symlink or delete an unidentified entry.
+  if (sameIdentity(current, identity)) await fs.unlink(target);
 }
 
-async function copyExclusive(source, target) {
-  const sourceStat = await fs.stat(source);
-  let handle;
-  let created = false;
-  let identity;
-  let failure;
+async function copyExclusive(source, target, expected) {
+  let input, output, identity, failure;
   try {
-    handle = await fs.open(target, "wx", sourceStat.mode & 0o777);
-    created = true;
-    identity = await handle.stat();
-    await pipeline(
-      createReadStream(source, { highWaterMark: 1024 * 1024 }),
-      handle.createWriteStream({ autoClose: true, highWaterMark: 1024 * 1024 }),
-    );
-    const syncHandle = await fs.open(target, "r+");
-    try {
-      const current = await syncHandle.stat();
-      if (current.dev !== identity.dev || current.ino !== identity.ino)
-        throw Object.assign(
-          new Error(
-            "The destination changed while the file was being published.",
-          ),
-          { code: "OUTPUT_CHANGED" },
-        );
-      await syncHandle.sync();
-    } finally {
-      await syncHandle.close();
+    input = await fs.open(source, "r");
+    const before = await input.stat();
+    if (!sameIdentity(before, expected) || before.size !== expected.size ||
+        before.mtimeMs !== expected.mtimeMs)
+      throw changedFile("SOURCE_CHANGED");
+    output = await fs.open(target, "wx", before.mode & 0o777);
+    identity = await output.stat();
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    let copied = 0;
+    while (copied < before.size) {
+      const { bytesRead } = await input.read(buffer, 0,
+        Math.min(buffer.length, before.size - copied), null);
+      if (!bytesRead) throw changedFile("SOURCE_CHANGED");
+      let written = 0;
+      while (written < bytesRead) {
+        const { bytesWritten } = await output.write(buffer, written, bytesRead - written, null);
+        if (!bytesWritten) throw new Error("The destination stopped accepting data.");
+        written += bytesWritten;
+      }
+      copied += bytesRead;
     }
+    const after = await input.stat();
+    const currentSource = await fs.lstat(source);
+    if (!sameIdentity(before, after) || !sameIdentity(before, currentSource) ||
+        after.size !== before.size || after.mtimeMs !== before.mtimeMs ||
+        after.ctimeMs !== before.ctimeMs ||
+        currentSource.size !== after.size || currentSource.mtimeMs !== after.mtimeMs)
+      throw changedFile("SOURCE_CHANGED");
+    // Flush the actual exclusively-created handle, never reopen a pathname.
+    await output.sync();
+    if (!sameIdentity(await fs.lstat(target), identity))
+      throw changedFile("OUTPUT_CHANGED");
   } catch (error) {
     failure = error;
-  }
-
-  if (handle && handle.fd !== -1) {
-    try {
-      await handle.close();
-    } catch (error) {
-      failure ||= error;
+  } finally {
+    for (const handle of [output, input]) {
+      if (!handle) continue;
+      try { await handle.close(); }
+      catch (error) { failure ||= error; }
     }
   }
 
   if (failure) {
-    if (created) {
+    if (identity) {
       try {
-        if (identity) await removeCreatedFile(target, identity);
-        else await fs.rm(target, { force: true });
+        await removeCreatedFile(target, identity);
       } catch (cleanupError) {
         throw new AggregateError(
           [failure, cleanupError],
@@ -144,6 +177,9 @@ async function copyExclusive(source, target) {
 
 async function publishFile(source, target, _jobId, { copy = false } = {}) {
   const destination = path.dirname(target);
+  const expected = await fs.lstat(source);
+  if (!expected.isFile())
+    throw Object.assign(new Error("Only regular verified files can be published."), { code: "UNSAFE_SOURCE" });
   if (!copy) {
     let linked = false;
     try {
@@ -158,6 +194,12 @@ async function publishFile(source, target, _jobId, { copy = false } = {}) {
         throw error;
     }
     if (linked) {
+      const current = await fs.lstat(target);
+      if (!sameIdentity(expected, current) || current.size !== expected.size ||
+          current.mtimeMs !== expected.mtimeMs) {
+        await removeCreatedFile(target, expected);
+        throw changedFile("SOURCE_CHANGED");
+      }
       await syncDirectory(destination);
       return;
     }
@@ -165,7 +207,7 @@ async function publishFile(source, target, _jobId, { copy = false } = {}) {
 
   // Some Windows policies and removable filesystems deny hard links. An
   // exclusive create keeps a concurrent destination from being overwritten.
-  await copyExclusive(source, target);
+  await copyExclusive(source, target, expected);
   await syncDirectory(destination);
 }
 

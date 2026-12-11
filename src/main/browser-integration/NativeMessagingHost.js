@@ -174,31 +174,35 @@ class NativeMessagingHost {
       mode: 0o600,
     });
     if (this.platform === "win32") {
-      const failures = [];
-      for (const vendor of browser.registry) {
-        const key = `HKCU\\Software\\${vendor}\\NativeMessagingHosts\\${HOST_ID}`;
-        for (const view of this.registryViews) {
-          try {
-            await this.run(
-              "reg.exe",
-              [
-                "add",
-                key,
-                "/ve",
-                "/t",
-                "REG_SZ",
-                "/d",
-                file,
-                "/f",
-                `/reg:${view}`,
-              ],
-              { windowsHide: true },
-            );
-          } catch (error) {
-            failures.push(`${vendor} ${view}-bit: ${error.message}`);
+      // Different vendor keys are independent. Keep registry views of the
+      // same vendor serialized because Windows can alias shared HKCU views.
+      const results = await Promise.all(browser.registry.map(async (vendor) => {
+        const failures = [];
+          const key = `HKCU\\Software\\${vendor}\\NativeMessagingHosts\\${HOST_ID}`;
+          for (const view of this.registryViews) {
+            try {
+              await this.run(
+                "reg.exe",
+                [
+                  "add",
+                  key,
+                  "/ve",
+                  "/t",
+                  "REG_SZ",
+                  "/d",
+                  file,
+                  "/f",
+                  `/reg:${view}`,
+                ],
+                { windowsHide: true },
+              );
+            } catch (error) {
+              failures.push(`${vendor} ${view}-bit: ${error.message}`);
+            }
           }
-        }
-      }
+        return failures;
+      }));
+      const failures = results.flat();
       // Partial registration is useful for some browsers, but it must not be
       // reported as a completely healthy fallback. Direct provisioning remains
       // usable and the caller records this as a non-fatal native warning.

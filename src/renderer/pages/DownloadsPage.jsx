@@ -1,3 +1,4 @@
+import { createPreviewCache } from "../utils/preview-cache.mjs";
 import QuickIntake from "../features/downloads/QuickIntake";
 import LibrarySummary from "../features/downloads/LibrarySummary";
 import TransferStage from "../components/TransferStage";
@@ -277,7 +278,7 @@ function ContextMenu({ position, actions, onClose, label }) {
     document.body,
   );
 }
-const previewCache = new Map();
+const previewCache = createPreviewCache();
 function DownloadPreview({ item, Icon }) {
   const supported = [
     "Images",
@@ -287,7 +288,7 @@ function DownloadPreview({ item, Icon }) {
     "Applications",
   ].includes(item.category);
   const [url, setUrl] = useState(
-    previewCache.get(item.id) || item.posterUrl || null,
+    () => previewCache.get(item.id) || item.posterUrl || null,
   );
   useEffect(() => {
     if (item.posterUrl && !previewCache.has(item.id)) setUrl(item.posterUrl);
@@ -307,10 +308,10 @@ function DownloadPreview({ item, Icon }) {
       try {
         const result = await api.invoke("download:preview", item.id);
         const value = result?.url || null;
-        previewCache.set(item.id, value);
-        if (previewCache.size > 100)
-          previewCache.delete(previewCache.keys().next().value);
-        if (!cancelled) setUrl(value);
+        if (!cancelled) {
+          previewCache.set(item.id, value);
+          setUrl(value);
+        }
       } catch {
         if (!cancelled) setUrl(null);
       }

@@ -6,13 +6,9 @@ const { nextMirror } = require("./mirror-plan");
 
 const methods = {
   allocateQueueOrder() {
-    let maximum = this.queueSequence;
-    for (const item of this.items.values()) {
-      if (Number.isFinite(item.queueOrder))
-        maximum = Math.max(maximum, item.queueOrder);
-    }
-    this.queueSequence = maximum + 1;
-    return this.queueSequence;
+    // Restored and reordered entries advance the high-water mark when they
+    // enter the manager. No history scan is necessary for each new download.
+    return ++this.queueSequence;
   },
 
   reorder(ids) {
@@ -30,17 +26,16 @@ const methods = {
       .filter((item) => item.status === "queued" && !selected.has(item.id))
       .sort((a, b) => (a.queueOrder || 0) - (b.queueOrder || 0));
     const ordered = [...candidates, ...remaining];
-    let sequence = Math.max(
-      this.queueSequence,
-      ...[...this.items.values()].map((item) =>
-        Number.isFinite(item.queueOrder) ? item.queueOrder : 0,
-      ),
-    );
+    // Avoid spreading an unbounded history into function arguments. Advance
+    // before each persist so even a partial failure cannot reuse an order.
+    for (const item of this.items.values()) {
+      if (Number.isFinite(item.queueOrder))
+        this.queueSequence = Math.max(this.queueSequence, item.queueOrder);
+    }
     for (const item of ordered) {
-      item.queueOrder = ++sequence;
+      item.queueOrder = this.allocateQueueOrder();
       this.persist(item);
     }
-    this.queueSequence = sequence;
     this.snapshot();
     this.pump();
     return true;
@@ -81,17 +76,15 @@ const methods = {
   startNext(queueId) {
     const queue = this.queueConfigFor(queueId);
     if (queue.paused) return false;
-    const item = [...this.items.values()]
-      .filter((candidate) =>
-        candidate.queueId === queueId &&
-        candidate.status === "queued" &&
-        candidate.manualQueueStart !== true &&
-        !this.running.has(candidate.id),
-      )
-      .sort((a, b) =>
-        (b.priority || 0) - (a.priority || 0) ||
-        (a.queueOrder || 0) - (b.queueOrder || 0),
-      )[0];
+    let item;
+    for (const candidate of this.items.values()) {
+      if (candidate.queueId !== queueId || candidate.status !== "queued" ||
+          candidate.manualQueueStart === true || this.running.has(candidate.id))
+        continue;
+      if (!item || ((item.priority || 0) - (candidate.priority || 0) ||
+          (candidate.queueOrder || 0) - (item.queueOrder || 0)) < 0)
+        item = candidate;
+    }
     if (!item) return false;
     item.manualQueueStart = true;
     if (!this.queue.includes(item.id)) this.queue.push(item.id);
@@ -106,15 +99,6 @@ const methods = {
     if (this.stopped || this.bulkPauseInProgress) return;
     clearTimeout(this.scheduleTimer);
     this.scheduleTimer = null;
-    this.queue.sort((a, b) => {
-      const itemA = this.items.get(a);
-      const itemB = this.items.get(b);
-      const queuePriorityA = this.queueConfigFor(itemA?.queueId).settings?.priority || 0;
-      const queuePriorityB = this.queueConfigFor(itemB?.queueId).settings?.priority || 0;
-      return queuePriorityB - queuePriorityA ||
-        (itemB?.priority || 0) - (itemA?.priority || 0) ||
-        (itemA?.queueOrder || 0) - (itemB?.queueOrder || 0);
-    });
     const limit = Math.max(1, this.settings.maxConcurrentDownloads || 3);
     const occupiedSlots = () => {
       const seeding = [...this.running.keys()].filter((id) => {
@@ -133,27 +117,54 @@ const methods = {
       }
       return occupied;
     };
+    // Admission is the only consumer of sorted order. While all slots are
+    // occupied, adding or updating queue entries must not sort the backlog.
+    if (!this.queue.length || occupiedSlots() >= limit) return;
+    this.queue.sort((a, b) => {
+      const itemA = this.items.get(a);
+      const itemB = this.items.get(b);
+      const queuePriorityA = this.queueConfigFor(itemA?.queueId).settings?.priority || 0;
+      const queuePriorityB = this.queueConfigFor(itemB?.queueId).settings?.priority || 0;
+      return queuePriorityB - queuePriorityA ||
+        (itemB?.priority || 0) - (itemA?.priority || 0) ||
+        (itemA?.queueOrder || 0) - (itemB?.queueOrder || 0);
+    });
     let scheduleBlocked = false;
     while (occupiedSlots() < limit) {
+      // Cache each queue's policy only for this selection pass. Engine
+      // startup can synchronously change settings/status before the next pass.
+      const policies = new Map();
+      const now = new Date();
       let selectedIndex = -1;
       for (let index = 0; index < this.queue.length; index++) {
         const item = this.items.get(this.queue[index]);
         if (!item || item.status !== "queued" || this.running.has(item.id))
           continue;
         const queueId = item.queueId || DEFAULT_QUEUE_ID;
-        const queue = this.queueConfigFor(queueId);
-        const settings = this.queueSettingsFor(queueId);
-        if (queue.paused) continue;
-        if (!isWithinSchedule(settings)) {
+        let policy = policies.get(queueId);
+        if (!policy) {
+          const queue = this.queueConfigFor(queueId);
+          const settings = this.queueSettingsFor(queueId);
+          const outsideSchedule = !queue.paused && !isWithinSchedule(settings, now);
+          const queueLimit = Math.max(
+            1,
+            settings.maxConcurrentDownloads || this.settings.maxConcurrentDownloads || 3,
+          );
+          policy = {
+            paused: queue.paused,
+            outsideSchedule,
+            full: !queue.paused && !outsideSchedule && queueOccupiedSlots(queueId) >= queueLimit,
+            manual: settings.automaticProgression === false,
+          };
+          policies.set(queueId, policy);
+        }
+        if (policy.paused) continue;
+        if (policy.outsideSchedule) {
           scheduleBlocked = true;
           continue;
         }
-        const queueLimit = Math.max(
-          1,
-          settings.maxConcurrentDownloads || this.settings.maxConcurrentDownloads || 3,
-        );
-        if (queueOccupiedSlots(queueId) >= queueLimit) continue;
-        if (settings.automaticProgression === false && item.manualQueueStart !== true)
+        if (policy.full) continue;
+        if (policy.manual && item.manualQueueStart !== true)
           continue;
         selectedIndex = index;
         break;

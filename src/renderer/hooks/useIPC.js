@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createDownloadFeed } from "../utils/download-feed.mjs";
 import { playCompletionSound } from "../utils/completion-sounds";
 import { api } from "../api";
 import useDownloadStore from "../stores/useDownloadStore";
@@ -15,13 +16,20 @@ export function useIPC() {
       if (sound && settings.completionSound)
         playCompletionSound(settings.completionSoundStyle || "classic", settings.completionSoundVolume);
     };
+    const feed = createDownloadFeed({
+      visible: () => document.visibilityState === "visible",
+      fetchRows: () => api.invoke("download:get-all"),
+      replaceRows: (rows) => useDownloadStore.getState().setDownloads(rows),
+      updateRows: (updates) => useDownloadStore.getState().updateBatch(updates),
+      onError: (error) => console.warn("Download list refresh failed:", error?.message),
+    });
+    const wake = () => feed.visibilityChanged();
+    document.addEventListener("visibilitychange", wake);
+    window.addEventListener("focus", wake);
     const cleanups = [
-      api.on("downloads:changed", (downloads) =>
-        useDownloadStore.getState().setDownloads(downloads),
-      ),
-      api.on("download:progress", ({ id, ...data }) =>
-        useDownloadStore.getState().update(id, data),
-      ),
+      api.on("downloads:changed", feed.snapshot),
+      api.on("download:progress", (update) => feed.progress([update])),
+      api.on("download:progress-batch", feed.progress),
       api.on("download:completion-alert", onCompletionAlert),
       api.on("download:error", (data) => {
         const requiresAuthentication =
@@ -51,16 +59,18 @@ export function useIPC() {
         document.documentElement.dataset.uiIdle = "false";
         if (request.kind !== "media" || isTorrentAddress(request.url, request.filename))
           useUIStore.getState().setActiveTab("all");
-        api
-          .invoke("download:get-all")
-          .then((rows) => useDownloadStore.getState().setDownloads(rows))
-          .catch(() => {});
+        feed.refresh();
       }),
       api.on("browser:request", (request) =>
         useUIStore.getState().addRequest(request),
       ),
       api.on("menu:add-download", () => useUIStore.getState().setAddModal({})),
     ];
-    return () => { cleanups.forEach((cleanup) => cleanup()); };
+    return () => {
+      feed.dispose();
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("focus", wake);
+      cleanups.forEach((cleanup) => cleanup());
+    };
   }, []);
 }
