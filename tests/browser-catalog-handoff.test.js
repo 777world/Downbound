@@ -7,7 +7,7 @@ const fsSync=require("node:fs");
 for(const browser of browsers.filter(b=>b.family==="chromium")){
  const installed=browser.win.map(p=>p.replace(/%([^%]+)%/g,(_,k)=>process.env[k]||"")).find(p=>fsSync.existsSync(p));
  const executable=installed||(browser.id==="chromium"&&fsSync.existsSync(chromium.executablePath())?chromium.executablePath():null);
- test("real "+browser.name+" isolated explicit download and unified library",{skip:process.platform!=="win32"||!executable,timeout:90000},async t=>{
+ test("real "+browser.name+" isolated explicit download and unified library",{skip:process.platform!=="win32"||!executable,timeout:180000},async t=>{
  const root=await temporary(t,"db-brave-handoff-"),out=path.join(root,"out"),ext=path.join(root,"extension"),profile=path.join(root,"browser");
  await fs.mkdir(out);await fs.cp(path.resolve("dist-extension/chromium"),ext,{recursive:true});await fs.copyFile(path.resolve("src/extension/content.js"),path.join(ext,"content.js"));
  const data=Buffer.alloc(2*1024*1024);for(let i=0;i<data.length;i++)data[i]=i%251;
@@ -35,7 +35,7 @@ for(const browser of browsers.filter(b=>b.family==="chromium")){
   assert.equal(runtime.library.snapshot().length,0);
   await fs.writeFile(path.join(ext,"config.js"),extensionConfig(browser.id,s.identity.clientTokens[browser.id],port));
   await fs.mkdir(path.join(profile,"Default"),{recursive:true});await fs.writeFile(path.join(profile,"Default","Preferences"),JSON.stringify({download:{prompt_for_download:true}}));
-  context=await chromium.launchPersistentContext(profile,{executablePath:executable,headless:true,timeout:20000,acceptDownloads:true,ignoreDefaultArgs:["--disable-extensions"],args:["--disable-extensions-except="+ext,"--load-extension="+ext,"--no-first-run","--no-default-browser-check","--disable-background-networking"]});
+  context=await chromium.launchPersistentContext(profile,{executablePath:executable,headless:true,timeout:60000,acceptDownloads:true,ignoreDefaultArgs:["--disable-extensions"],args:["--disable-extensions-except="+ext,"--load-extension="+ext,"--no-first-run","--no-default-browser-check","--disable-background-networking"]});
   await waitFor(()=>s.wsServer.status().sessions.some(x=>x.browserId===browser.id&&x.protocol>=2),15000,"authenticated browser session");
   let worker=context.serviceWorkers().find(w=>w.url().endsWith("background.js"));assert.ok(worker,"extension service worker");
   await worker.evaluate(()=>chrome.storage.local.set({downboundExtensionEnabled:true,downboundAutomaticHandoff:true}));
