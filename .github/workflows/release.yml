@@ -152,6 +152,37 @@ jobs:
         run: |
           export DOWNBOUND_SUPERVISOR_CXX="$(cygpath -w /ucrt64/bin/g++.exe)"
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build-supervisor-native.ps1
+      # Temporary diagnostic runs before unrelated browser integration tests.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Compile native QA helpers for focused pipe diagnosis
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dotnet = (Get-Command dotnet.exe -ErrorAction Stop).Source
+          $root = Join-Path $PWD 'test-results/windows/native-helpers'
+          New-Item -ItemType Directory -Path $root -Force | Out-Null
+          $variables = @{ QA_PIPE_DOTNET=$dotnet; QA_TRAY_DOTNET=$dotnet; QA_VAULT_DOTNET=$dotnet }
+          foreach ($kind in @('pipe','tray','vault')) {
+            $project = @(Get-ChildItem "tests/fixtures/windows-$kind" -Filter '*.csproj' -File)
+            if ($project.Count -ne 1) { throw "Missing or ambiguous QA fixture: $kind" }
+            $output = Join-Path $root $kind
+            & $dotnet build $project[0].FullName -c Release -o $output --nologo
+            if ($LASTEXITCODE -ne 0) { throw "QA fixture build failed: $kind" }
+            $dll = Join-Path $output ($project[0].BaseName + '.dll')
+            $variables['QA_' + $kind.ToUpperInvariant() + '_DLL'] = (Resolve-Path -LiteralPath $dll).Path
+          }
+          $variables.QA_NATIVE_HELPER_EXE = (Resolve-Path 'bin/Downbound.Supervisor.exe').Path
+          $variables.QA_LONG_HELPER_EXE = $variables.QA_NATIVE_HELPER_EXE
+          $variables.QA_LONG_PIPE_DLL = $variables.QA_PIPE_DLL
+          foreach ($entry in $variables.GetEnumerator()) { "$($entry.Key)=$($entry.Value)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append }
+      - name: Focused native pipe diagnosis (temporary)
+        shell: pwsh
+        run: |
+          node --test --test-concurrency=1 --test-reporter=spec tests/native-helper-security.test.js 2>&1 | Tee-Object test-results/windows/native-pipe-diagnostic.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          throw "Diagnostic run complete. Full release verification remains required."
       - name: Verify official brand DPI assets and installer artwork
         run: npm run verify:branding
       - name: Bundle extension resources required by the installer (no browser testing)
