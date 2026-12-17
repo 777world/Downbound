@@ -8,7 +8,7 @@ function done(proc){const promise=new Promise((resolve,reject)=>{proc.once("erro
 test("consolidated native helper rejects malformed or unauthenticated peers and continues serving",{skip:process.platform!=="win32"||!exe||!dotnet||!dll,timeout:45000},async t=>{
  const root=await temporary(t,"downbound-native-security-"),name="downbound-test-"+randomBytes(16).toString("hex"),key=randomBytes(32);
  let helperStderr="";
- const helper=spawn(exe,["tray",name,require("electron"),path.resolve("assets/icon.ico"),root],{stdio:["pipe","pipe","pipe"],windowsHide:true,env:{...process.env,DOWNBOUND_SUPERVISOR_TRACE:"1"}});
+ const helper=spawn(exe,["tray",name,require("electron"),path.resolve("assets/icon.ico"),root],{stdio:["pipe","pipe","pipe"],windowsHide:true});
  const closed=done(helper);helper.stdin.on("error",()=>{});helper.stderr.on("data",chunk=>{helperStderr=(helperStderr+chunk.toString()).slice(-4000);});
  let ready,forwarded=0,quit=false;
  parse(helper.stdout,m=>{
