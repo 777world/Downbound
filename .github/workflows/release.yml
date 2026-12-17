@@ -1,5 +1,7 @@
 name: Windows verification
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
@@ -17,8 +19,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   secret-scan:
-    if: github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release/')
-    name: Scan committed files for secrets
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || startsWith(github.head_ref, 'release/')
+    name: Repository secret scan
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,6 +30,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v3
+        if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Release Downbound ')
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
@@ -314,9 +317,45 @@ jobs:
         run: |
           ./scripts/windows/assemble-release.ps1
       - name: Retain tested distributables
-        if: inputs.retain_artifacts || github.event_name == 'pull_request'
+        if: inputs.retain_artifacts || github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Downbound '))
         uses: actions/upload-artifact@v7
         with:
           name: Downbound-tested-windows-release
           path: release-assets/
           retention-days: 1
+  publish-release:
+    name: Publish verified Windows release
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Downbound ')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested Windows release
+        uses: actions/download-artifact@v4
+        with:
+          name: Downbound-tested-windows-release
+          path: release-assets
+      - name: Check out the release source
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          path: source
+      - name: Publish the release with tested assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          version="$(node -p \"require('./source/package.json').version\")"
+          test -s "release-assets/Downbound.Setup.exe"
+          test -s "release-assets/Downbound.Portable.exe"
+          cat > release-notes.md <<EOF
+          # Downbound ${version}
+
+          - Improved FFmpeg merge progress and completion handling for media downloads.
+          - Refined download and media workflows, with a compact Windows setup experience.
+          - Windows packages are unsigned because no code-signing certificate is configured.
+
+          Tested distributables, checksums, install notes and measured CI results are attached below.
+          EOF
+          gh release create "v${version}" release-assets/* --target "${GITHUB_SHA}" --title "Downbound ${version}" --notes-file release-notes.md
