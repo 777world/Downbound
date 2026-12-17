@@ -92,6 +92,31 @@ function hdrParameters(video) {
   }
   return params.join(":");
 }
+const MAX_CAPTION_BYTES=8*1024*1024;
+function clipCaptions(text,start,length){
+ const toMs=value=>{
+  const match=/^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)[.,](\d{3})$/.exec(value);
+  if(!match)return null;
+  const n=(Number(match[1]||0)*3600+Number(match[2])*60+Number(match[3]))*1000+Number(match[4]);
+  return Number.isSafeInteger(n)?n:null;
+ };
+ const time=ms=>{const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;return [h,m,s].map(x=>String(x).padStart(2,"0")).join(":")+","+String(ms%1000).padStart(3,"0");};
+ const from=Math.round(start*1000),to=from+Math.round(length*1000),out=[];
+ for(const block of text.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").split(/\n[ \t]*\n+/)){
+  const lines=block.split("\n");
+  if(/^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/i.test(lines[0].trim()))continue;
+  const i=lines.findIndex((line,index)=>index<=1&&line.includes("-->"));
+  if(i<0)continue;
+  const timing=/^\s*(\S+)\s+-->\s+(\S+)(?:\s.*)?$/.exec(lines[i]);
+  if(!timing)continue;
+  const a=toMs(timing[1]),b=toMs(timing[2]),body=lines.slice(i+1).join("\n").trim();
+  if(a===null||b===null||b<=a||!body)continue;
+  const left=Math.max(a,from),right=Math.min(b,to);
+  if(right<=left)continue;
+  out.push(String(out.length+1)+"\n"+time(left-from)+" --> "+time(right-from)+"\n"+body);
+ }
+ return out.length?out.join("\n\n")+"\n":"";
+}
 async function trimVideo({
   source,
   segment,
@@ -171,8 +196,7 @@ async function trimVideo({
   ];
   if (mode === "precise") args.push("-accurate_seek");
   args.push("-i", source);
-  if (subtitleSource)
-    args.push("-ss", String(subtitleStart), "-i", subtitleSource);
+  if (subtitleSource) args.push("-f", "srt", "-i", "__DOWNBOUND_CLIPPED_CAPTION__");
   args.push("-t", String(length), "-map", `0:${video.index}`);
   if (options.audio !== "none") args.push("-map", "0:a?");
   const subtitles = info.streams.filter((s) => s.codec_type === "subtitle");
@@ -250,7 +274,26 @@ async function trimVideo({
     "-nostats",
     target,
   );
+  let captionDir;
   try {
+    if(subtitleSource){
+      if(!Number.isFinite(subtitleStart)||subtitleStart<0)throw new Error("Invalid caption interval.");
+      const handle=await fs.open(subtitleSource,"r");
+      let text;
+      try{
+        const stat=await handle.stat();
+        if(!stat.isFile()||stat.size>MAX_CAPTION_BYTES)throw new Error("Caption file is too large.");
+        const buffer=Buffer.alloc(stat.size+1);let size=0;
+        while(size<buffer.length){signal?.throwIfAborted();const {bytesRead}=await handle.read(buffer,size,buffer.length-size,null);if(!bytesRead)break;size+=bytesRead;}
+        if(size>stat.size)throw new Error("Caption file changed while reading.");
+        text=buffer.subarray(0,size).toString("utf8");
+      }finally{await handle.close();}
+      const clipped=clipCaptions(text,subtitleStart,length);
+      captionDir=await fs.mkdtemp(path.join(path.dirname(source),"clip-captions-"));
+      const file=path.join(captionDir,"captions.srt");
+      await fs.writeFile(file,clipped,{encoding:"utf8",flag:"wx"});
+      args[args.indexOf("__DOWNBOUND_CLIPPED_CAPTION__")]=file;
+    }
     await run(binary("ffmpeg"), args, signal, onProgress);
     const result = await probe(target);
     const outputVideo = result.streams.find((s) => s.codec_type === "video");
@@ -286,6 +329,8 @@ async function trimVideo({
   } catch (error) {
     await fs.rm(target, { force: true }).catch(() => {});
     throw error;
+  } finally {
+    if(captionDir)await fs.rm(captionDir,{recursive:true,force:true}).catch(()=>{});
   }
 }
-module.exports = { trimVideo };
+module.exports = { trimVideo, clipCaptions };

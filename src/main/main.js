@@ -1,6 +1,23 @@
+const startupApp = require("electron").app;
+const production = require("./supervisor/production-profile");
+const localFull = startupApp.isPackaged && production.localBuild();
+const testRootIndex=process.argv.indexOf("--test-background-root");
+const testRoot=localFull&&process.env.QA_CANDIDATE_NO_MODAL==="1"&&testRootIndex>=0?require("node:path").resolve(process.argv[testRootIndex+1]):null;
+const startup = require("./supervisor/startup-mode").selectStartup({platform:process.platform,packaged:startupApp.isPackaged,args:process.argv,appData:startupApp.getPath("appData"),localFull,testRoot});
+if (process.argv.includes("--supervisor-engine-owner")) {
+  const i=process.argv.indexOf("--supervisor-engine-owner");
+  require("./supervisor/engine-owner").start(process.argv[i+1]);
+} else if(startup.mode==="maintenance"){
+  require("./supervisor/background-maintenance").start(startup);
+} else if (startup.mode !== "legacy") {
+  if(startup.mode==="background"&&!testRoot)production.ensureProductionRoot(startupApp.getPath("appData"));
+  require("./supervisor/candidate-desktop").start({args:startup.args,normal:startup.mode==="background"});
+} else {
 const {
   app,
   BrowserWindow,
+  screen,
+  nativeTheme,
   ipcMain,
   shell,
   dialog,
@@ -14,9 +31,11 @@ const {
 } = require("electron");
 const path = require("node:path");
 const { mkdirSync } = require("node:fs");
-const { resolveProfilePath } = require("./settings/profile-path");
+const { resolveProfilePath, assertDesktopProfile } = require("./settings/profile-path");
 const fs = require("node:fs/promises");
 const { setupIpcHandlers } = require("./ipc-handlers");
+const { createPulseWindow } = require("./pulse/window");
+let pulseWindow;
 const { createTray } = require("./tray");
 const { formatTrayTooltip } = require("./tray-tooltip");
 const {
@@ -89,6 +108,7 @@ if (selfTest) app.disableHardwareAcceleration();
 const setupOnly = process.argv.includes("--setup-browser-hosts");
 const unregisterOnly = process.argv.includes("--unregister-browser-hosts");
 const testDataIndex = process.argv.indexOf("--test-user-data");
+const useBuiltRenderer = app.isPackaged || selfTest || (testDataIndex >= 0 && process.argv.includes("--test-renderer-file"));
 const testBrowserPortIndex = process.argv.indexOf("--test-browser-port");
 if (testBrowserPortIndex >= 0 && testDataIndex < 0)
   throw new Error("A test browser port requires an explicit test profile.");
@@ -106,6 +126,7 @@ if (isolatedSelfTest && (!selfTest || testDataIndex < 0 || !process.argv[testDat
 const profilePath = testDataIndex >= 0 && process.argv[testDataIndex + 1]
   ? path.resolve(process.argv[testDataIndex + 1])
   : resolveProfilePath(app.getPath("appData"), app.getPath("userData"));
+assertDesktopProfile(profilePath);
 mkdirSync(profilePath, { recursive: true });
 app.setPath("userData", profilePath);
 app.setName("Downbound");
@@ -244,7 +265,7 @@ async function createWindow({ forceShow = false } = {}) {
       exitCode: details.exitCode,
     }),
   );
-  const rendererDocument = app.isPackaged || selfTest
+  const rendererDocument = useBuiltRenderer
     ? pathToFileURL(path.resolve(__dirname, "../../dist-renderer/index.html")).href
     : "http://127.0.0.1:5173/";
   installRendererSecurity(win.webContents, rendererDocument);
@@ -278,9 +299,10 @@ async function createWindow({ forceShow = false } = {}) {
   win.on("closed", () => {
     releaseHandoffRaise();
     win = null;
+    if (!hiddenToTray) pulseWindow?.close();
     releaseUnusedMediaOnTrayIdle();
   });
-  if (app.isPackaged || selfTest)
+  if (useBuiltRenderer)
     await win.loadFile(
       path.resolve(__dirname, "../../dist-renderer/index.html"),
     );
@@ -524,6 +546,7 @@ async function init() {
       logger: log,
     });
   }
+  pulseWindow = createPulseWindow({ BrowserWindow, ipcMain, screen, nativeTheme, app, manager: services.manager, settings: services.settings, mainWindow: () => win, showMainWindow: showWindow, logger: log });
   setupIpcHandlers({
     ipcMain,
     services,
@@ -533,12 +556,13 @@ async function init() {
       dialog,
       clipboard,
       mainWindow: () => win,
+      togglePulse: () => pulseWindow.toggle(),
       updater,
       scheduledWake: Boolean(wakeSchedule),
       installMediaToolsOnLaunch: process.argv.includes("--install-media-tools"),
     },
   });
-  services.manager.on("changed", () => {
+  services.manager.on("activity", () => {
     releaseUnusedMediaOnTrayIdle();
     scheduleTrayTooltipUpdate();
   });
@@ -612,7 +636,16 @@ async function init() {
   if (selfTest) {
     const reportIndex = process.argv.indexOf("--report");
     const report = process.argv[reportIndex + 1];
+    if (reportIndex < 0 || !report || report.startsWith("--")) throw new Error("Self-test requires --report <file>.");
+    await fs.mkdir(path.dirname(path.resolve(report)), { recursive: true });
+    const progressPath = path.resolve(report) + ".progress.json";
+    const recordCheck = async (state) => {
+      const temporary = progressPath + ".tmp";
+      await fs.writeFile(temporary, JSON.stringify({ ...state, date: new Date().toISOString() }, null, 2));
+      await fs.rename(temporary, progressPath);
+    };
     try {
+      await recordCheck({ phase: "starting", completed: 0 });
       const result = await require("./self-test").runSelfTest({
         services,
         win,
@@ -620,6 +653,7 @@ async function init() {
         binPath,
         userDataPath,
         isolated: isolatedSelfTest,
+        onCheck: recordCheck,
       });
       if (traySelfTest) {
         const delay = (milliseconds) =>
@@ -749,6 +783,7 @@ async function init() {
       }
       await fs.mkdir(path.dirname(path.resolve(report)), { recursive: true });
       await fs.writeFile(report, JSON.stringify(result, null, 2));
+      await recordCheck({ phase: "complete", passed: result.passed, completed: result.checks.length });
       await services.close();
       shutdownFinished = true;
       app.exit(result.passed ? 0 : 1);
@@ -855,3 +890,5 @@ else {
 }
 process.on("uncaughtException", (error) => log.error(error));
 process.on("unhandledRejection", (error) => log.error(error));
+
+}

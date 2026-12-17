@@ -4,7 +4,7 @@
   const api = globalThis.browser || globalThis.chrome;
   const prefs = globalThis.DownboundDownloadPreferences;
   const byId = (id) => document.getElementById(id);
-  const views = ["capture", "media", "images", "settings"];
+  const views = ["activity", "capture", "media", "images", "settings"];
 
   function openView(name) {
     if (!views.includes(name)) return;
@@ -23,21 +23,25 @@
   for (const tab of document.querySelectorAll("[data-view]")) {
     tab.addEventListener("click", () => openView(tab.dataset.view));
     tab.addEventListener("keydown", (event) => {
-      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
       event.preventDefault();
       const index = views.indexOf(tab.dataset.view);
       const step = event.key === "ArrowRight" ? 1 : -1;
-      const next = (index + step + views.length) % views.length;
+      const next = event.key==="Home"?0:event.key==="End"?views.length-1:(index + step + views.length) % views.length;
       openView(views[next]);
       document.querySelector('[data-view="' + views[next] + '"]').focus();
     });
   }
-  openView("capture");
+  for(const button of document.querySelectorAll("[data-open-view]"))button.addEventListener("click",()=>{openView(button.dataset.openView);byId("tab-"+button.dataset.openView)?.focus();});
+  openView("activity");
+  // Display only a hostname, never a query string, path or credentials.
+  void api.tabs.query({active:true,currentWindow:true}).then(([tab])=>{const label=byId("page-domain");if(!label)return;try{const url=new URL(tab?.url||"");label.textContent=["http:","https:"].includes(url.protocol)&&!tab.incognito?url.hostname:"Page unavailable";}catch{label.textContent="Page unavailable";}}).catch(()=>{byId("page-domain").textContent="Page unavailable";});
 
   const master = byId("extension-enabled");
   const automatic = byId("automatic-capture");
   async function applyEnabled(enabled) {
     document.body.classList.toggle("extension-off", !enabled);
+    for(const button of document.querySelectorAll("[data-open-view]"))button.disabled=!enabled;
     for (const id of [
       "automatic-capture", "keep-site", "include-site-cookies", "hide-overlay",
       "send", "tab", "url", "kind", "download-social",

@@ -6,7 +6,7 @@ const { isSensitiveHeader } = require("../utils/sensitive-headers");
 const { ACTIVE, persistentHeaders } = require("./DownloadManagerShared");
 const { DEFAULT_QUEUE_ID } = require("../database/download-queues-repo");
 const { sanitizeFilename, categoryFor } = require("./utils");
-const { isMegaShare, splitMegaKey } = require("./mega-links");
+const { isMegaHost, isMegaShare, splitMegaKey } = require("./mega-links");
 
 const methods = {
   publicItem(item) {
@@ -14,9 +14,11 @@ const methods = {
     if (/^sftp:/i.test(item.url)) safe.sftpNeedsAuth = !this.sftpAuths?.has(item.id);
     safe.headers = persistentHeaders(safe.headers);
     // A legacy keyed MEGA link awaiting protection is never shown with its key.
-    const megaShare = splitMegaKey(item.url);
-    if (megaShare) safe.url = megaShare.publicUrl;
-    if (isMegaShare(item.url) && this.megaNeedsKey) safe.megaNeedsKey = this.megaNeedsKey(item);
+    if (isMegaHost(item.url)) {
+      const megaShare = splitMegaKey(item.url);
+      if (megaShare) safe.url = megaShare.publicUrl;
+      if (isMegaShare(item.url) && this.megaNeedsKey) safe.megaNeedsKey = this.megaNeedsKey(item);
+    }
     if(item.networkPolicy==="debrid-private"){safe.url="https://real-debrid.com/";delete safe.debridExpectedSize;delete safe.sourcePage;delete safe.browserPage;}
     return safe;
   },
@@ -276,10 +278,12 @@ const methods = {
       if (!history.length) return;
       const items = history.splice(0).filter(item => this.items.get(item.id) === item && !item.privateSession);
       if (!items.length) return;
-      const saved = this.repo.saveProgressBatch(items);
+      const saved = typeof this.repo.saveRestoredHistoryBatch === "function"
+        ? this.repo.saveRestoredHistoryBatch(items) : this.repo.saveProgressBatch(items);
       for (let i = 0; i < items.length; i++) Object.assign(items[i], saved[i]);
     };
-    for (const saved of this.repo?.getAll() || []) {
+    const restored = this.repo?.restoreEntries?.() ?? this.repo?.getAll() ?? [];
+    for (const saved of restored) {
       const hadPersistedSession = Object.keys(saved.headers || {}).some((key) =>
         isSensitiveHeader(key),
       );
@@ -425,6 +429,32 @@ const methods = {
         return true;
     }
     return false;
+  },
+
+  // Keep the same descending creation-time ordering and stable tie behavior
+  // as getAll(). Only the matching row crosses the public metadata boundary.
+  findBrowserTransfer(source, transferId) {
+    let newest;
+    for (const item of this.items.values()) {
+      if (item.browserSource !== source || item.browserTransferId !== transferId) continue;
+      if (!newest || item.createdAt.localeCompare(newest.createdAt) > 0) newest = item;
+    }
+    return newest ? this.publicItem(newest) : undefined;
+  },
+
+  // The remote API exposes only the first 500 eligible rows. Sort references
+  // rather than public copies; retain the original stable tie ordering.
+  getRemoteDownloads() {
+    return [...this.items.values()]
+      .filter(item => !item.privateSession && !item.sessionRequired)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 500).map(item => this.publicItem(item));
+  },
+
+  findRemoteDownload(id) {
+    const item = this.items.get(id);
+    return item && !item.privateSession && !item.sessionRequired
+      ? this.publicItem(item) : undefined;
   },
 
   getAll() {

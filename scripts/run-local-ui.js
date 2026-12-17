@@ -38,15 +38,14 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(path.join(root, ".pla
       });
       process.env.DOWNBOUND_UI_MEDIA_FIXTURE = media.server.url + "/watch.html";
     }
-    const { createServer } = await import("vite");
-    server = await createServer({
-      // Generated installer files and local dependency caches can be locked by
-      // concurrent builds. UI verification does not need hot reload.
-      server: { host: "127.0.0.1", port: 0, strictPort: false, watch: null },
-    });
-    await server.listen();
+    const { build, preview } = await import("vite");
+    // Serve a production-compiled renderer from this run's isolated directory.
+    // Do not overwrite dist-renderer or ship the test bridge in the application.
+    const outDir = path.join(process.env.DOWNBOUND_UI_DATA_ROOT, "renderer");
+    await build({build:{outDir,emptyOutDir:false}});
+    server = await preview({build:{outDir},preview:{host:"127.0.0.1",port:0,strictPort:false}});
     const port = server.httpServer.address().port;
-    const env = { ...process.env, DOWNBOUND_PREVIEW_URL: "http://127.0.0.1:" + port };
+    const env = { ...process.env, DOWNBOUND_UI_COMPILED:"1", DOWNBOUND_PREVIEW_URL: "http://127.0.0.1:" + port };
     process.exitCode = await new Promise((resolve, reject) => {
       const child = spawn(process.execPath, [script], { env, stdio: "inherit" });
       child.once("error", reject);

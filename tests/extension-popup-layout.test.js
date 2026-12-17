@@ -12,8 +12,8 @@ test("extension UI preserves all the existing bridge control IDs", () => {
     "detected","browser","pairing","pair","message"];
   for(const id of ids) assert.match(popup,new RegExp('id="' + id + '"'),id);
 });
-test("extension provides capture, media, images and settings views without a recent-downloads panel", () => {
-  for(const name of ["capture","media","images","settings"]) {
+test("extension preserves capture, media, images and settings and adds scoped live activity", () => {
+  for(const name of ["activity","capture","media","images","settings"]) {
     assert.match(popup,new RegExp('data-view="' + name + '"'));
     assert.match(popup,new RegExp('id="view-' + name + '"'));
   }
@@ -23,6 +23,8 @@ test("extension provides capture, media, images and settings views without a rec
   assert.match(popup,/popup-enhancements\.js/);
   assert.match(builder,/"popup-enhancements\.js"/);
   assert.doesNotMatch(builder,/recent-downloads\.js/);
+  assert.match(builder,/popup-activity\.js/);
+  assert.match(popup,/id="activity-list"/);
 });
 
 test("popup code no longer adds or manages a recent-downloads list", () => {
@@ -40,4 +42,14 @@ test("image and media controls ship in both extension families with working scri
    const manifest=JSON.parse(fs.readFileSync(path.resolve(__dirname,"../src/extension",file),"utf8"));
    assert.ok(manifest.content_scripts.some(s=>s.js.includes("image-collection.js")&&s.js.includes("content.js")));
  }
+});
+
+test("popup uses navigation as the section label, without repeated page headings",()=>{
+  assert.doesNotMatch(popup,/<h1\b|class="capture-note"|class="control-heading"|class="assistant-workspaces"/);
+  assert.match(popup,/<label for="url">URL<\/label>/);
+  assert.match(popup,/<label for="kind">TYPE<\/label>/);
+  assert.match(popup,/id="cookie-privacy"[^>]*>[^<]*Matching site cookies/);
+  assert.match(popup,/Never share your recovery key/);
+  const ids=[...popup.matchAll(/\bid="([^"]+)"/g)].map(match=>match[1]);
+  assert.equal(new Set(ids).size,ids.length,"no duplicate control IDs");
 });

@@ -42,7 +42,7 @@ async function makeFixture(t) {
     ffprobe: { version: lock.ffmpeg.version, sha256: digest(ffprobe) },
     encoders: { x264Commit: lock.x264.commit, x265Commit: lock.x265.commit, x265BitDepths: [8, 10, 12] },
     libraries: { lame: lock.lame, zlib: lock.zlib, dav1d: lock.dav1d },
-    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265", "--enable-libmp3lame", "--enable-zlib", "--enable-libdav1d"],
+    configure: ["--enable-gpl", "--enable-version3", "--enable-libx264", "--enable-libx265", "--enable-libmp3lame", "--enable-zlib", "--enable-libdav1d", "--enable-schannel"],
     sources: {
       sourceLockSha256: digest(await fs.readFile(lockFile)),
       correspondingSourceAsset: sourceName,
@@ -125,4 +125,11 @@ test("release rejects mismatched dav1d source provenance", async (t) => {
   manifest.libraries.dav1d.sha256 = "0".repeat(64);
   await fs.writeFile(path.join(root, "bin", "FFmpeg-BUILD.json"), JSON.stringify(manifest));
   await assert.rejects(verifyFfmpegBuild({ root, required: true }), /library provenance mismatch: dav1d/u);
+});
+
+test("release rejects a compact source build without explicit Windows TLS support", async (t) => {
+  const { root, manifest } = await makeFixture(t);
+  manifest.configure = manifest.configure.filter(flag => flag !== "--enable-schannel");
+  await fs.writeFile(path.join(root,"bin","FFmpeg-BUILD.json"), JSON.stringify(manifest));
+  await assert.rejects(verifyFfmpegBuild({root,required:true}), /SChannel TLS support/);
 });

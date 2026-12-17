@@ -692,3 +692,33 @@ test("early torrent capture respects disabled automatic capture and modified cli
     assert.deepEqual(f.messages,[]);
   }
 });
+
+
+test("explicit same-origin unsigned download is captured before browser dialog, only once", async () => {
+  const f=fixture();await new Promise(setImmediate);
+  const anchor={localName:"a",href:"https://unlisted-site.example/files/archive.zip",download:"archive.zip",hasAttribute:n=>n==="download",getAttribute:n=>n==="download"?"archive.zip":null};
+  const event=click(anchor);event.target.closest=()=>anchor;dispatchClick(f,event);await new Promise(setImmediate);
+  assert.equal(event.defaultPrevented,true);assert.equal(f.messages.length,1);assert.equal(f.messages[0].type,"download");
+});
+test("early capture leaves signed, cross-origin, navigational, scripted and modified links alone", async () => {
+  for(const [url,attrs,modified,trusted] of [
+    ["https://unlisted-site.example/archive.zip?token=x",["download"],false,true],
+    ["https://cdn.example.test/archive.zip",["download"],false,true],
+    ["https://unlisted-site.example/archive.zip",[],false,true],
+    ["https://unlisted-site.example/archive.zip",["download","onclick"],false,true],
+    ["https://unlisted-site.example/archive.zip",["download","target"],false,true],
+    ["https://unlisted-site.example/archive.zip",["download"],true,true],
+    ["https://unlisted-site.example/archive.zip",["download"],false,false]
+  ]){
+    const f=fixture();await new Promise(setImmediate);
+    const anchor={localName:"a",href:url,download:attrs.includes("download")?"archive.zip":"",hasAttribute:n=>attrs.includes(n),getAttribute:()=>null};
+    const event=click(anchor,trusted);event.target.closest=()=>anchor;event.ctrlKey=modified;
+    dispatchClick(f,event);await new Promise(setImmediate);assert.equal(event.defaultPrevented,false,url);assert.deepEqual(f.messages,[]);
+  }
+});
+test("ambiguous early download acceptance never automatically replays the file", async()=>{
+ const f=fixture({sendMessage:async()=>({success:false,ambiguous:true,error:"lost ack"})});await new Promise(setImmediate);
+ const anchor={href:"https://unlisted-site.example/archive.zip",download:"archive.zip",hasAttribute:n=>n==="download",getAttribute:()=>null};
+ const e=click(anchor);e.target.closest=()=>anchor;dispatchClick(f,e);await new Promise(setImmediate);
+ assert.equal(e.defaultPrevented,true);assert.deepEqual(f.messages.map(m=>m.type),["download"]);assert.equal(f.notices.length,1);assert.equal(f.notices[0].shadow.querySelector(".save").removed,true);
+});

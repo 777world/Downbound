@@ -35,6 +35,10 @@ function canonicalMegaUrl(url) {
   return url;
 }
 
+function isMegaHost(url) {
+  return megaSource(url) !== null;
+}
+
 function isMegaShare(url) {
   const source = megaSource(canonicalMegaUrl(url));
   return Boolean(
@@ -107,6 +111,7 @@ function redactMegaKey(text, key) {
 }
 
 module.exports = {
+  isMegaHost,
   isMegaShare,
   canonicalMegaUrl,
   splitMegaKey,

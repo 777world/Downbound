@@ -233,3 +233,33 @@ test("exclusive copy handles short writes and cleans a failed partial without de
   await assert.rejects(fs.lstat(target),{code:"ENOENT"});
   assert.deepEqual(await fs.readFile(source),bytes);
 });
+
+test("publication reports hard-link and copy progress up to the final size", async (t) => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-publish-progress-"));
+  t.after(() => fs.rm(dir, { recursive: true, force: true }));
+  const source = path.join(dir, "source.bin");
+  const bytes = Buffer.alloc(2 * 1024 * 1024 + 17, 5);
+  await fs.writeFile(source, bytes);
+  const hardlinkEvents = [];
+  const linked = path.join(dir, "linked.bin");
+  await publishFile(source, linked, "hardlink-progress", {
+    onProgress: (copied, size) => hardlinkEvents.push([copied, size]),
+  });
+  assert.deepEqual(hardlinkEvents, [[bytes.length, bytes.length]]);
+
+  const copyEvents = [];
+  const copied = path.join(dir, "copied.bin");
+  await publishFile(source, copied, "copy-progress", {
+    copy: true,
+    onProgress: (done, size) => copyEvents.push([done, size]),
+  });
+  assert.ok(copyEvents.length >= 2, "large copies report intermediate progress");
+  for (let index = 0; index < copyEvents.length; index++) {
+    const [done, size] = copyEvents[index];
+    assert.equal(size, bytes.length);
+    assert.ok(done > 0 && done <= size);
+    if (index > 0) assert.ok(done > copyEvents[index - 1][0]);
+  }
+  assert.deepEqual(copyEvents.at(-1), [bytes.length, bytes.length]);
+  assert.deepEqual(await fs.readFile(copied), bytes);
+});

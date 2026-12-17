@@ -405,19 +405,22 @@
   }
 
   // Direct torrent metadata links can open Chromium's native Save As before
-  // downloads.onCreated is emitted. Handle only explicit torrent file anchors
-  // here; ordinary navigations still use the browser-owned download event.
-  function captureTorrentMetadata(event) {
+  // downloads.onCreated is emitted. Capture explicit same-origin unsigned downloads
+  // and torrent anchors only; ordinary navigations remain browser-owned.
+  function captureExplicitDownload(event) {
     if (!captureDownloads || event.defaultPrevented || event.isTrusted !== true ||
         event.button !== 0 || event.ctrlKey || event.metaKey ||
         event.altKey || event.shiftKey) return;
     const link = (event.composedPath?.() || []).find(node => node?.matches?.("a[href]")) ||
       event.target?.closest?.("a[href]");
-    if (!link || link.hasAttribute?.("ping") || link.hasAttribute?.("onclick")) return;
+    if (!link || link.hasAttribute?.("ping") || link.hasAttribute?.("onclick") || link.hasAttribute?.("target") || link.hasAttribute?.("referrerpolicy") || link.hasAttribute?.("rel")) return;
     let target;
     try { target = new URL(link.href, location.href); } catch { return; }
     if (!["http:", "https:"].includes(target.protocol) || target.username ||
-        target.password || !/\.torrent$/i.test(target.pathname)) return;
+        target.password) return;
+    const torrent = /\.torrent$/i.test(target.pathname);
+    const explicit = target.origin === location.origin && !target.search && !target.hash && link.hasAttribute?.("download");
+    if (!torrent && !explicit) return;
     const filename = String(link.download || link.getAttribute?.("download") || "").trim().slice(0, 220);
     event.preventDefault();
     event.stopImmediatePropagation?.();
@@ -425,7 +428,7 @@
     handoffDownload(target.href, filename, "file");
   }
   document.addEventListener("click", (event) => {
-    captureTorrentMetadata(event);
+    captureExplicitDownload(event);
     if (!event.defaultPrevented &&
         globalThis.DownboundSiteDownloads?.providerFor(location.href) === "ChatGPT")
       captureChatGPTDownload(event);

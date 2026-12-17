@@ -11,7 +11,12 @@ const { spawnSync } = require("node:child_process");
 const root = path.resolve(__dirname, "../..");
 
 async function loadNsisResolver() {
-  const nsisModule = path.join(path.dirname(require.resolve("app-builder-lib")), "toolsets", "nsis.js");
+  const appBuilderDist = path.dirname(require.resolve("app-builder-lib"));
+  const nsisModule = [
+    path.join(appBuilderDist, "toolsets", "nsis.js"),
+    path.join(appBuilderDist, "toolsets", "windows.js"),
+  ].find((candidate) => fsSync.existsSync(candidate));
+  if (!nsisModule) throw new Error("The installed builder does not contain its NSIS tool resolver.");
   const { getMakeNsisPath } = await import(pathToFileURL(nsisModule).href);
   if (typeof getMakeNsisPath !== "function") throw new Error("The installed builder does not expose its NSIS tool resolver.");
   return getMakeNsisPath;
@@ -49,7 +54,11 @@ async function withNativeNsis({ resolveTool, run, tempRoot = os.tmpdir() }) {
 
 async function withBcj2NsisArchive(run) {
   const appBuilderDist = path.dirname(require.resolve("app-builder-lib"));
-  const target = path.join(appBuilderDist, "targets", "win", "nsis", "NsisTarget.js");
+  const target = [
+    path.join(appBuilderDist, "targets", "win", "nsis", "NsisTarget.js"),
+    path.join(appBuilderDist, "targets", "nsis", "NsisTarget.js"),
+  ].find((candidate) => fsSync.existsSync(candidate));
+  if (!target) throw new Error("The installed builder does not contain its NSIS target module.");
   const original = await fs.readFile(target);
   const source = original.toString("utf8");
   const newline = source.includes("\r\n") ? "\r\n" : "\n";
@@ -82,8 +91,11 @@ async function main(args) {
   const config = await fs.readFile(path.join(root, "electron-builder.yml"), "utf8");
   const pin = /^toolsets:\s*\r?\n[ \t]+nsis:[ \t]*(\d+\.\d+\.\d+)[ \t]*$/m.exec(config)?.[1];
   if (!pin) throw new Error("Missing pinned NSIS toolset.");
-  if (splitEngine && (!/^  sevenZip:[ \t]*1\.1\.0[ \t]*$/m.test(config) || !/^  differentialPackage:[ \t]*false[ \t]*$/m.test(config)))
-    throw new Error("Split-engine packaging requires pinned 7-Zip 1.1.0 and a non-differential NSIS payload.");
+  const packageJson = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
+  if (packageJson.devDependencies?.["electron-builder"] !== "26.18.0")
+    throw new Error("Windows packaging requires the audited stable electron-builder 26.18.0 release.");
+  if (splitEngine && !/^  differentialPackage:[ \t]*false[ \t]*$/m.test(config))
+    throw new Error("Split-engine packaging requires a non-differential NSIS payload.");
   if (splitEngine && /^  extraFiles:/m.test(config))
     throw new Error("Split-engine packaging must not embed a second WPF uninstaller in win.extraFiles.");
   const cli = resolveElectronBuilderCli();
@@ -92,14 +104,16 @@ async function main(args) {
   const build = () => withNativeNsis({
     resolveTool: () => getMakeNsisPath(pin, root),
     run: (dir) => {
-      // v27 removed ELECTRON_BUILDER_NSIS_DIR. Point the toolset at this
-      // native-only copy instead; it has no makensis.cmd shim, so the builder
-      // resolves Bin/makensis.exe and sets NSISDIR to the copy.
-      const toolsetUrl = pathToFileURL(dir).href;
-      const result = spawnSync(process.execPath, [cli, "--win", ...targets, "--x64", "--publish", "never", `--config.toolsets.nsis.url=${toolsetUrl}`, ...builderArgs], {
+      // Use the stable resolver's supported directory override. The copied
+      // bundle contains the native compiler, plugins, and NSIS includes.
+      const result = spawnSync(process.execPath, [cli, "--win", ...targets, "--x64", "--publish", "never", ...builderArgs], {
         cwd: root,
         stdio: "inherit",
-        env: { ...process.env, ...(splitEngine ? { ELECTRON_BUILDER_7Z_FILTER: "BCJ2" } : {}) },
+        env: {
+          ...process.env,
+          ELECTRON_BUILDER_NSIS_DIR: dir,
+          ...(splitEngine ? { ELECTRON_BUILDER_7Z_FILTER: "BCJ2" } : {}),
+        },
         shell: false,
       });
       if (result.error) throw result.error;

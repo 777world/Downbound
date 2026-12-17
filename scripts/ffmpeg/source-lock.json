@@ -19,7 +19,8 @@
       "--enable-runtime-cpudetect",
       "--enable-libmp3lame",
       "--enable-zlib",
-      "--enable-libdav1d"
+      "--enable-libdav1d",
+      "--enable-schannel"
     ]
   },
   "x264": {

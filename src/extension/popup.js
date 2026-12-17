@@ -461,7 +461,7 @@ async function renderDetected(tab) {
     const mime=String(item.mimeType||"").toLowerCase();
     button.dataset.mediaKind=/mpegurl|dash/.test(mime)?"stream":mime.startsWith("video/")?"video":mime.startsWith("audio/")?"audio":item.kind==="media"?"stream":"file";
     button.title = `${name}\nSource: ${hostname}\n${item.mimeType || "Media"}`;
-    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-label", button.textContent + ". " + button.title);
     button.onclick = () => submit(item.url, item.kind, tab, {
       browserObserved: true,
       frameId: Number.isInteger(item.frameId) ? item.frameId : 0,

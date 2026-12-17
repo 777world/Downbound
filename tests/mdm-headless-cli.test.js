@@ -1,5 +1,5 @@
 "use strict";
-const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs/promises"),os=require("node:os"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{fork,execFileSync}=require("node:child_process"),{randomBytes,createHash}=require("node:crypto");
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs/promises"),os=require("node:os"),path=require("node:path"),http=require("node:http"),https=require("node:https"),{fork}=require("node:child_process"),{randomBytes,createHash}=require("node:crypto");
 const sha=b=>createHash("sha256").update(b).digest("hex");
 test("headless CLI authenticates real HTTPS submissions, downloads exact bytes, persists and shuts down cleanly",{timeout:45000},async()=>{
  const folder=await fs.mkdtemp(path.join(os.tmpdir(),"downbound-headless-cli-")),profile=path.join(folder,"profile"),out=path.join(folder,"out"),config=path.join(folder,"config.json"),keyFile=path.join(folder,"key.pem"),certFile=path.join(folder,"cert.pem"),tokenFile=path.join(folder,"token"),token=randomBytes(32).toString("base64url");
@@ -18,9 +18,9 @@ test("headless CLI authenticates real HTTPS submissions, downloads exact bytes, 
  async function stop(){if(!child)return;const c=child;child=null;if(c.exitCode!==null)return;await new Promise((resolve,reject)=>{const timeout=setTimeout(()=>{c.kill();reject(Error("Headless stop timeout"))},12000);c.once("exit",code=>{clearTimeout(timeout);try{assert.equal(code,0);resolve()}catch(e){reject(e)}});c.send({type:"stop"})})}
  try{
   await fs.mkdir(out);
-  execFileSync(require("./helpers").resolveOpenSSL(),["req","-x509","-newkey","rsa:2048","-nodes","-days","1","-subj","/CN=localhost","-addext","subjectAltName=DNS:localhost,IP:127.0.0.1","-keyout",keyFile,"-out",certFile],{windowsHide:true,stdio:"ignore"});
+  const {key,cert}=await require("./helpers").createTestCertificate();
+  await fs.writeFile(keyFile,key);await fs.writeFile(certFile,cert);
   await fs.writeFile(tokenFile,token,{flag:"wx"});await fs.writeFile(config,JSON.stringify({profile,downloadPath:out,keyFile,certFile,tokenFile}));
-  const cert=await fs.readFile(certFile);
   await launch();
   const call=(route,method="GET",value,auth=token,extra={})=>new Promise((resolve,reject)=>{const body=value===undefined?null:JSON.stringify(value),req=https.request({hostname:"127.0.0.1",servername:"localhost",port,path:route,method,ca:cert,headers:{Authorization:"Bearer "+auth,...(body?{"Content-Type":"application/json","Content-Length":Buffer.byteLength(body)}:{}),...extra}},res=>{let b="";res.on("data",c=>b+=c);res.on("end",()=>resolve({status:res.statusCode,body:JSON.parse(b)}))});req.on("error",reject);req.end(body)});
   const url="http://127.0.0.1:"+origin.address().port+"/fixture.bin";

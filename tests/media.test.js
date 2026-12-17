@@ -529,8 +529,12 @@ for (const page of ["watch.html", "listen.html", "adaptive.mpd"]) {
         wrapper,
       );
       const progress = [];
+      const stageChanges = [];
       let failure, completed;
       engine.on("progress", (_id, p) => progress.push(p));
+      engine.on("status", (_id, status, details) =>
+        stageChanges.push({ status, ...details }),
+      );
       engine.on("complete", (_id, d) => {
         completed = d;
       });
@@ -547,6 +551,27 @@ for (const page of ["watch.html", "listen.html", "adaptive.mpd"]) {
         "actual output stat is not an estimated network total",
       );
       assert.ok(progress.some((p) => p.downloadedSize > 0));
+      if (page === "adaptive.mpd") {
+        const mergeProgress = progress.filter((p) => p.stage === "merging");
+        assert.ok(
+          mergeProgress.length > 0,
+          "the real adaptive download must expose its FFmpeg merge stage",
+        );
+        assert.ok(
+          mergeProgress.some(
+            (p) => Number.isFinite(p.processedSeconds) && p.processedSeconds > 0,
+          ),
+          `FFmpeg must report processed media time. Events: ${JSON.stringify(mergeProgress)}`,
+        );
+        assert.ok(
+          mergeProgress.some((p) => Number.isFinite(p.outputBytes) && p.outputBytes > 0),
+          `FFmpeg must report bytes written. Events: ${JSON.stringify(mergeProgress)}`,
+        );
+        assert.ok(
+          stageChanges.some((p) => p.stage === "verifying"),
+          "the merge must advance into output verification instead of remaining stuck",
+        );
+      }
       const streams = JSON.parse(
         execFileSync(
           ffprobe,

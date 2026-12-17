@@ -57,7 +57,7 @@
       if(!tab||tab.id!==current.id||tab.url!==current.url){sent.clear();uncertain.clear()}
       tab={...current,nextPage:result.nextPage};selected.clear();items=(result.items||[]).filter(i=>imageUrl(i.url,current.url)===i.url).slice(0,300);
       scanned=true;
-      $("image-note").textContent=items.length?(result.truncated?"Showing up to 300 images from a bounded scan.":"Select images to send to Downbound."):"No loaded images found. Scroll the page to load more, then scan again.";
+      $("image-note").textContent=items.length?(result.truncated?"Showing up to 300 images from a bounded scan.":"Select images."):"No images found. Scroll the page, then scan again.";
     }catch(error){items=[];selected.clear();$("image-note").textContent=String(error.message||error)}
     finally{busy=false;render()}
   }

@@ -114,7 +114,7 @@ async function removeCreatedFile(target, identity) {
   if (sameIdentity(current, identity)) await fs.unlink(target);
 }
 
-async function copyExclusive(source, target, expected) {
+async function copyExclusive(source, target, expected, onProgress) {
   let input, output, identity, failure;
   try {
     input = await fs.open(source, "r");
@@ -137,6 +137,7 @@ async function copyExclusive(source, target, expected) {
         written += bytesWritten;
       }
       copied += bytesRead;
+      onProgress?.(copied, before.size);
     }
     const after = await input.stat();
     const currentSource = await fs.lstat(source);
@@ -175,7 +176,7 @@ async function copyExclusive(source, target, expected) {
   }
 }
 
-async function publishFile(source, target, _jobId, { copy = false } = {}) {
+async function publishFile(source, target, _jobId, { copy = false, onProgress } = {}) {
   const destination = path.dirname(target);
   const expected = await fs.lstat(source);
   if (!expected.isFile())
@@ -200,6 +201,7 @@ async function publishFile(source, target, _jobId, { copy = false } = {}) {
         await removeCreatedFile(target, expected);
         throw changedFile("SOURCE_CHANGED");
       }
+      onProgress?.(expected.size, expected.size);
       await syncDirectory(destination);
       return;
     }
@@ -207,8 +209,24 @@ async function publishFile(source, target, _jobId, { copy = false } = {}) {
 
   // Some Windows policies and removable filesystems deny hard links. An
   // exclusive create keeps a concurrent destination from being overwritten.
-  await copyExclusive(source, target, expected);
+  await copyExclusive(source, target, expected, onProgress);
   await syncDirectory(destination);
+}
+
+// Node reports the same device identifier for paths on one volume. The
+// media engine uses this to avoid a redundant full-file flush when the
+// publish step must copy across volumes anyway (the copy flushes its own
+// output handle before the file becomes visible).
+async function sameVolume(a, b) {
+  try {
+    const [left, right] = await Promise.all([
+      fs.stat(path.dirname(a)),
+      fs.stat(path.dirname(b)),
+    ]);
+    return left.dev === right.dev;
+  } catch {
+    return false;
+  }
 }
 
 module.exports = {
@@ -220,4 +238,5 @@ module.exports = {
   validateRepresentation,
   verifyChecksum,
   publishFile,
+  sameVolume,
 };

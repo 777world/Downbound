@@ -28,9 +28,14 @@ let globalSpeedLimit;
 let torrentTransport = "tcp";
 let closing = false;
 
-const send = (message) => {
-  if (process.connected) process.send(message, () => {});
-};
+const channel = require("./progress-channel").createProgressSender(
+  (message, callback) => {
+    if (!process.connected) { callback(new Error("Transfer IPC disconnected.")); return; }
+    process.send(message, callback);
+  },
+  () => { void stopWorker(1); },
+);
+const send = message => channel.send(message);
 
 function updateSharedTorrentConnectionLimit() {
   if (kind !== "torrent" || !client || client.destroyed) return;
@@ -135,6 +140,9 @@ async function control({ id, request, command, value }) {
     } else if (command === "finishSeeding") {
       result.value = Boolean(engine.finishSeeding);
       engine.finishSeeding?.();
+    } else if (command === "pieceMap") {
+      if (kind !== "torrent") throw new Error("Torrent telemetry is not available for this worker.");
+      result.value = require("./piece-map").verifiedPieceMap(engine.torrent);
     } else if (command === "addPeer") {
       const match =
         typeof value === "string" && /^127\.0\.0\.1:([1-9][0-9]{0,4})$/.exec(value);
@@ -172,8 +180,10 @@ process.on("message", (message) => {
   }
 });
 
-process.once("disconnect", async () => {
+async function stopWorker(exitCode) {
+  if (closing) return;
   closing = true;
+  channel.close();
   for (const reservation of reservations.values())
     reservation.reject(new Error("The transfer supervisor disconnected."));
   await Promise.allSettled(
@@ -182,5 +192,6 @@ process.once("disconnect", async () => {
   await clientPromise?.catch(() => {});
   if (client && !client.destroyed)
     await new Promise((resolve) => client.destroy(resolve));
-  process.exit(0);
-});
+  process.exit(exitCode);
+}
+process.once("disconnect", () => { void stopWorker(0); });

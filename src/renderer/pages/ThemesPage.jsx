@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { LuCheck, LuMonitor, LuMoon, LuPalette, LuSun } from "react-icons/lu";
 import { errorMessage } from "../api";
-import { ErrorBanner, PageHeader } from "../components/ui";
+import { ErrorBanner } from "../components/ui";
 import useSettingsStore from "../stores/useSettingsStore";
 import { themes } from "../utils/theme";
 import { themeTokens } from "../utils/themeTokens";
@@ -86,11 +86,7 @@ export default function ThemesPage() {
   );
   return (
     <div className="page themes-page">
-      <PageHeader title={t("themes.title")}>
-        <span className="theme-count">
-          <LuPalette /> {t("themes.count", { count: themes.length })}
-        </span>
-      </PageHeader>
+      <h1 className="visually-hidden">{t("themes.title")}</h1>
       {error && <ErrorBanner>{error}</ErrorBanner>}
       <div className="theme-toolbar">
         <div
@@ -113,7 +109,7 @@ export default function ThemesPage() {
             </button>
           ))}
         </div>
-        <span>{t("themes.appliedNote")}</span>
+        <span className="theme-count">{t("themes.count", { count: visible.length })}</span>
       </div>
       {filter === "all" && (
         <button
@@ -147,7 +143,7 @@ export default function ThemesPage() {
             onClick={() => choose(theme.id)}
             disabled={!!saving}
             aria-pressed={selected === theme.id}
-            aria-label={`${saving === theme.id ? t("common.applying") : t("common.apply")} ${theme.name} theme`}
+            title={`${t("common.apply")} ${theme.name}`}
           >
             <Preview theme={theme} />
             <span className="theme-card-info">
@@ -177,7 +173,7 @@ export default function ThemesPage() {
                       <LuCheck /> {t("common.selected")}
                     </>
                   ) : (
-                    t("common.applyTheme")
+                    null
                   )}
                 </span>
               </span>

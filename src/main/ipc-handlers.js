@@ -7,7 +7,8 @@ const { mediaFormatsResponse } = require("./media/media-failure");
 
 function createHandlers({ services: s, desktop }) {
   const { manager, settings, mediaDetector, mediaTools, downloadTags, downloadQueues } = s;
-  let library;
+  let library, pauseUndo;
+  const undoService = () => (pauseUndo ||= require("./engine/pause-undo").createPauseUndo(manager));
   const libraryTools = () => (library ||= new (require("./utils/library-tools").LibraryTools)(manager));
   const { QueueAction } = require("./utils/queue-action");
   const queueAction = new QueueAction(manager, desktop);
@@ -335,6 +336,14 @@ function createHandlers({ services: s, desktop }) {
       return true;
     },
     "download:pause": (id) => manager.pause(id),
+    "download:pause-undoable": (id) => undoService().pause(id),
+    "download:undo-pause": (token) => undoService().undo(token),
+    "torrent:piece-map": (id) => {
+      const item=manager.requireItem(id);
+      if(item.kind!=="torrent")return null;
+      const engine=manager.running.get(id)||manager.pausedEngines.get(id);
+      return engine?.pieceMap ? engine.pieceMap() : null;
+    },
     "download:resume": (id) => manager.resume(id),
     "download:pause-all": (options) => manager.pauseAll(options),
     "download:resume-all": (options) => manager.resumeAll(options),
@@ -624,6 +633,7 @@ function createHandlers({ services: s, desktop }) {
       if (error) throw new Error(error);
       return true;
     },
+    "app:toggle-pulse": () => desktopOnly().togglePulse(),
     "app:window-state": () => ({
       maximized: desktop?.mainWindow()?.isMaximized() || false,
     }),

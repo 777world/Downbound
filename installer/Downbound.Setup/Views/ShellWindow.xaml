@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:Downbound.Setup.ViewModels"
         xmlns:v="clr-namespace:Downbound.Setup.Views"
         Title="{Binding WindowTitle}"
-        Width="720" Height="600" MinWidth="720" MinHeight="600"
+        Width="560" Height="520" MinWidth="560" MinHeight="520"
         ResizeMode="CanMinimize" WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="False"
         Background="{StaticResource Brush.Background}"

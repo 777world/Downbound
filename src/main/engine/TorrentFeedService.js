@@ -32,12 +32,15 @@ class TorrentFeedService{
  }
  activate(entry){entry.feed.start(result=>{entry.result={at:new Date().toISOString(),baseline:!!result.baseline,queued:result.queued?.length||0,uncertain:result.uncertain?.length||0};entry.error=null},()=>{entry.error="Feed check failed. Review the URL and connection."})}
  async initialize(){
+  try{await this.restore();}catch(error){this.initializationError=true;await Promise.all([...this.entries.values()].map(x=>x.feed.stop()));this.entries.clear();throw error;}
+ }
+ async restore(){
   let raw;
   try{raw=JSON.parse(await fs.readFile(path.join(this.storagePath,"subscriptions.json"),"utf8"))}catch(e){if(e.code==="ENOENT")return;throw e}
   if(raw.version!==1||!Array.isArray(raw.subscriptions)||raw.subscriptions.length>MAX_FEEDS)throw Error("Invalid saved RSS subscriptions.");
   const urls=new Set();
   for(const saved of raw.subscriptions){
-   if(!/^[0-9a-f-]{36}$/i.test(saved.id)||typeof saved.enabled!=="boolean"||this.entries.has(saved.id))throw Error("Invalid saved RSS subscription.");
+   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(saved.id)||typeof saved.enabled!=="boolean"||this.entries.has(saved.id))throw Error("Invalid saved RSS subscription.");
    const config={...configuration(saved),id:saved.id,enabled:saved.enabled};
    if(urls.has(config.url))throw Error("Duplicate saved RSS feed.");urls.add(config.url);
    this.entries.set(config.id,this.build(config));

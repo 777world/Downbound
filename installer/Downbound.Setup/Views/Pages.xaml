@@ -7,9 +7,9 @@
     <v:InverseBoolConverter x:Key="Not" />
     <v:FractionToPercentConverter x:Key="Percent" />
 
-    <!-- Shared page scaffold: 40px side gutters, footer pinned to the bottom. -->
-    <Thickness x:Key="Page.Padding">40,20,40,28</Thickness>
-    <Thickness x:Key="Footer.Margin">0,24,0,0</Thickness>
+    <!-- Compact page scaffold with a footer pinned to the bottom. -->
+    <Thickness x:Key="Page.Padding">24,14,24,16</Thickness>
+    <Thickness x:Key="Footer.Margin">0,12,0,0</Thickness>
 
     <!-- Horizontal lockup at a fixed cap height; source bitmap is 2400×444 and is only scaled, never altered. -->
     <Style x:Key="Brand.Lockup" TargetType="Image">
@@ -40,8 +40,8 @@
 
             <StackPanel Grid.Row="0" VerticalAlignment="Center" MaxWidth="540" HorizontalAlignment="Center"
                         Margin="0,0,0,16" TextBlock.TextAlignment="Center">
-                <Border Width="260" Height="50" Background="{StaticResource Brush.Background}" HorizontalAlignment="Center"
-                        Margin="0,0,0,18" AutomationProperties.Name="Animated Downbound logo">
+                <Border Width="220" Height="42" Background="{StaticResource Brush.Background}" HorizontalAlignment="Center"
+                        Margin="0,0,0,14" AutomationProperties.Name="Animated Downbound logo">
                     <v:AnimatedGifImage ResourceUri="pack://application:,,,/Assets/brand/downbound-logo-animation.gif"
                                         Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
                                         AutomationProperties.Name="Downbound animated logo" />
@@ -85,7 +85,7 @@
                 <TextBlock Style="{StaticResource Text.Secondary}" Text="{Binding ScopeNote}" Margin="0,8,0,0" />
             </StackPanel>
 
-            <StackPanel Grid.Row="1" Margin="0,26,0,0">
+            <StackPanel Grid.Row="1" Margin="0,18,0,0">
                 <TextBlock Style="{StaticResource Text.Label}" Text="DESTINATION FOLDER" />
                 <Grid Margin="0,8,0,0">
                     <Grid.ColumnDefinitions>
@@ -111,17 +111,17 @@
                     </Button>
                 </Grid>
 
-                <TextBlock Style="{StaticResource Text.Label}" Text="SHORTCUTS" Margin="0,24,0,0" />
-                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="16,4">
+                <TextBlock Style="{StaticResource Text.Label}" Text="SHORTCUTS" Margin="0,16,0,0" />
+                <Border Style="{StaticResource Card}" Margin="0,6,0,0" Padding="12,2">
                     <StackPanel>
-                        <CheckBox IsChecked="{Binding DesktopShortcut}" Content="Create a Desktop shortcut" Padding="0" Margin="0,12" />
+                        <CheckBox IsChecked="{Binding DesktopShortcut}" Content="Create a Desktop shortcut" Padding="0" Margin="0,8" />
                         <Rectangle Height="1" Fill="{StaticResource Brush.Border}" />
-                        <CheckBox IsChecked="{Binding StartMenuShortcut}" Content="Add Downbound to the Start Menu" Margin="0,12" />
+                        <CheckBox IsChecked="{Binding StartMenuShortcut}" Content="Add Downbound to the Start Menu" Margin="0,8" />
                     </StackPanel>
                 </Border>
 
-                <TextBlock Style="{StaticResource Text.Label}" Text="OPTIONAL MEDIA SUPPORT" Margin="0,24,0,0" />
-                <Border Style="{StaticResource Card}" Margin="0,8,0,0" Padding="16,12">
+                <TextBlock Style="{StaticResource Text.Label}" Text="OPTIONAL MEDIA SUPPORT" Margin="0,16,0,0" />
+                <Border Style="{StaticResource Card}" Margin="0,6,0,0" Padding="12,8">
                     <StackPanel>
                         <CheckBox IsChecked="{Binding InstallMediaSupport}" Content="Install media downloading support (yt-dlp)" Padding="0" />
                         <TextBlock Style="{StaticResource Text.Caption}" Text="Enables video and media extraction from supported websites. You can also install it later from Downbound Settings." TextWrapping="Wrap" Margin="0,8,0,0" />
@@ -147,7 +147,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel>
-                <Border Width="164" Height="92" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
+                <Border Width="136" Height="76" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
                         Margin="0,0,0,8" Visibility="{Binding IsUninstallerFlow, Converter={StaticResource VisibleWhen}}"
                         AutomationProperties.Name="Animated Downbound uninstaller logo">
                     <v:AnimatedGifImage ResourceUri="pack://application:,,,/Assets/brand/downbound-logo-animation.gif"
@@ -161,7 +161,7 @@
             <!-- Live status + bar. Determinate only when a stage reports measured bytes. -->
             <StackPanel Grid.Row="1" Margin="0,22,0,0" AutomationProperties.LiveSetting="Polite">
                 <TextBlock Style="{StaticResource Text.Body}" Text="{Binding Status}" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <TextBlock Style="{StaticResource Text.Caption}" Text="{Binding StageCounter}" Margin="0,4,0,0" />
+                <Grid Margin="0,4,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Style="{StaticResource Text.Caption}" Text="{Binding StageCounter}" TextTrimming="CharacterEllipsis"/><TextBlock Grid.Column="1" Style="{StaticResource Text.Caption}" Text="{Binding CurrentStageElapsed}" Margin="12,0,0,0"/></Grid>
                 <ProgressBar Margin="0,10,0,0" Minimum="0" Maximum="100"
                              IsIndeterminate="{Binding IsIndeterminate}"
                              Value="{Binding Fraction, Mode=OneWay, Converter={StaticResource Percent}}"
@@ -241,8 +241,7 @@
                         <Button Style="{StaticResource Button.Primary}" Content="Close" Command="{Binding CloseCommand}" HorizontalAlignment="Right" IsDefault="True" MinWidth="120" />
                     </Grid>
                 </StackPanel>
-                <TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Visibility="{Binding HasError, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"
-                           Text="Please keep this window open. Press Esc to cancel." />
+                <Grid Visibility="{Binding HasError, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBlock Style="{StaticResource Text.Caption}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0" Text="Keep this window open. Press Esc to request cancellation."/><Button Grid.Column="1" Style="{StaticResource Button.Secondary}" Content="View _log" Command="{Binding OpenLogCommand}" HorizontalAlignment="Right"/></Grid>
             </Grid>
         </Grid>
     </DataTemplate>
@@ -278,7 +277,7 @@
             </Grid.RowDefinitions>
 
             <StackPanel>
-                <Border Width="164" Height="92" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
+                <Border Width="136" Height="76" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
                         Margin="0,0,0,8" AutomationProperties.Name="Animated Downbound logo">
                     <v:AnimatedGifImage ResourceUri="pack://application:,,,/Assets/brand/downbound-logo-animation.gif"
                                         Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -296,10 +295,10 @@
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="12" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource Card}" Padding="16,14">
+                    <Border Style="{StaticResource Card}" Padding="12,10">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Text.Label}" Text="WILL BE REMOVED" />
                             <ItemsControl ItemsSource="{Binding WillRemove}" Margin="0,8,0,0" Focusable="False">
@@ -311,7 +310,7 @@
                             </ItemsControl>
                         </StackPanel>
                     </Border>
-                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="16,14">
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="12,10">
                         <StackPanel>
                             <TextBlock Style="{StaticResource Text.Label}" Text="WILL BE KEPT" />
                             <ItemsControl ItemsSource="{Binding WillKeep}" Margin="0,8,0,0" Focusable="False">
@@ -355,7 +354,7 @@
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
-            <Border Width="164" Height="92" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
+            <Border Width="136" Height="76" Background="{StaticResource Brush.Background}" HorizontalAlignment="Left"
                     Margin="0,0,0,8" AutomationProperties.Name="Animated Downbound uninstaller logo">
                 <v:AnimatedGifImage ResourceUri="pack://application:,,,/Assets/brand/downbound-logo-animation.gif"
                                     Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"

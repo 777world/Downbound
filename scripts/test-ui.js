@@ -36,6 +36,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
     bypassCSP: true,
   });
   const page = await context.newPage();
+  await require("./compiled-preview-bridge").installCompiledPreviewBridge(page,base);
   const errors = [];
   let bridgeClient, chromiumClient;
   page.on("pageerror", (error) => errors.push(error.message));
@@ -666,7 +667,7 @@ const base = process.env.DOWNBOUND_PREVIEW_URL || "http://127.0.0.1:5173";
       Object.keys(themeCatalog).length,
     );
     await page
-      .getByRole("button", { name: "Apply Nord theme", exact: true })
+      .getByRole("button", { name: /^Nord Dark/ })
       .click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "nord");
     await page

@@ -3,7 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const os = require("node:os");
-const { withNativeNsis } = require("../scripts/windows/build-nsis");
+const { withNativeNsis, loadNsisResolver } = require("../scripts/windows/build-nsis");
+test("pinned electron-builder exposes the NSIS tool resolver", async () => {
+  assert.equal(typeof await loadNsisResolver(), "function");
+});
 test("pinned NSIS native compiler is staged without modifying its cache and cleaned after failure", async t => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-nsis-test-"));
   t.after(() => fs.rm(dir, { recursive: true, force: true }));

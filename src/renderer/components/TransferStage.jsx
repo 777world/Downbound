@@ -1,52 +1,84 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/useI18n";
 import useUIStore from "../stores/useUIStore";
+import { bytes, duration } from "../utils/format";
+import {
+  transferStage,
+  stageElapsedSeconds,
+  transferIndicators,
+  mergeProgress,
+} from "../utils/transfer-stage.mjs";
 
 export default function TransferStage({ item }) {
   const { t } = useI18n();
-  const [lastActivity, setLastActivity] = useState(Date.now());
-  const [now, setNow] = useState(Date.now());
-  useEffect(
-    () => setLastActivity(Date.now()),
-    [item.downloadedSize, item.status, item.stage, item.stageProgress],
-  );
-  const running = ["connecting", "downloading", "processing"].includes(
+  const lastActivity = useRef(Date.now());
+  const [now, setNow] = useState(() => Date.now());
+  // Any real transfer or processing update counts as activity. Indeterminate
+  // FFmpeg merging still updates processedSeconds/outputBytes, while seeders
+  // update upload fields.
+  const activityKey = [
     item.status,
-  );
+    item.downloadedSize ?? "",
+    item.totalSize ?? "",
+    item.stage ?? "",
+    item.stageProgress ?? "",
+    item.processedSeconds ?? "",
+    item.outputBytes ?? "",
+    item.recordedSeconds ?? "",
+    item.peers ?? "",
+    item.seedRemaining ?? "",
+  ].join("|");
+  useEffect(() => {
+    lastActivity.current = Date.now();
+  }, [activityKey]);
+  const status = item.status;
+  const running = ["connecting", "downloading", "processing"].includes(status);
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => setNow(Date.now()), 5000);
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [running]);
-  const phase =
-    (item.status === "processing" ? item.stage : null) ||
-    (item.status === "connecting" && item.kind === "torrent"
-      ? "peers"
-      : item.status);
-  const stalled =
-    running && now - lastActivity > 45000 && item.status !== "processing";
-  const noPeers = item.kind === "torrent" && !(item.peers > 0) && running;
-  const showElapsed =
-    item.status === "connecting" && Number.isFinite(item.metadataElapsed);
-  const showProgress =
-    item.status === "processing" && Number.isFinite(item.stageProgress);
-  const showPhase = noPeers || phase !== item.status || showElapsed;
-  if (!showPhase && !showProgress && !stalled) return null;
+  const { processing, slow, stalled, noPeers } = transferIndicators(item, {
+    now,
+    lastActivity: lastActivity.current,
+  });
+  const stage = transferStage(item);
+  const showConnectElapsed =
+    status === "connecting" && Number.isFinite(item.metadataElapsed);
+  const elapsed = processing ? stageElapsedSeconds(item, now) : null;
+  const elapsedText =
+    elapsed !== null
+      ? t("workflow.elapsed", { time: duration(elapsed) })
+      : null;
+  const mergeActivity = mergeProgress(item);
+  const mergeProgressText = mergeActivity
+    ? t("workflow.mergeProgress", {
+        time: duration(mergeActivity.processedSeconds),
+        size: bytes(mergeActivity.outputBytes),
+      })
+    : null;
+  const showStage =
+    stage &&
+    (processing || noPeers || stage !== status || showConnectElapsed);
+  if (!showStage && !slow && !stalled && !noPeers && elapsedText === null)
+    return null;
   return (
     <div className="transfer-stage">
-      {showPhase && (
+      {showStage && (
         <span>
-          {t(`workflow.stage.${noPeers ? "peers" : phase}`)}
-          {showElapsed ? ` · ${item.metadataElapsed}s / 180s` : ""}
+          {t(`workflow.stage.${stage}`)}
+          {elapsedText ? ` · ${elapsedText}` : ""}
+          {showConnectElapsed ? ` · ${item.metadataElapsed}s / 180s` : ""}
         </span>
       )}
-      {showProgress && (
-        <progress
-          max="100"
-          value={item.stageProgress}
-          aria-label={t(`workflow.stage.${phase}`)}
-        />
+      {elapsedText && !showStage && (
+        <span className="transfer-elapsed">{elapsedText}</span>
       )}
+      {mergeProgressText && (
+        <span className="merge-activity">{mergeProgressText}</span>
+      )}
+      {slow && <span className="transfer-slow">{t("workflow.slow")}</span>}
       {(stalled || noPeers) && (
         <button
           type="button"

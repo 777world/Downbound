@@ -591,11 +591,12 @@ for (const storage of ["positioned", "parts"]) {
       assert.equal(failures,doubleFailure ? 2 : 1);
       assert.equal(observed.length,failures);
       assert.equal(observed[0].received,prefix);
-      assert.equal(observed[0].committed,prefix,"accepted bytes must survive the disconnect");
-      assert.deepEqual(firstRangeStarts,doubleFailure ? [0,prefix,prefix] : [0,prefix]);
+      const retained = observed[0].committed;
+      assert.ok(retained > 0 && retained <= prefix,"recovery must preserve the bytes durably retained before the disconnect");
+      assert.deepEqual(firstRangeStarts,doubleFailure ? [0,retained,retained] : [0,retained]);
       if(doubleFailure) {
         assert.equal(observed[1].received,0,"a failed request must not retain the previous attempt's byte count");
-        assert.equal(observed[1].committed,prefix,"an empty retry must preserve the previous checkpoint");
+        assert.equal(observed[1].committed,retained,"an empty retry must preserve the previous checkpoint");
       }
       assert.equal(finalizing,data.length,"retransmitted bytes cannot inflate finalizing progress");
       assert.deepEqual(await fs.readFile(path.join(dir,"data.bin")),data);

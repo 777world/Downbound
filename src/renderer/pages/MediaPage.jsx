@@ -1,6 +1,7 @@
+import MediaComparison from "../components/MediaComparison";
 import VideoPreview from "../components/VideoPreview";
 import ExportOptions from "../components/ExportOptions";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LuAudioLines,
   LuFilm,
@@ -24,10 +25,11 @@ import {
   Field,
   FolderField,
   IconButton,
-  PageHeader,
   Select,
 } from "../components/ui";
 import MediaMetadata from "../components/MediaMetadata";
+import MediaArtwork from "../components/MediaArtwork";
+import { navigateTabs } from "../utils/navigate-tabs.mjs";
 import DownloadQueueSelect from "../components/DownloadQueueSelect";
 import MediaToolsCard from "../components/MediaToolsCard";
 import VideoSegmentSelector from "../components/VideoSegmentSelector";
@@ -36,6 +38,7 @@ import useSettingsStore from "../stores/useSettingsStore";
 import useUIStore from "../stores/useUIStore";
 import { bytes, duration } from "../utils/format";
 import { choosePlaylistFormat } from "../utils/playlist-formats.mjs";
+import { applyPlaylistSelection, filterPlaylistEntries, normalizePlaylistQuality, selectedPlaylistEntries, playlistQualities } from "../features/media/playlist-selection.mts";
 import { mediaRecoveryFor } from "../utils/media-recovery.mjs";
 import { captureForPost } from "../utils/playback-capture.mjs";
 import { isArchiveItem, isPeerTubeItem, commonsFileTitle, redditManifestIdentity } from "../utils/link-intake.mjs";
@@ -92,9 +95,7 @@ export default function MediaPage({
   const [playlist, setPlaylist] = useState(null),
     [playlistSelection, setPlaylistSelection] = useState(() => new Set()),
     [playlistQuality, setPlaylistQuality] = useState(() =>
-      settings.mediaPreferences?.height
-        ? String(settings.mediaPreferences.height)
-        : "highest",
+      normalizePlaylistQuality(settings.mediaPreferences?.height),
     ),
     [playlistFormat, setPlaylistFormat] = useState("video"),
     [playlistBusy, setPlaylistBusy] = useState(false),
@@ -111,27 +112,28 @@ export default function MediaPage({
       }),
     [],
   );
-  const playlistGetKey = useCallback((item) => item.url, []);
+  const [playlistQuery, setPlaylistQuery] = useState("");
+  useEffect(() => setPlaylistQuery(""), [playlist]);
+  const playlistRows = useMemo(() => filterPlaylistEntries(playlist?.entries ?? [], playlistQuery), [playlist, playlistQuery]);
+  const playlistGetKey = useCallback((item) => item.index, []);
+  const playlistFiltered = Boolean(playlistQuery.trim());
+  const updatePlaylistSelection = (action) => setPlaylistSelection(old => applyPlaylistSelection(old, playlistRows, action));
   const renderPlaylistEntry = useCallback(
-    (entry, index) => (
-      <label className="playlist-row">
+    (entry) => (
+      <label className={"playlist-row" + (playlistSelection.has(entry.index) ? " is-selected" : "")}>
         <input
           type="checkbox"
-          checked={playlistSelection.has(index)}
+          checked={playlistSelection.has(entry.index)}
+          disabled={playlistBusy}
           onChange={() =>
-            setPlaylistSelection((old) => {
-              const next = new Set(old);
-              if (next.has(index)) next.delete(index);
-              else next.add(index);
-              return next;
-            })
+            setPlaylistSelection(old => applyPlaylistSelection(old, [entry], "invert"))
           }
         />
-        <span>{entry.title}</span>
+        <span title={entry.title}>{entry.title}</span>
         <small>{entry.duration ? duration(entry.duration) : ""}</small>
       </label>
     ),
-    [playlistSelection],
+    [playlistSelection, playlistBusy],
   );
   useEffect(
     () =>
@@ -345,9 +347,7 @@ export default function MediaPage({
     setPlaylistBusy(true);
     setPlaylistFailures([]);
     setError("");
-    const selectedEntries = [...playlistSelection].map(
-      (index) => playlist.entries[index],
-    );
+    const selectedEntries = selectedPlaylistEntries(playlist.entries, playlistSelection);
     const total = selectedEntries.length;
     setPlaylistProgress({ phase: "queuing", count: 0, total });
     let queued = 0;
@@ -481,7 +481,7 @@ export default function MediaPage({
       item?.originalAudio && t("media.originalAudio"),
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(" Â· ");
   const presets =
     result?.formats.length > 1 && group === "video" && !partialSegment
       ? ["best", "compatible", "small"]
@@ -712,7 +712,11 @@ export default function MediaPage({
   );
   return (
     <div className="page media-page">
-      <PageHeader title={t("media.title")}>
+      <h1 className="visually-hidden">{t("media.title")}</h1>
+      <form className="media-search-panel" onSubmit={analyze}>
+        <div className="field">
+          <div className="media-intake-heading">
+            <label htmlFor="media-url">{t("media.pageLabel")}</label>
         <span className={`engine-label ${tools.ytdlp ? "ready" : "optional"}`} role="status">
           <span className="status-dot" />
           {tools.ytdlp
@@ -721,21 +725,7 @@ export default function MediaPage({
               ? t("media.toolsCard.preparing")
               : t("media.engineMissing")}
         </span>
-      </PageHeader>
-      {!tools.ytdlp && (
-        <>
-          <MediaToolsCard
-            autoInstall={autoInstall}
-            onBusyChange={setMediaToolsBusy}
-            onInstalled={(status) =>
-              onToolsChanged?.({ ...tools, ytdlp: status.available === true })
-            }
-          />
-
-        </>
-      )}
-      <form className="media-search-panel" onSubmit={analyze}>
-        <Field label={t("media.pageLabel")} id="media-url">
+          </div>
           <div className="media-search">
             <LuLink />
             <div className="media-field">
@@ -783,11 +773,23 @@ export default function MediaPage({
               {t("media.loadPlaylist")}
             </Button>
           </div>
-        </Field>
+        </div>
         <div className="media-search-note">
           <span>{t("media.disclaimer")}</span>
         </div>
       </form>
+      {!tools.ytdlp && (
+        <>
+          <MediaToolsCard
+            autoInstall={autoInstall}
+            onBusyChange={setMediaToolsBusy}
+            onInstalled={(status) =>
+              onToolsChanged?.({ ...tools, ytdlp: status.available === true })
+            }
+          />
+
+        </>
+      )}
       {error && <ErrorBanner>{error}</ErrorBanner>}
       {error && mediaRecovery && (
         <section className="media-recovery" role="status" aria-live="polite">
@@ -839,40 +841,34 @@ export default function MediaPage({
             </Button>
           </div>
           <div className="playlist-toolbar">
+            <div className="playlist-selection-controls">
             <Button
               variant="ghost"
-              onClick={() =>
-                setPlaylistSelection(
-                  new Set(playlist.entries.map((_, index) => index)),
-                )
-              }
+              disabled={playlistBusy || !playlistRows.length}
+              onClick={() => updatePlaylistSelection("select")}
             >
-              {t("media.selectAll")}
+              {t(playlistFiltered ? "media.selectResults" : "media.selectAll")}
             </Button>
             <Button
               variant="ghost"
-              onClick={() => setPlaylistSelection(new Set())}
+              disabled={playlistBusy || !playlistRows.length}
+              onClick={() => updatePlaylistSelection("deselect")}
             >
-              {t("media.deselectAll")}
+              {t(playlistFiltered ? "media.deselectResults" : "media.deselectAll")}
             </Button>
             <Button
               variant="ghost"
-              onClick={() =>
-                setPlaylistSelection(
-                  (old) =>
-                    new Set(
-                      playlist.entries
-                        .map((_, index) => (!old.has(index) ? index : null))
-                        .filter((index) => index !== null),
-                    ),
-                )
-              }
+              disabled={playlistBusy || !playlistRows.length}
+              onClick={() => updatePlaylistSelection("invert")}
             >
-              {t("media.invertSelection")}
+              {t(playlistFiltered ? "media.invertResults" : "media.invertSelection")}
             </Button>
+            </div>
+            <div className="playlist-format-controls">
             <label>
               {t("media.playlistFormat")}
               <Select
+                disabled={playlistBusy}
                 value={playlistFormat}
                 onChange={(event) => setPlaylistFormat(event.target.value)}
               >
@@ -887,15 +883,18 @@ export default function MediaPage({
             <label>
               {t("media.applyQuality")}{" "}
               <Select
+                disabled={playlistBusy || ["audio", "m4a", "opus"].includes(playlistFormat)}
                 value={playlistQuality}
                 onChange={(event) => setPlaylistQuality(event.target.value)}
               >
-                <option value="1080">1080p</option>
-                <option value="720">720p</option>
-                <option value="480">480p</option>
-                <option value="highest">{t("media.playlistHighest")}</option>
+                {playlistQualities.map(quality => (
+                  <option key={quality} value={quality}>
+                    {quality === "highest" ? t("media.playlistHighest") : quality + "p"}
+                  </option>
+                ))}
               </Select>
             </label>
+            </div>
           </div>
           {!!playlistFailures.length && (
             <ul className="playlist-errors">
@@ -906,13 +905,18 @@ export default function MediaPage({
               ))}
             </ul>
           )}
-          <VirtualList
-            items={playlist.entries}
+          <div className="playlist-list-tools">
+            <div className="playlist-search"><LuSearch aria-hidden="true" /><input type="search" aria-label={t("media.searchPlaylist")} placeholder={t("media.searchPlaylist")} value={playlistQuery} onChange={event => setPlaylistQuery(event.target.value)} /></div>
+            {playlistFiltered && <span role="status">{t("media.playlistVisible", { shown: playlistRows.length, total: playlist.entries.length })}</span>}
+          </div>
+          {playlistRows.length ? <VirtualList
+            key={playlistQuery}
+            items={playlistRows}
             getKey={playlistGetKey}
             estimate={54}
             className="playlist-list"
             renderItem={renderPlaylistEntry}
-          />
+          /> : <p className="playlist-no-results">{t("media.playlistNoMatches")}</p>}
         </section>
       )}
       {captured && (
@@ -928,7 +932,7 @@ export default function MediaPage({
               for full format analysis.
             </span>
             <small>
-              Current playback quality only · Other qualities load separately ·
+              Current playback quality only Â· Other qualities load separately Â·
               The stream may expire.
             </small>
           </div>
@@ -976,7 +980,7 @@ export default function MediaPage({
               : t("media.loadingText")}
           </p>
           <span>
-            {t("media.loadingNote")} · {analysisElapsed}s
+            {t("media.loadingNote")} Â· {analysisElapsed}s
           </span>
           <Button variant="ghost" onClick={cancelAnalysis}>
             {t("media.cancelAnalysis")}
@@ -986,25 +990,11 @@ export default function MediaPage({
       {!busy && result && (
         <section className="media-result">
           <div className="media-result-header">
-            {result.thumbnail ? (
-              <img
-                className="media-thumbnail"
-                src={result.thumbnail}
-                alt={t("media.previewAlt")}
-                decoding="async"
-                onError={(event) => {
-                  event.currentTarget.hidden = true;
-                }}
-              />
-            ) : (
-              <div className="media-thumbnail fallback">
-                <LuFilm />
-              </div>
-            )}
+            <MediaArtwork key={result.thumbnail || "no-artwork"} src={result.thumbnail} alt={t("media.previewAlt")} className="media-thumbnail" />
             <div>
               <span className="eyebrow">
                 {result.extractor || t("media.source")}{" "}
-                {result.duration ? `· ${duration(result.duration)}` : ""}
+                {result.duration ? `Â· ${duration(result.duration)}` : ""}
               </span>
               <h2>{result.title}</h2>
             </div>
@@ -1013,6 +1003,7 @@ export default function MediaPage({
             className="media-section-tabs"
             role="tablist"
             aria-label={t("media.toolsLabel")}
+            onKeyDown={navigateTabs}
           >
             {[
               ["media", LuFilm, "media.tab.media", result.formats.length],
@@ -1042,6 +1033,9 @@ export default function MediaPage({
                   key={id}
                   role="tab"
                   aria-selected={section === id}
+                  id={"media-tab-" + id}
+                  aria-controls={"media-panel-" + id}
+                  tabIndex={section === id ? 0 : -1}
                   onClick={() => setSection(id)}
                 >
                   <Icon />
@@ -1050,13 +1044,15 @@ export default function MediaPage({
                 </button>
               ))}
           </div>
+          {["media","thumbnails","description","tags","subtitles"].filter(id => id !== section).map(id => <div key={id} id={"media-panel-" + id} hidden />)}
+          <div id={"media-panel-" + section} role="tabpanel" aria-labelledby={"media-tab-" + section} tabIndex={0}>
           {section === "media" && !editorOpen && (
             <div className="media-result-body">
               <div className="format-panel">
                 {new Set(result.formats.map((item) => item.group)).size > 1 && (
                   <div
                     className="format-tabs"
-                    role="tablist"
+                    role="group"
                     aria-label={t("media.formatTypeLabel")}
                   >
                     {[
@@ -1064,8 +1060,7 @@ export default function MediaPage({
                       ["audio", LuAudioLines, "media.audioOnly"],
                     ].map(([key, Icon, labelKey]) => (
                       <button
-                        role="tab"
-                        aria-selected={group === key}
+                        aria-pressed={group === key}
                         key={key}
                         onClick={() => {
                           if (group === key) return;
@@ -1143,6 +1138,7 @@ export default function MediaPage({
                     )}
                   </div>
                 )}
+                <MediaComparison key={result.analysisId+":"+group} formats={formatsInGroup} selected={selected} ffmpeg={result.tools.ffmpeg} onSelect={id=>{setSelected(id);setPreset("");}} />
                 <div className="format-heading">
                   <span>{t("media.qualityFormat")}</span>
                   <span>{t("media.size")}</span>
@@ -1217,12 +1213,12 @@ export default function MediaPage({
                                     : t("media.audioStream"),
                             ]
                               .filter(Boolean)
-                              .join(" · ")}
+                              .join(" Â· ")}
                           </span>
                         </div>
                         <span className="format-size">
                           {item.filesize
-                            ? `${item.approximateSize ? "≈ " : ""}${bytes(item.filesize)}`
+                            ? `${item.approximateSize ? "â‰ˆ " : ""}${bytes(item.filesize)}`
                             : t("media.unknownSize")}
                           {item.mergeAudio && item.filesize ? (
                             <small>{t("media.plusAudio")}</small>
@@ -1279,9 +1275,9 @@ export default function MediaPage({
                             ? t("media.included")
                             : format?.audioUnknown
                               ? t("media.audioNotReported")
-                              : "—"}
+                              : "â€”"}
                         {audioLabel(selectedAudio) && (
-                          <small> · {audioLabel(selectedAudio)}</small>
+                          <small> Â· {audioLabel(selectedAudio)}</small>
                         )}
                       </dd>
                     </div>
@@ -1292,7 +1288,7 @@ export default function MediaPage({
                           {[format?.vcodec, selectedAudio?.acodec]
                             .filter(Boolean)
                             .map((codec) => codec.split(".")[0])
-                            .join(" · ")}
+                            .join(" Â· ")}
                         </dd>
                       </div>
                     )}
@@ -1300,7 +1296,7 @@ export default function MediaPage({
                       <dt>{t("media.fileSize")}</dt>
                       <dd>
                         {format?.filesize
-                          ? `${format.approximateSize ? "≈ " : ""}${bytes(format.filesize)}${format.mergeAudio ? ` ${t("media.plusAudio")}` : ""}`
+                          ? `${format.approximateSize ? "â‰ˆ " : ""}${bytes(format.filesize)}${format.mergeAudio ? ` ${t("media.plusAudio")}` : ""}`
                           : t("common.notProvided")}
                       </dd>
                     </div>
@@ -1323,7 +1319,7 @@ export default function MediaPage({
                         : t("media.segment.durationUnavailable")}
                     </div>
                   )}
-                  {group === "video" &&
+                  {!result.directDownloadOnly && group === "video" &&
                     result.duration >= 1 &&
                     !result.live &&
                     !result.tools.ffmpeg && (
@@ -1386,7 +1382,7 @@ export default function MediaPage({
                   onClick={() => setClips(current => [...current, {...segment}])}>{t("trim.addClip")}</Button>
                 {clips.map((clip, index) => (
                   <div className="clip-batch-row" key={clip.start + ":" + clip.end}>
-                    <bdi>{index+1}. {clip.start.toFixed(3)} s — {clip.end.toFixed(3)} s</bdi>
+                    <bdi>{index+1}. {clip.start.toFixed(3)} s â€” {clip.end.toFixed(3)} s</bdi>
                     <div className="workflow-actions">
                       <Button disabled={adding || index===0} onClick={() => setClips(current => {
                         const next = [...current]; [next[index-1],next[index]]=[next[index],next[index-1]]; return next;
@@ -1432,35 +1428,12 @@ export default function MediaPage({
               onError={setError}
             />
           )}
+          </div>
         </section>
       )}
       {!busy && !result && !error && (
-        <div className="media-intro">
-          <div className="media-intro-icon">
-            <LuFilm />
-            <LuAudioLines />
-          </div>
-          <h2>{t("media.introTitle")}</h2>
-          <p>{t("media.introDescription")}</p>
-          <div className="media-capabilities">
-            <span>
-              <LuCheck />
-              {t("media.capVideoAudio")}
-            </span>
-            <span>
-              <LuCheck />
-              {t("media.capAudioOnly")}
-            </span>
-            <span>
-              <LuCheck />
-              {t("media.capProgress")}
-            </span>
-          </div>
-          <p className="media-limit-note">
-            {t("media.availabilityNote")}
-            <br />
-            {t("media.privateNote")}
-          </p>
+        <div className="media-idle-note">
+          <p>{t("media.availabilityNote")} {t("media.privateNote")}</p>
         </div>
       )}
     </div>

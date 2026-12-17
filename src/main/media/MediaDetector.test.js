@@ -39,6 +39,34 @@ test("MediaDetector overlaps tool availability with media metadata extraction", 
   assert.equal(result.title, "Example video");
 });
 
+test("media selections carry the analyzed duration into merge progress", () => {
+  const detector = new MediaDetector({ wrapper: {} });
+  detector.analyses.set("duration-analysis", {
+    createdAt: Date.now(),
+    originalUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+    title: "Example video",
+    duration: 42,
+    live: false,
+    extractor: "YouTube",
+    formats: [
+      {
+        formatId: "137",
+        group: "video",
+        ext: "mp4",
+        mergeAudio: true,
+        quality: "1080p",
+        formatHeight: 1080,
+      },
+    ],
+  });
+
+  const selection = detector.selection({
+    analysisId: "duration-analysis",
+    formatId: "137",
+  });
+  assert.equal(selection.media.duration, 42);
+});
+
 test("warm progressive formats bypass extraction and keep signed URLs private", async () => {
   const detector = new MediaDetector({
     wrapper: {
@@ -86,20 +114,30 @@ test("warm progressive formats bypass extraction and keep signed URLs private", 
 });
 
 test("captured HLS and DASH expose native adaptive formats without probing yt-dlp", async (t) => {
-  const binPath = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-adaptive-tools-"));
+  const binPath = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-adaptive-tools-"),
+  );
   t.after(() => fs.rm(binPath, { recursive: true, force: true }));
-  await fs.writeFile(path.join(binPath, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"), "test tool");
+  await fs.writeFile(
+    path.join(binPath, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg"),
+    "test tool",
+  );
   const detector = new MediaDetector({
     binPath,
     wrapper: {
-      getFormats() { throw new Error("Adaptive social media must not use yt-dlp."); },
-      availability() { throw new Error("Adaptive capture must not probe yt-dlp."); },
+      getFormats() {
+        throw new Error("Adaptive social media must not use yt-dlp.");
+      },
+      availability() {
+        throw new Error("Adaptive capture must not probe yt-dlp.");
+      },
     },
   });
   const captures = [
     {
       postUrl: "https://www.instagram.com/reel/AbC123/",
-      streamUrl: "https://scontent.cdninstagram.com/reel/master.m3u8?token=private",
+      streamUrl:
+        "https://scontent.cdninstagram.com/reel/master.m3u8?token=private",
       mimeType: "application/vnd.apple.mpegurl",
       sourceType: "hls",
       captureId: "123e4567-e89b-12d3-a456-426614174011",
@@ -355,50 +393,141 @@ test("YouTube retains playlist extraction and youtu.be support", async () => {
   );
 });
 
-test("ordered clip intake validates the entire batch before adding separate jobs and reports partial failures",async()=>{
-  const { MediaDetector }=require("./MediaDetector");
-  const { queueMediaClips }=require("./queue-media-clips");
-  const detector=new MediaDetector({wrapper:{}});
-  detector.analyses.set("clip-analysis",{
-    createdAt:Date.now(),originalUrl:"https://www.youtube.com/watch?v=abcdefghijk",
-    title:"Example",extractor:"YouTube",duration:30,live:false,
-    formats:[{formatId:"v",group:"video",hasVideo:true,ext:"mp4",filesize:30000,quality:"720p",protocol:"https"}],
-    subtitles:[{id:"en",language:"en",name:"English",formats:["vtt","srt"],sources:{}}]
+test("ordered clip intake validates the entire batch before adding separate jobs and reports partial failures", async () => {
+  const { MediaDetector } = require("./MediaDetector");
+  const { queueMediaClips } = require("./queue-media-clips");
+  const detector = new MediaDetector({ wrapper: {} });
+  detector.analyses.set("clip-analysis", {
+    createdAt: Date.now(),
+    originalUrl: "https://www.youtube.com/watch?v=abcdefghijk",
+    title: "Example",
+    extractor: "YouTube",
+    duration: 30,
+    live: false,
+    formats: [
+      {
+        formatId: "v",
+        group: "video",
+        hasVideo: true,
+        ext: "mp4",
+        filesize: 30000,
+        quality: "720p",
+        protocol: "https",
+      },
+    ],
+    subtitles: [
+      {
+        id: "en",
+        language: "en",
+        name: "English",
+        formats: ["vtt", "srt"],
+        sources: {},
+      },
+    ],
   });
-  const calls=[];
-  const manager={async addMedia(plan){calls.push(plan);if(plan.media.segment.start===10)throw new Error("Duplicate");return "clip-"+calls.length;}};
-  const base={analysisId:"clip-analysis",formatId:"v",queueId:"clips",priority:"high",exportOptions:{mode:"precise",container:"mp4"}};
-  const valid=[{start:20,end:25},{start:10,end:12},{start:1,end:2}];
-  for(const segments of [[],[valid[0],valid[0]],[valid[0],{start:1,end:40}],[{start:0,end:30}],[{start:"1",end:2}],Array.from({length:21},(_,i)=>({start:i,end:i+1}))])
-    await assert.rejects(queueMediaClips(detector,manager,{...base,segments}));
-  await assert.rejects(queueMediaClips(detector,manager,{...base,segments:valid,subtitle:{languageId:"en",format:"txt"}}),/SRT or VTT/);
-  assert.equal(calls.length,0);
-  const results=await queueMediaClips(detector,manager,{...base,segments:valid,subtitle:{languageId:"en",format:"vtt",allowWithoutCaptions:true}});
-  assert.deepEqual(results,[{index:0,ok:true,id:"clip-1"},{index:1,ok:false,error:"Duplicate"},{index:2,ok:true,id:"clip-3"}]);
-  assert.deepEqual(calls.map(plan=>plan.media.segment),valid);
-  assert.deepEqual(calls.map(plan=>plan.queueId),["clips","clips","clips"]);
-  assert.ok(calls.every(plan=>plan.media.segmentSubtitle.allowWithoutCaptions && plan.media.requestedContainer==="mp4"));
+  const calls = [];
+  const manager = {
+    async addMedia(plan) {
+      calls.push(plan);
+      if (plan.media.segment.start === 10) throw new Error("Duplicate");
+      return "clip-" + calls.length;
+    },
+  };
+  const base = {
+    analysisId: "clip-analysis",
+    formatId: "v",
+    queueId: "clips",
+    priority: "high",
+    exportOptions: { mode: "precise", container: "mp4" },
+  };
+  const valid = [
+    { start: 20, end: 25 },
+    { start: 10, end: 12 },
+    { start: 1, end: 2 },
+  ];
+  for (const segments of [
+    [],
+    [valid[0], valid[0]],
+    [valid[0], { start: 1, end: 40 }],
+    [{ start: 0, end: 30 }],
+    [{ start: "1", end: 2 }],
+    Array.from({ length: 21 }, (_, i) => ({ start: i, end: i + 1 })),
+  ])
+    await assert.rejects(
+      queueMediaClips(detector, manager, { ...base, segments }),
+    );
+  await assert.rejects(
+    queueMediaClips(detector, manager, {
+      ...base,
+      segments: valid,
+      subtitle: { languageId: "en", format: "txt" },
+    }),
+    /SRT or VTT/,
+  );
+  assert.equal(calls.length, 0);
+  const results = await queueMediaClips(detector, manager, {
+    ...base,
+    segments: valid,
+    subtitle: { languageId: "en", format: "vtt", allowWithoutCaptions: true },
+  });
+  assert.deepEqual(results, [
+    { index: 0, ok: true, id: "clip-1" },
+    { index: 1, ok: false, error: "Duplicate" },
+    { index: 2, ok: true, id: "clip-3" },
+  ]);
+  assert.deepEqual(
+    calls.map((plan) => plan.media.segment),
+    valid,
+  );
+  assert.deepEqual(
+    calls.map((plan) => plan.queueId),
+    ["clips", "clips", "clips"],
+  );
+  assert.ok(
+    calls.every(
+      (plan) =>
+        plan.media.segmentSubtitle.allowWithoutCaptions &&
+        plan.media.requestedContainer === "mp4",
+    ),
+  );
 });
 
 test("provider readiness checks tools and live browser status without fabricating extraction results", async () => {
   let tools = { ytdlp: false, ffmpeg: false };
-  const detector = new MediaDetector({ wrapper: { availability: async () => tools } });
+  const detector = new MediaDetector({
+    wrapper: { availability: async () => tools },
+  });
   try {
     const initial = await detector.checkProviderStatus();
     assert.equal(initial.length, 10);
-    const find = (rows, id) => rows.find(row => row.id === id);
+    const find = (rows, id) => rows.find((row) => row.id === id);
     assert.equal(find(initial, "youtube").readiness.state, "tools-required");
-    assert.equal(find(initial, "tiktok").readiness.state, "browser-session-required");
+    assert.equal(
+      find(initial, "tiktok").readiness.state,
+      "browser-session-required",
+    );
     assert.equal(find(initial, "reddit").readiness.state, "tools-required");
-    assert.equal(find(initial, "internet-archive").readiness.state, "checked-on-use");
-    assert.ok(initial.every(row => row.health.state === "not-checked" && row.readiness.checkedAt > 0));
+    assert.equal(
+      find(initial, "internet-archive").readiness.state,
+      "checked-on-use",
+    );
+    assert.ok(
+      initial.every(
+        (row) =>
+          row.health.state === "not-checked" && row.readiness.checkedAt > 0,
+      ),
+    );
     tools = { ytdlp: true, ffmpeg: true };
     detector.providers.recordSuccess("internet-archive");
-    const current = await detector.checkProviderStatus({ browserConnected: true });
+    const current = await detector.checkProviderStatus({
+      browserConnected: true,
+    });
     assert.equal(find(current, "youtube").readiness.state, "tools-ready");
     assert.equal(find(current, "tiktok").readiness.state, "browser-connected");
     assert.equal(find(current, "reddit").readiness.state, "checked-on-use");
     assert.equal(find(current, "internet-archive").health.state, "healthy");
     assert.equal(find(current, "youtube").health.state, "not-checked");
-  } finally { detector.captures.close(); }
+  } finally {
+    detector.captures.close();
+  }
 });

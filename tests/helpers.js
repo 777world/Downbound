@@ -3,8 +3,8 @@ const os = require("node:os");
 const path = require("node:path");
 const http = require("node:http");
 const https = require("node:https");
-const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
 // Test-only resolver: validate the executable rather than assuming a Git layout.
 function resolveOpenSSL({platform=process.platform,env=process.env,execute=execFileSync}={}) {
   const candidates=[];
@@ -27,6 +27,33 @@ async function temporary(t, prefix = "downbound-") {
   const folder = await fs.mkdtemp(path.join(os.tmpdir(), prefix));
   t.after(() => fs.rm(folder, { recursive: true, force: true }));
   return folder;
+}
+async function createTestCertificate({
+  commonName = "localhost",
+  ips = ["127.0.0.1"],
+  dnsNames = [commonName],
+} = {}) {
+  const selfsigned = require("selfsigned");
+  const altNames = [
+    ...dnsNames.map((value) => ({ type: 2, value })),
+    ...ips.map((ip) => ({ type: 7, ip })),
+  ];
+  const pems = await selfsigned.generate(
+    [{ name: "commonName", value: commonName }],
+    {
+      keySize: 2048,
+      algorithm: "sha256",
+      notBeforeDate: new Date(Date.now() - 60_000),
+      notAfterDate: new Date(Date.now() + 24 * 60 * 60 * 1000),
+      extensions: [
+        { name: "basicConstraints", cA: false },
+        { name: "keyUsage", digitalSignature: true, keyEncipherment: true },
+        { name: "extKeyUsage", serverAuth: true, clientAuth: true },
+        { name: "subjectAltName", altNames },
+      ],
+    },
+  );
+  return { key: Buffer.from(pems.private), cert: Buffer.from(pems.cert) };
 }
 async function waitFor(predicate, timeout = 15000, description = "condition") {
   const start = Date.now();
@@ -177,31 +204,7 @@ async function fixtureServer(
   };
   let cert, key;
   if (tls) {
-    const folder = await temporary(t, "downbound-tls-");
-    const openssl = resolveOpenSSL();
-    execFileSync(
-      openssl,
-      [
-        "req",
-        "-x509",
-        "-newkey",
-        "rsa:2048",
-        "-nodes",
-        "-keyout",
-        path.join(folder, "key.pem"),
-        "-out",
-        path.join(folder, "cert.pem"),
-        "-days",
-        "1",
-        "-subj",
-        "/CN=127.0.0.1",
-        "-addext",
-        "subjectAltName=IP:127.0.0.1",
-      ],
-      { stdio: "ignore" },
-    );
-    cert = await fs.readFile(path.join(folder, "cert.pem"));
-    key = await fs.readFile(path.join(folder, "key.pem"));
+    ({ cert, key } = await createTestCertificate());
   }
   const server = tls
     ? https.createServer({ key, cert }, handle)
@@ -219,4 +222,11 @@ async function fixtureServer(
     cert,
   };
 }
-module.exports = { temporary, waitFor, checksum, fixtureServer, resolveOpenSSL };
+module.exports = {
+  temporary,
+  waitFor,
+  checksum,
+  fixtureServer,
+  createTestCertificate,
+  resolveOpenSSL,
+};

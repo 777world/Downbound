@@ -137,7 +137,7 @@ class BrowserDetector {
                   .match(/REG_SZ\s+(.+)/)?.[1]
                   ?.trim()
                   .replace(/^"|"$/g, "");
-                if (candidate && (await this.exists(candidate))) {
+                if (candidate && !(browser.id === "chrome" && browsers.some(other => other.id !== "chrome" && other.win.some(file => this.expand(file).toLowerCase() === candidate.toLowerCase()))) && (await this.exists(candidate))) {
                   executable = candidate;
                   break;
                 }

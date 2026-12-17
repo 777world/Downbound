@@ -1,0 +1,34 @@
+"use strict";
+const {app,BrowserWindow,ipcMain}=require("electron"),fs=require("node:fs"),path=require("node:path"),{pathToFileURL}=require("node:url");
+const {createProvider}=require("./dpapi-provider.cjs"),{openSession}=require("./persistent-pipe-client.cjs"),{readUnifiedLibrary,readUnifiedQueues}=require("../../src/main/supervisor/unified-library"),{installRendererSecurity,isTrustedRendererSender}=require("../../src/main/renderer-security"),{defaults}=require("../../src/main/settings/schema");
+const profile=path.resolve(process.argv[2]),report=path.resolve(process.argv[3]),root=path.dirname(report);app.setPath("userData",profile);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label){const deadline=Date.now()+10000;while(Date.now()<deadline){const v=await fn();if(v)return v;await sleep(80);}throw Error("Missing "+label);}
+let session,step="startup";
+app.whenReady().then(async()=>{
+ const cfg=JSON.parse(fs.readFileSync(path.join(root,"connection.json"),"utf8")),provider=createProvider(cfg.protection),clear=await provider.decryptStringAsync(fs.readFileSync(path.join(root,"connection.sealed")));
+ const key=Buffer.from(clear.result,"base64url");session=openSession(cfg,key);key.fill(0);await session.initialized;
+ const start=performance.now(),rows=await readUnifiedLibrary(session.request),queues=await readUnifiedQueues(session.request),syncMs=performance.now()-start;
+ if(rows.length!==3||!rows.every(r=>r.status==="completed")||new Set(rows.map(r=>r.kind)).size!==3||!queues.some(q=>q.id===cfg.queueId)||rows.filter(r=>r.queueId===cfg.queueId).length!==2)throw Error("Mixed data mismatch "+JSON.stringify(rows));
+ const settings={...defaults(path.join(profile,"unused-downloads")),firstRunCompleted:true,welcomeCompleted:true,clipboardMonitoring:false,theme:"graphite",notifications:false,completionSound:false},bridge={running:false,clients:0};
+ const win=new BrowserWindow({show:false,paintWhenInitiallyHidden:true,width:1320,height:860,webPreferences:{preload:path.resolve("src/main/preload.js"),sandbox:true,contextIsolation:true,nodeIntegration:false}});
+ const target=path.resolve("dist-renderer/index.html");installRendererSecurity(win.webContents,pathToFileURL(target).href);
+ const errors=[];win.webContents.on("console-message",(_e,d)=>{if(d.level==="error")errors.push(String(d.message).slice(0,250));});
+ const handlers={"app:bootstrap":()=>({version:require("../../package.json").version,platform:process.platform,desktop:true,settings,downloads:rows,bridge,pendingRequests:[],tools:{available:false},installMediaToolsOnLaunch:false,capabilities:{login:false,scheduledWake:false,dialogs:false,updates:false},update:{status:"unavailable"}}),"download:get-all":()=>rows,"browser:bridge-status":()=>bridge,"download-tags:list":()=>[],"download-queues:list":()=>queues};
+ for(const [name,fn] of Object.entries(handlers))ipcMain.handle(name,(event,...args)=>{if(!isTrustedRendererSender(event,win)||args.length)throw Error("Untrusted renderer");return fn();});
+ await win.loadFile(target);const execute=js=>win.webContents.executeJavaScript(js);
+ const visible=()=>execute("[...document.querySelectorAll('[data-download-row]')].map(e=>e.getAttribute('data-download-row')).sort()");
+ const ids=rows.map(r=>r.id).sort(),torrent=rows.find(r=>r.kind==="torrent").id;
+ step="all rows";await until(async()=>JSON.stringify(await visible())===JSON.stringify(ids),"all mixed rows");
+ const nav=word=>until(()=>execute("(()=>{const b=[...document.querySelectorAll('.nav-item')].find(x=>new RegExp("+JSON.stringify("^"+word+"$")+",'i').test(x.title));if(!b)return false;b.click();return true})()"),word+" tab");
+ step="torrent filter";await nav("Torrents?");await until(async()=>JSON.stringify(await visible())===JSON.stringify([torrent]),"torrent filter");
+ step="all filter";await nav("All downloads|Downloads|All");await until(async()=>JSON.stringify(await visible())===JSON.stringify(ids),"all rows again");
+ step="queue filter";
+ await until(()=>execute("(()=>{const e=[...document.querySelectorAll('select')].find(e=>[...e.options].some(o=>o.value==="+JSON.stringify(cfg.queueId)+"));if(!e)return false;Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(e,"+JSON.stringify(cfg.queueId)+");e.dispatchEvent(new Event('change',{bubbles:true}));return true})()"),"custom queue filter");
+ const selected=rows.filter(r=>r.queueId===cfg.queueId).map(r=>r.id).sort();await until(async()=>JSON.stringify(await visible())===JSON.stringify(selected),"custom queue rows");
+ fs.writeFileSync(report+".png",(await win.webContents.capturePage()).toPNG(),{flag:"wx"});
+ await session.close();session=null;
+ if(errors.length)throw Error("Renderer console errors: "+errors.join("; "));
+ fs.writeFileSync(report,JSON.stringify({rows:rows.map(r=>({id:r.id,kind:r.kind,status:r.status,queueId:r.queueId})),queueCount:queues.length,syncMs,customQueueFilter:true,torrentFilter:true,errors}),{flag:"wx"});app.exit(0);
+}).catch(async e=>{try{fs.writeFileSync(report+".error",step+": "+e.message);}catch{}await session?.close();app.exit(1);});
+setTimeout(()=>app.exit(2),45000).unref();

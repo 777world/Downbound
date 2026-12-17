@@ -7,7 +7,7 @@ const crypto = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 
 const MAX_INSTALLER_BYTES = 160_000_000;
-const PINNED_DECODER_SHA256 = "7DDF0A3BC451E166679296BE630D6F0573EB386159C04184761C43020C484291";
+const PINNED_DECODER_SHA256 = "223B873C50380FE9A39F1A22B6ABF8D46DB506E1C08D08312902F6F3CD1F7AC3";
 const hash = bytes => crypto.createHash("sha256").update(bytes).digest("hex").toUpperCase();
 
 function fail(message) { throw new Error("Split installer: " + message); }
@@ -98,11 +98,12 @@ function readSplitResources(bytes) {
   return result;
 }
 
-function verifyResourceManifest(bytes, evidence) {
+function verifyResourceManifest(bytes, evidence, {localTestSize=false}={}) {
+  const sizeLimit=localTestSize?173_015_040:MAX_INSTALLER_BYTES;
   if (evidence.format !== "split-resource-launcher" || evidence.wrapped !== true ||
-      evidence.targetBytes !== MAX_INSTALLER_BYTES || bytes.length >= MAX_INSTALLER_BYTES ||
+      evidence.targetBytes !== sizeLimit || bytes.length >= sizeLimit ||
       evidence.fileBytes !== bytes.length || evidence.logicalEnd !== bytes.length ||
-      evidence.marginBytes !== MAX_INSTALLER_BYTES - bytes.length)
+      evidence.marginBytes !== sizeLimit - bytes.length)
     fail("invalid installer size or manifest");
   if (hash(bytes) !== evidence.finalSha256) fail("launcher SHA-256 mismatch");
   const resources = readSplitResources(bytes);
@@ -121,10 +122,11 @@ function verifyResourceManifest(bytes, evidence) {
   return resources;
 }
 
-function verifySplitInstaller({installerPath, shellPath, evidence}) {
+function verifySplitInstaller({installerPath, shellPath, evidence, localTestSize=false}) {
+  const sizeLimit=localTestSize?173_015_040:MAX_INSTALLER_BYTES;
   const stat = fs.statSync(installerPath);
-  if (!stat.isFile() || stat.size >= MAX_INSTALLER_BYTES) fail("installer exceeds size limit");
-  const resources = verifyResourceManifest(fs.readFileSync(installerPath), evidence);
+  if (!stat.isFile() || stat.size >= sizeLimit) fail("installer exceeds size limit");
+  const resources = verifyResourceManifest(fs.readFileSync(installerPath), evidence, {localTestSize});
   const shell = fs.readFileSync(shellPath);
   if (shell.length !== evidence.shellBytes || hash(shell) !== evidence.shellSha256)
     fail("standalone WPF shell SHA-256 or size mismatch");

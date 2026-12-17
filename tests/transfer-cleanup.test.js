@@ -116,3 +116,27 @@ test("manual cleanup preserves every job-owned work folder so a retry cannot rac
     code: "ENOENT",
   });
 });
+
+test("startup cleanup projection preserves recovery decisions without exposing URLs or headers",async t=>{
+ const {Database}=require("../src/main/database/database");
+ const {DownloadsRepo}=require("../src/main/database/downloads-repo");
+ const root=await temporary(t);
+ const db=new Database(root);await db.initialize();
+ try{
+  const repo=new DownloadsRepo(db);
+  const rows=[
+   {id:"a",status:"failed",resumable:true,errorCode:"NETWORK_ERROR"},
+   {id:"b",status:"failed",kind:"torrent",errorCode:"CHECKSUM_MISMATCH"},
+   {id:"c",status:"paused",kind:"media",resumable:false},
+   {id:"d",status:"completed"},
+   {id:"e",status:"failed"},
+  ].map((row,i)=>({...row,url:"https://example.test/file",filename:"file.bin",savePath:root,createdAt:new Date(1700000000000+i*1000).toISOString(),headers:{Accept:"*/*"}}));
+  repo.saveProgressBatch(rows);
+  db.db.prepare("UPDATE downloads SET metadata=? WHERE id=?").run("{invalid","e");
+  const expected=repo.getAll().map(({id,status,kind,savePath,resumable,errorCode})=>({id,status,kind,savePath,resumable,errorCode}));
+  assert.deepEqual(repo.getCleanupEntries(),expected);
+  for(const row of repo.getCleanupEntries()){
+   assert.equal(Object.hasOwn(row,"url"),false);assert.equal(Object.hasOwn(row,"headers"),false);
+  }
+ }finally{db.close();}
+});

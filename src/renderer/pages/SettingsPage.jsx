@@ -28,7 +28,6 @@ import {
   Button,
   ConfirmDialog,
   ErrorBanner,
-  PageHeader,
   Select,
   Switch,
 } from "../components/ui";
@@ -260,7 +259,8 @@ export default function SettingsPage({
   );
   return (
     <div className="page settings-page" ref={pageRef}>
-      <PageHeader title={t("settings.title")}>
+      <h1 className="visually-hidden">{t("settings.title")}</h1>
+      <div className="settings-commandbar">
         <span className="save-indicator">
           {saving ? (
             t("settings.saving")
@@ -273,7 +273,6 @@ export default function SettingsPage({
             t("settings.stored")
           )}
         </span>
-      </PageHeader>
       <div className="settings-search">
         <div className="settings-search-field">
           <LuSearch aria-hidden="true" />
@@ -283,6 +282,7 @@ export default function SettingsPage({
           <p role="status">{results.length ? t("settings.search.results") : t("settings.search.empty")}</p>
           {results.map(entry => <button type="button" className="settings-search-result" key={entry.id} onClick={() => openResult(entry)}><span>{entry.title}</span><small>{entry.category}</small></button>)}
         </div>}
+      </div>
       </div>
       <div className="precision-settings-workspace">
       <nav className="settings-tabs" aria-label={t("settings.categories")}>

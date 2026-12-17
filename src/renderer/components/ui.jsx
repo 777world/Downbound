@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import {
   LuX,
   LuCheck,
@@ -107,6 +107,7 @@ export function FolderField({
           id={id}
           dir="ltr"
           className="path-input"
+          title={value || undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           required
@@ -125,6 +126,9 @@ export function FolderField({
     </Field>
   );
 }
+export function isSelectPickerOpen() {
+  return CSS.supports("selector(select:open)") && !!document.querySelector("select:open");
+}
 export function Dialog({
   title,
   description,
@@ -136,6 +140,8 @@ export function Dialog({
 }) {
   const { t } = useI18n();
   const ref = useRef();
+  const titleId = useId();
+  const descriptionId = useId();
   // Capture before mounting/focusing the dialog, not on each StrictMode effect.
   const openerRef = useRef(document.activeElement);
   const closeRef = useRef(onClose);
@@ -148,9 +154,9 @@ export function Dialog({
     const focusable = () =>
       [
         ...root.querySelectorAll(
-          'button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),[tabindex="0"]',
+          'button,input,select,textarea,a[href],summary,[tabindex],[contenteditable="true"]',
         ),
-      ].filter((element) => element.getClientRects().length);
+      ].filter((element) => element.tabIndex >= 0 && !element.matches(":disabled") && !element.closest("[inert], [hidden]") && element.getClientRects().length && getComputedStyle(element).visibility === "visible");
     (
       root.querySelector("[data-autofocus]:not(:disabled)") ||
       (!fixedActions && root.querySelector("input:not(:disabled)")) ||
@@ -158,7 +164,9 @@ export function Dialog({
       root
     ).focus({ preventScroll: true });
     const keydown = (event) => {
+      if (event.defaultPrevented || [...document.querySelectorAll(".dialog[aria-modal=true]")].at(-1) !== root) return;
       if (event.key === "Escape") {
+        if (isSelectPickerOpen()) return;
         event.stopPropagation();
         if (!busyRef.current) closeRef.current?.();
       }
@@ -177,7 +185,7 @@ export function Dialog({
         ) {
           last.focus();
           event.preventDefault();
-        } else if (!event.shiftKey && document.activeElement === last) {
+        } else if (!event.shiftKey && (document.activeElement === last || !root.contains(document.activeElement))) {
           first.focus();
           event.preventDefault();
         }
@@ -186,7 +194,7 @@ export function Dialog({
     document.addEventListener("keydown", keydown);
     return () => {
       document.removeEventListener("keydown", keydown);
-      previous?.focus?.();
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
     };
   }, []);
   return (
@@ -201,13 +209,14 @@ export function Dialog({
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="dialog-title"
+        aria-labelledby={titleId}
+        aria-describedby={description ? descriptionId : undefined}
         className={`dialog ${wide ? "wide" : ""}${fixedActions ? " dialog-fixed-actions" : ""}`}
       >
         <header className="dialog-header">
           <div>
-            <h2 id="dialog-title">{title}</h2>
-            {description && <p>{description}</p>}
+            <h2 id={titleId}>{title}</h2>
+            {description && <p id={descriptionId}>{description}</p>}
           </div>
           <IconButton
             label={t("common.closeDialog")}
@@ -316,6 +325,7 @@ export function Toasts() {
         <div key={toast.id} className={`toast ${toast.type}`}>
           {toast.type === "error" ? <LuCircleAlert /> : <LuCheck />}
           <span>{toast.message}</span>
+          {toast.undoToken && <Button onClick={async()=>{dismiss(toast.id);try{const ok=await api.invoke("download:undo-pause",toast.undoToken);useUIStore.getState().notify(t(ok?"experience.undone":"downloads.actionUnavailable"),ok?"success":"error");}catch(e){useUIStore.getState().notify(errorMessage(e),"error");}}}>{t("experience.undo")}</Button>}
           <IconButton
             label={t("common.dismiss")}
             onClick={() => dismiss(toast.id)}

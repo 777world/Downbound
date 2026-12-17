@@ -42,7 +42,8 @@ class RemoteControlServer{
   this.active++;
   try{
    if(req.method==="GET"&&req.url==="/v1/downloads"){
-    const rows=this.manager.getAll().filter(x=>!x.privateSession&&!x.sessionRequired).slice(0,500).map(x=>({id:x.id,filename:String(x.filename||"download").slice(0,180),status:String(x.status),downloadedSize:Math.max(0,Number(x.downloadedSize)||0),totalSize:Math.max(0,Number(x.totalSize)||0),speed:Math.max(0,Number(x.speed)||0)}));
+    const visible=this.manager.getRemoteDownloads?.()??this.manager.getAll().filter(x=>!x.privateSession&&!x.sessionRequired).slice(0,500);
+    const rows=visible.map(x=>({id:x.id,filename:String(x.filename||"download").slice(0,180),status:String(x.status),downloadedSize:Math.max(0,Number(x.downloadedSize)||0),totalSize:Math.max(0,Number(x.totalSize)||0),speed:Math.max(0,Number(x.speed)||0)}));
     return this.reply(res,200,{downloads:rows});
    }
    if(req.method==="POST"&&req.url==="/v1/downloads"){
@@ -51,7 +52,7 @@ class RemoteControlServer{
    }
    const match=/^\/v1\/downloads\/([a-f0-9-]{36})\/(pause|resume)$/i.exec(req.url);
    if(req.method==="POST"&&match){
-    const item=this.manager.getAll().find(x=>x.id===match[1]&&!x.privateSession&&!x.sessionRequired);
+    const item=typeof this.manager.findRemoteDownload==="function"?this.manager.findRemoteDownload(match[1]):this.manager.getAll().find(x=>x.id===match[1]&&!x.privateSession&&!x.sessionRequired);
     if(!item)return this.reply(res,404,{error:"Download not found."});
     const action=match[2];
     if(action==="resume"&&!["paused","queued"].includes(item.status)||action==="pause"&&!["queued","connecting","downloading","retrying"].includes(item.status))return this.reply(res,409,{error:"Action is unavailable for this download."});

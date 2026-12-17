@@ -10,3 +10,4 @@ cd7ea77257fc412082cd125e3ea9b85fb28a06b3:src/extension/manifest.json:generic-api
 19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:41
 19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extraction-fallback.test.js:generic-api-key:42
 19d7c4fd4c910a3e698e591d9de5bb915a17aa05:tests/extractor-sites.test.js:generic-api-key:10
+c0041420457b166870efc6ad0674894fca3c04f6:src/extension/manifest.json:generic-api-key:95

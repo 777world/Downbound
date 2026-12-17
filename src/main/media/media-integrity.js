@@ -55,7 +55,9 @@ async function validateMediaOutput(
       .map((stream) => stream.codec_type),
   );
   if (requireVideoAudio && (!playable.has("video") || !playable.has("audio")))
-    throw new Error("The selected video is missing a decodable video or audio stream. Choose another available rendition.");
+    throw new Error(
+      "The selected video is missing a decodable video or audio stream. Choose another available rendition.",
+    );
   if (audioOnly && !playable.has("audio"))
     throw new Error("The downloaded file has no decodable audio stream.");
   if (mergeAudio && (!playable.has("video") || !playable.has("audio")))

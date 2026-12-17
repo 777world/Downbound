@@ -1,4 +1,5 @@
 import VirtualList from "./VirtualList";
+import DownloadRecipes from "./DownloadRecipes";
 import DestinationPreview from "./DestinationPreview";
 import React, { useEffect, useMemo, useState } from "react";
 import {
@@ -57,6 +58,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
   const [autoStart, setAutoStart] = useState(
     settings.autoStartDownloads !== false,
   );
+  const [recipePaused, setRecipePaused] = useState(false);
   const [torrentOrder, setTorrentOrder] = useState("rarest"),
     [seedMinutes, setSeedMinutes] = useState(0),
     [torrentPriorities, setTorrentPriorities] = useState({});
@@ -142,7 +144,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
               torrentTrackers: info?.trackers,
               torrentFileBase64: info?.torrentFileBase64,
               sourcePage: initial.sourcePage,
-              startImmediately: autoStart,
+              startImmediately: recipePaused ? false : autoStart,
               prioritizeFirstLast,
               torrentOrder,
               seedMinutes,
@@ -154,6 +156,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
               ...(canMirror && mirrorOpen ? { mirrorUrls: mirrorText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean), expectedSha256:mirrorHash.trim() } : {}),
               queueId,
               filename: filename || undefined,
+              ...(recipePaused && !intercepted ? {startImmediately:false} : {}),
               headers: initial.headers,
               browserTransferId: initial.browserTransferId,
               browserSource: initial.browserSource,
@@ -199,7 +202,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
       useUIStore
         .getState()
         .notify(
-          (submitKind === "torrent" ? autoStart : settings.autoStartDownloads)
+          (!recipePaused && (submitKind === "torrent" ? autoStart : settings.autoStartDownloads))
             ? t("add.queuedNotice")
             : t("add.pausedNotice"),
         );
@@ -288,23 +291,8 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
     >
       <form onSubmit={submit}>
         <div
-          className={`dialog-body ${torrentInfo ? "torrent-picker-body" : ""}`}
+          className={`dialog-body ${torrentInfo ? "torrent-picker-body" : "download-intake-body"}`}
         >
-          {!torrentInfo && <DestinationPreview
-            kind={submitKind}
-            url={url}
-            filename={filename}
-            savePath={
-              folder !== settings.defaultDownloadPath ? folder : undefined
-            }
-            queueId={queueId}
-          />}
-          <DownloadQueueSelect
-            id="add-download-queue"
-            value={queueId}
-            onChange={setQueueId}
-            disabled={busy}
-          />
           {!torrentInfo && (
             <>
               <div className="segmented">
@@ -437,25 +425,40 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                   </>}
                 </section>
               )}
-              <FolderField value={folder} onChange={setFolder} />
+              <div className="download-destination-fields">
+                <FolderField value={folder} onChange={setFolder} />
+                <DownloadQueueSelect
+                  id="add-download-queue"
+                  value={queueId}
+                  onChange={setQueueId}
+                  disabled={busy}
+                />
+              </div>
+          {!intercepted && submitKind!=="media" && <><label className="experience-recipe-pause"><input type="checkbox" checked={recipePaused} onChange={e=>setRecipePaused(e.target.checked)} disabled={busy}/> {t("experience.recipePaused")}</label><DownloadRecipes folder={folder} queueId={queueId} startPaused={recipePaused} disabled={busy} onApply={recipe=>{setFolder(recipe.folder||settings.defaultDownloadPath);setQueueId(recipe.queueId);setRecipePaused(recipe.startPaused);}}/></>}
+          {!torrentInfo && <DestinationPreview
+            kind={submitKind}
+            url={url}
+            filename={filename}
+            savePath={
+              folder !== settings.defaultDownloadPath ? folder : undefined
+            }
+            queueId={queueId}
+            hideWhenFolder={folder}
+          />}
+
             </>
           )}
           {torrentInfo && (
             <>
               <div className="torrent-picker-summary">
                 <div className="torrent-picker-cover" aria-hidden="true">
-                  <LuFilm />
-                  <span>TORRENT</span>
+                  <LuMagnet />
                 </div>
                 <div className="torrent-picker-title">
-                  <span className="eyebrow">READY TO DOWNLOAD</span>
                   <strong title={torrentInfo.name}>{torrentInfo.name}</strong>
                   <div className="torrent-picker-metadata">
-                    <span>{torrentInfo.files.length} files</span>
                     <span>{formatSize(torrentInfo.length)}</span>
-                    <span>{torrentInfo.files.some((file) => /\.(mp4|mkv|mov|avi|webm|m4v)$/i.test(file.name)) ? "Video included" : "Files and folders"}</span>
                   </div>
-                  <small>File preview is available after its data has been downloaded.</small>
                   <span className="torrent-picker-hash" title={torrentInfo.infoHash}>
                     Torrent ID: {String(torrentInfo.infoHash || "").slice(0, 14)}…
                   </span>
@@ -464,6 +467,12 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
               <div className="torrent-picker-layout">
                 <aside className="torrent-picker-settings">
                   <h3>Download preferences</h3>
+                  <DownloadQueueSelect
+                    id="add-download-queue"
+                    value={queueId}
+                    onChange={setQueueId}
+                    disabled={busy}
+                  />
                   <label>
                     {t("enhance.torrentOrder")}
                     <select
@@ -506,8 +515,8 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                   <label className="torrent-option">
                     <input
                       type="checkbox"
-                      checked={autoStart}
-                      onChange={(event) => setAutoStart(event.target.checked)}
+                      checked={autoStart && !recipePaused}
+                      onChange={(event) => {setRecipePaused(false);setAutoStart(event.target.checked);}}
                     />
                     {t("torrentPicker.startAutomatically")}
                   </label>
@@ -521,10 +530,6 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                     />
                     {t("torrentPicker.firstLastPieces")}
                   </label>
-                  <div className="torrent-size-summary">
-                    <span>{t("torrentPicker.selectedSize")}</span>
-                    <strong>{formatSize(selectedBytes)}</strong>
-                  </div>
                   {torrentInfo.comment && (
                     <p className="torrent-comment" title={torrentInfo.comment}>
                       {torrentInfo.comment}
@@ -537,10 +542,8 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                 >
                   <div className="torrent-file-pane-heading">
                     <div>
-                      <h3>Choose your files</h3>
-                      <p>Select only the files you want to save.</p>
+                      <h3>{t("torrentPicker.files")}</h3>
                     </div>
-                    <span>{selectedFiles.size} selected</span>
                   </div>
                   <div className="torrent-file-toolbar">
                     <div className="torrent-file-search">
@@ -577,6 +580,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                   </div>
                   <div className="torrent-file-heading">
                     <span>{t("torrentPicker.fileName")}</span>
+                    <span>{t("torrentPicker.priority")}</span>
                     <span>{t("torrentPicker.size")}</span>
                   </div>
                   {visibleTorrentFiles.length ? (
@@ -593,19 +597,21 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                         >
                           <input
                             type="checkbox"
+                            id={"torrent-file-" + file.index}
                             aria-label={file.path}
                             checked={selectedFiles.has(file.index)}
                             onChange={() => toggleFile(file.index)}
                           />
-                          <span className="torrent-file-name">
+                          <label className="torrent-file-name" htmlFor={"torrent-file-" + file.index}>
                             <TorrentFileIcon name={file.name} />
                             <span title={file.path}>{file.name}</span>
-                          </span>
+                          </label>
                           <select
                             className="torrent-file-priority"
                             aria-label={t("enhance.filePriority", {
                               name: file.name,
                             })}
+                            disabled={!selectedFiles.has(file.index)}
                             value={torrentPriorities[file.index] || 0}
                             onChange={(e) =>
                               setTorrentPriorities((p) => ({
@@ -640,7 +646,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                 {submitKind === "file" ? t("add.connections", {
                   count: settings.maxConnectionsPerDownload || 8,
                 }) : t(submitKind === "media" ? "add.mediaLink" : "add.torrentHint")}{" · "}
-                {settings.autoStartDownloads
+                {settings.autoStartDownloads && !recipePaused
                   ? t("add.autoStart")
                   : t("add.paused")}
                 <br />
@@ -665,7 +671,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
         </div>
         <footer className="dialog-footer">
           {torrentInfo && (
-            <span className="torrent-picked-count">
+            <span className="torrent-picked-count" role="status">
               <LuCheck />
               {t("torrentPicker.selectedCount", {
                 selected: selectedFiles.size,
@@ -692,7 +698,7 @@ export default function AddDownloadDialog({ initial = {}, onClose }) {
                 ? t("torrentPicker.review")
                 : submitKind === "media"
                   ? t("media.analyze")
-                : settings.autoStartDownloads
+                : settings.autoStartDownloads && !recipePaused
                   ? t("add.start")
                   : t("add.add")}
           </Button>

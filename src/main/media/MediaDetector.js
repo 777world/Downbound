@@ -17,10 +17,14 @@ const { InternetArchiveProvider } = require("./InternetArchiveProvider");
 const { PeerTubeProvider } = require("./PeerTubeProvider");
 const { WikimediaCommonsProvider } = require("./WikimediaCommonsProvider");
 const { RedditManifestProvider } = require("./RedditManifestProvider");
-const {PublicMediaProvider}=require("./PublicMediaProvider");
-const {UniversalMediaProvider}=require("./UniversalMediaProvider");
-const {redditManifestIdentity}=require("../../shared/link-intake.mjs");
-const {redditPostId,vimeoPageId,publicMediaSite}=require("../../extension/site-downloads");
+const { PublicMediaProvider } = require("./PublicMediaProvider");
+const { UniversalMediaProvider } = require("./UniversalMediaProvider");
+const { redditManifestIdentity } = require("../../shared/link-intake.mjs");
+const {
+  redditPostId,
+  vimeoPageId,
+  publicMediaSite,
+} = require("../../extension/site-downloads");
 
 const SOCIAL_CAPTURE_WAIT_MS = 1500;
 const SOCIAL_PLATFORMS = new Set(["tiktok", "instagram", "facebook"]);
@@ -28,11 +32,18 @@ const SOCIAL_PLATFORMS = new Set(["tiktok", "instagram", "facebook"]);
 // Only explicit "could not extract here" outcomes may continue to the next
 // eligible provider. Cancellation, invalid URLs, access/authentication,
 // unavailable, DRM/protected media and security-policy rejections stop.
-const FALLBACK_CODES = new Set(["PROVIDER_EXTRACTION_FAILED", "MEDIA_NOT_FOUND"]);
+const FALLBACK_CODES = new Set([
+  "PROVIDER_EXTRACTION_FAILED",
+  "MEDIA_NOT_FOUND",
+]);
 function fallbackEligible(error) {
-  if (!error || error.name === "AbortError" || error.code === "ABORT_ERR") return false;
+  if (!error || error.name === "AbortError" || error.code === "ABORT_ERR")
+    return false;
   if (FALLBACK_CODES.has(error.code)) return true;
-  return !error.code && /^yt-dlp is (?:not installed|missing)\b/.test(String(error.message || ""));
+  return (
+    !error.code &&
+    /^yt-dlp is (?:not installed|missing)\b/.test(String(error.message || ""))
+  );
 }
 function extractionFailure(failures) {
   if (failures.length === 1) return failures[0].error;
@@ -43,10 +54,21 @@ function extractionFailure(failures) {
   const decisive = !fallbackEligible(last) ? last : null;
   const message = decisive
     ? decisive.message
-    : [...new Set(failures.map(({ error }) => String(error?.message || "").trim()).filter(Boolean))].join(" ");
-  const error = new Error(message || "No supported media was found.", { cause: decisive || primary });
+    : [
+        ...new Set(
+          failures
+            .map(({ error }) => String(error?.message || "").trim())
+            .filter(Boolean),
+        ),
+      ].join(" ");
+  const error = new Error(message || "No supported media was found.", {
+    cause: decisive || primary,
+  });
   error.code = (decisive || primary)?.code || "MEDIA_EXTRACTION_FAILED";
-  error.attempts = failures.map(({ providerId, error: cause }) => ({ providerId, code: cause?.code || null }));
+  error.attempts = failures.map(({ providerId, error: cause }) => ({
+    providerId,
+    code: cause?.code || null,
+  }));
   return error;
 }
 
@@ -88,9 +110,14 @@ class MediaDetector {
     this.providers.register(new InternetArchiveProvider());
     this.providers.register(new PeerTubeProvider());
     this.providers.register(new WikimediaCommonsProvider());
-    this.providers.register(new RedditManifestProvider({binPath:this.binPath}));
+    this.providers.register(
+      new RedditManifestProvider({ binPath: this.binPath }),
+    );
     this.providers.register(new PublicMediaProvider(this.ytdlp));
-    this.providers.register(universalProvider || new UniversalMediaProvider({binPath:this.binPath}));
+    this.providers.register(
+      universalProvider ||
+        new UniversalMediaProvider({ binPath: this.binPath }),
+    );
     this.providerUpdateManager = providerUpdateManager;
     this.logger = logger;
   }
@@ -109,9 +136,9 @@ class MediaDetector {
   releaseIdleMetadata() {
     // Browser quality menus may outlive the window. Retain every valid
     // analysis ID and active capture until its original expiry, even in tray.
-    const cutoff=Date.now()-30*60*1000;
-    for(const [id,entry] of this.analyses)
-      if(entry.createdAt<cutoff)this.analyses.delete(id);
+    const cutoff = Date.now() - 30 * 60 * 1000;
+    for (const [id, entry] of this.analyses)
+      if (entry.createdAt < cutoff) this.analyses.delete(id);
     this.captures.sweep();
     this.ytdlp.releaseExpiredMediaInfo?.();
   }
@@ -126,19 +153,30 @@ class MediaDetector {
     // MEGA shares are encrypted file transfers handled by the download engine,
     // not media pages; the message never repeats the link or its key.
     if (isMegaShare(url)) {
-      const error = new Error("This is a MEGA file link. Use Add download to download it.");
+      const error = new Error(
+        "This is a MEGA file link. Use Add download to download it.",
+      );
       error.code = "MEGA_SHARE_NOT_MEDIA";
       throw error;
     }
     const resolution = this.providers.candidatesDetailed(url);
     const provider = resolution.candidates[0];
     if (!provider) {
-      this.logger?.warn?.("Media provider resolution failed", resolution.diagnostics);
+      this.logger?.warn?.(
+        "Media provider resolution failed",
+        resolution.diagnostics,
+      );
       if (redditPostId(url))
-        throw new Error("Open this Reddit post in a connected browser, play the video, then use the extension's Use this page action or select its detected DASH/HLS playlist.");
+        throw new Error(
+          "Open this Reddit post in a connected browser, play the video, then use the extension's Use this page action or select its detected DASH/HLS playlist.",
+        );
       if (vimeoPageId(url))
-        throw new Error("Open this Vimeo video in a connected browser. Open its Download menu, then choose an offered file in the Downbound extension.");
-      const error = new Error("Downbound has no media provider for this URL. Use a supported media page.");
+        throw new Error(
+          "Open this Vimeo video in a connected browser. Open its Download menu, then choose an offered file in the Downbound extension.",
+        );
+      const error = new Error(
+        "Downbound has no media provider for this URL. Use a supported media page.",
+      );
       error.code = "MEDIA_PROVIDER_UNAVAILABLE";
       throw error;
     }
@@ -163,23 +201,27 @@ class MediaDetector {
     }
     // One cancellable analysis spans every candidate, so cancelling the
     // request also stops later fallbacks. Each candidate runs at most once.
-    const { selected, result, tools } = await this.runAnalysis(options, async (request) => {
-      const failures = [];
-      for (const candidate of resolution.candidates) {
-        try {
-          if (candidate !== provider) await this.providers.initialize(candidate);
-          const output = await candidate.getFormats(url, request);
-          request.signal?.throwIfAborted();
-          return { selected: candidate, ...output };
-        } catch (error) {
-          this.providers.recordFailure(candidate.id, error);
-          failures.push({ providerId: candidate.id, error });
-          if (request.signal?.aborted) throw error;
-          if (!fallbackEligible(error)) break;
+    const { selected, result, tools } = await this.runAnalysis(
+      options,
+      async (request) => {
+        const failures = [];
+        for (const candidate of resolution.candidates) {
+          try {
+            if (candidate !== provider)
+              await this.providers.initialize(candidate);
+            const output = await candidate.getFormats(url, request);
+            request.signal?.throwIfAborted();
+            return { selected: candidate, ...output };
+          } catch (error) {
+            this.providers.recordFailure(candidate.id, error);
+            failures.push({ providerId: candidate.id, error });
+            if (request.signal?.aborted) throw error;
+            if (!fallbackEligible(error)) break;
+          }
         }
-      }
-      throw extractionFailure(failures);
-    });
+        throw extractionFailure(failures);
+      },
+    );
     const analysisId = randomUUID();
     for (const [key, value] of this.analyses)
       if (Date.now() - value.createdAt > 30 * 60 * 1000)
@@ -194,8 +236,16 @@ class MediaDetector {
       this.analyses.delete(this.analyses.keys().next().value);
     this.providers.recordSuccess(selected.id);
     if (selected !== provider)
-      this.logger?.info?.("Media extraction used a fallback provider", { ...resolution.diagnostics, selectedProviderId: selected.id });
-    return { ...result, formats: result.formats.map(({ transfer, ...format }) => format), analysisId, tools };
+      this.logger?.info?.("Media extraction used a fallback provider", {
+        ...resolution.diagnostics,
+        selectedProviderId: selected.id,
+      });
+    return {
+      ...result,
+      formats: result.formats.map(({ transfer, ...format }) => format),
+      analysisId,
+      tools,
+    };
   }
   waitForCapture(url, signal) {
     const key = captureKey(url);
@@ -241,12 +291,18 @@ class MediaDetector {
     });
   }
   async capturedFormats(url, capture) {
-    if (!capture || !["progressive", "hls", "dash"].includes(capture.sourceType))
+    if (
+      !capture ||
+      !["progressive", "hls", "dash"].includes(capture.sourceType)
+    )
       throw new Error("The active browser video format is not supported.");
     const adaptive = capture.sourceType !== "progressive";
     const ffmpegName = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
     const ffmpeg = adaptive
-      ? await fs.access(path.join(this.binPath, ffmpegName)).then(() => true, () => false)
+      ? await fs.access(path.join(this.binPath, ffmpegName)).then(
+          () => true,
+          () => false,
+        )
       : false;
     const analysisId = randomUUID();
     const result = {
@@ -277,7 +333,9 @@ class MediaDetector {
       description: "",
       formats: [
         {
-          formatId: adaptive ? `browser-${capture.sourceType}` : "browser-playback",
+          formatId: adaptive
+            ? `browser-${capture.sourceType}`
+            : "browser-playback",
           group: "video",
           hasVideo: true,
           audioUnknown: true,
@@ -287,7 +345,9 @@ class MediaDetector {
           available: !adaptive || ffmpeg,
           ext: adaptive
             ? "mp4"
-            : capture.type === "video/webm" ? "webm" : "mp4",
+            : capture.type === "video/webm"
+              ? "webm"
+              : "mp4",
           width: adaptive ? null : capture.width,
           height: adaptive ? null : capture.height,
           quality: adaptive
@@ -318,11 +378,16 @@ class MediaDetector {
       this.activeAnalyses.set(requestId, controller);
     }
     try {
+      const signal =
+        controller && options?.signal
+          ? AbortSignal.any([controller.signal, options.signal])
+          : controller?.signal || options?.signal;
+      signal?.throwIfAborted();
       const result = await extract({
         ...options,
-        ...(controller ? { signal: controller.signal } : {}),
+        ...(signal ? { signal } : {}),
       });
-      controller?.signal.throwIfAborted();
+      signal?.throwIfAborted();
       return result;
     } finally {
       if (requestId && this.activeAnalyses.get(requestId) === controller)
@@ -372,17 +437,20 @@ class MediaDetector {
   async checkProviderStatus({ browserConnected = false } = {}) {
     const tools = await this.ytdlp.availability();
     const checkedAt = Date.now();
-    return this.providerStatus().map(provider => {
+    return this.providerStatus().map((provider) => {
       const { id, health } = provider;
       let state = "checked-on-use";
       if (["youtube", "public-media"].includes(id))
         state = tools.ytdlp ? "tools-ready" : "tools-required";
       else if (["tiktok", "instagram", "facebook"].includes(id))
-        state = browserConnected ? "browser-connected" : "browser-session-required";
-      else if (id === "reddit" && !tools.ffmpeg)
-        state = "tools-required";
-      if (["incompatible", "disabled"].includes(health.state) ||
-          ["CORE_VERSION_INVALID", "CORE_VERSION_TOO_OLD"].includes(health.code))
+        state = browserConnected
+          ? "browser-connected"
+          : "browser-session-required";
+      else if (id === "reddit" && !tools.ffmpeg) state = "tools-required";
+      if (
+        ["incompatible", "disabled"].includes(health.state) ||
+        ["CORE_VERSION_INVALID", "CORE_VERSION_TOO_OLD"].includes(health.code)
+      )
         state = health.state;
       return { ...provider, readiness: { state, checkedAt } };
     });
@@ -406,39 +474,107 @@ class MediaDetector {
       (value) => value.formatId === formatId,
     );
     if (!format) throw new Error("Choose an available video or audio format.");
-    if (format.requiresDirectAnalysis) throw new Error(format.unavailableReason
-      ? `This source is unavailable (${format.unavailableReason}). Analyze the HLS manifest directly to retry.`
-      : "Analyze the HLS manifest directly before selecting this format.");
+    if (format.requiresDirectAnalysis)
+      throw new Error(
+        format.unavailableReason
+          ? `This source is unavailable (${format.unavailableReason}). Analyze the HLS manifest directly to retry.`
+          : "Analyze the HLS manifest directly before selecting this format.",
+      );
     if (format.available === false)
-      throw new Error("FFmpeg is required to combine this browser-captured adaptive stream.");
+      throw new Error(
+        "FFmpeg is required to combine this browser-captured adaptive stream.",
+      );
     if (format.transfer) {
-      if (!analysis.directDownloadOnly || segment || audioFormatId || exportOptions.subtitles)
-        throw new Error("This provider downloads original public media files without conversion or trimming.");
-      if(format.transfer.type==="universal-public-adaptive"){
-        const {validatePublicUrl}=require("../engine/public-transfer-policy");
-        const url=validatePublicUrl(format.transfer.url,"universal-public");
-        if(!["hls","dash"].includes(format.transfer.sourceType))throw Error("Invalid public manifest selection.");
+      if (
+        !analysis.directDownloadOnly ||
+        segment ||
+        audioFormatId ||
+        exportOptions.subtitles
+      )
+        throw new Error(
+          "This provider downloads original public media files without conversion or trimming.",
+        );
+      if (format.transfer.type === "universal-public-adaptive") {
+        const {
+          validatePublicUrl,
+        } = require("../engine/public-transfer-policy");
+        const url = validatePublicUrl(format.transfer.url, "universal-public");
+        if (!["hls", "dash"].includes(format.transfer.sourceType))
+          throw Error("Invalid public manifest selection.");
         // Context comes only from this stored analysed format, never the renderer.
-        const {validateSourceContext,markAnalysedPlayback:mark}=require("./source-context");
-        const ctx=validateSourceContext(format.transfer.sourceContext,url);
-        const sourceContext=ctx?{sourceContext:{...ctx}}:{};
-        if(format.liveRecording){
-          if(format.transfer.sourceType!=="hls"||![60,300,900,1800,3600].includes(liveRecordingSeconds))throw Error("Choose a valid recording duration.");
-          return {playback:mark({url,postUrl:url,site:"universal",sourceType:"hls",mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{},liveRecordingSeconds,requirePlaybackAudio:true,...sourceContext})};
+        const {
+          validateSourceContext,
+          markAnalysedPlayback: mark,
+        } = require("./source-context");
+        const ctx = validateSourceContext(format.transfer.sourceContext, url);
+        const sourceContext = ctx ? { sourceContext: { ...ctx } } : {};
+        if (format.liveRecording) {
+          if (
+            format.transfer.sourceType !== "hls" ||
+            ![60, 300, 900, 1800, 3600].includes(liveRecordingSeconds)
+          )
+            throw Error("Choose a valid recording duration.");
+          return {
+            playback: mark({
+              url,
+              postUrl: url,
+              site: "universal",
+              sourceType: "hls",
+              mimeType: "video/mp4",
+              filename: sanitizeFilename(format.transfer.filename),
+              headers: {},
+              liveRecordingSeconds,
+              requirePlaybackAudio: true,
+              ...sourceContext,
+            }),
+          };
         }
-        if(liveRecordingSeconds!==undefined)throw Error("The selected format is not a live recording.");
-        return {playback:mark({url,postUrl:url,site:"universal",sourceType:format.transfer.sourceType,mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{},...sourceContext})};
+        if (liveRecordingSeconds !== undefined)
+          throw Error("The selected format is not a live recording.");
+        return {
+          playback: mark({
+            url,
+            postUrl: url,
+            site: "universal",
+            sourceType: format.transfer.sourceType,
+            mimeType: "video/mp4",
+            filename: sanitizeFilename(format.transfer.filename),
+            headers: {},
+            ...sourceContext,
+          }),
+        };
       }
-      if(format.transfer.type==="reddit-public-adaptive"){
-        const identity=redditManifestIdentity(analysis.originalUrl);
-        if(!identity||identity.url!==format.transfer.url||identity.sourceType!==format.transfer.sourceType)throw Error("Invalid Reddit media selection.");
-        return {playback:{url:identity.url,postUrl:identity.url,site:"reddit",sourceType:identity.sourceType,mimeType:"video/mp4",filename:sanitizeFilename(format.transfer.filename),headers:{},...(Number.isInteger(format.transfer.height)?{redditQualityHeight:format.transfer.height}:{}),requirePlaybackAudio:format.hasAudio!==false}};
+      if (format.transfer.type === "reddit-public-adaptive") {
+        const identity = redditManifestIdentity(analysis.originalUrl);
+        if (
+          !identity ||
+          identity.url !== format.transfer.url ||
+          identity.sourceType !== format.transfer.sourceType
+        )
+          throw Error("Invalid Reddit media selection.");
+        return {
+          playback: {
+            url: identity.url,
+            postUrl: identity.url,
+            site: "reddit",
+            sourceType: identity.sourceType,
+            mimeType: "video/mp4",
+            filename: sanitizeFilename(format.transfer.filename),
+            headers: {},
+            ...(Number.isInteger(format.transfer.height)
+              ? { redditQualityHeight: format.transfer.height }
+              : {}),
+            requirePlaybackAudio: format.hasAudio !== false,
+          },
+        };
       }
-      return { directTransfer: {
-        ...format.transfer,
-        filename: sanitizeFilename(format.transfer.filename),
-        sourcePage: analysis.originalUrl,
-      }};
+      return {
+        directTransfer: {
+          ...format.transfer,
+          filename: sanitizeFilename(format.transfer.filename),
+          sourcePage: analysis.originalUrl,
+        },
+      };
     }
     if (analysis.captureId) {
       if (segment || audioFormatId)
@@ -454,8 +590,24 @@ class MediaDetector {
     }
     const providerRecording = format.providerLiveRecording === true;
     if (providerRecording) {
-      if (!analysis.live || !["twitch","kick","bigo"].includes(publicMediaSite(analysis.originalUrl)) || ![60,300,900,1800,3600].includes(liveRecordingSeconds) || segment != null || audioFormatId || format.group !== "video" || !format.hasVideo || !format.hasAudio || format.mergeAudio) throw Error("Choose a supported recording duration and a combined video/audio format.");
-    } else if (liveRecordingSeconds !== undefined) throw Error("The selected format is not a bounded live recording.");
+      if (
+        !analysis.live ||
+        !["twitch", "kick", "bigo"].includes(
+          publicMediaSite(analysis.originalUrl),
+        ) ||
+        ![60, 300, 900, 1800, 3600].includes(liveRecordingSeconds) ||
+        segment != null ||
+        audioFormatId ||
+        format.group !== "video" ||
+        !format.hasVideo ||
+        !format.hasAudio ||
+        format.mergeAudio
+      )
+        throw Error(
+          "Choose a supported recording duration and a combined video/audio format.",
+        );
+    } else if (liveRecordingSeconds !== undefined)
+      throw Error("The selected format is not a bounded live recording.");
     let validatedSegment = null;
     if (segment != null) {
       if (format.group !== "video" || format.hasVideo === false)
@@ -538,11 +690,18 @@ class MediaDetector {
       media: {
         type: "video",
         title: analysis.title,
+        duration:
+          Number.isFinite(Number(analysis.duration)) &&
+          Number(analysis.duration) > 0
+            ? Number(analysis.duration)
+            : null,
         formatId: format.formatId,
         formatHeight: Number(format.height) || null,
         mergeAudio: format.mergeAudio,
         live: analysis.live,
-        ...(providerRecording ? { recordingSeconds: liveRecordingSeconds } : {}),
+        ...(providerRecording
+          ? { recordingSeconds: liveRecordingSeconds }
+          : {}),
         audioOnly: format.group === "audio",
         ext: format.ext,
         requestedContainer: validatedSegment ? container : requestedContainer,

@@ -8,8 +8,8 @@ internal static class BootstrapPayload
 {
     private const string SourceVariable = "DOWNBOUND_BOOTSTRAP_SOURCE";
     private const string OffsetVariable = "DOWNBOUND_BOOTSTRAP_OFFSET";
-    internal const long EngineLength = 123263341L;
-    private const string EngineHash = "F77143555FCCC1DD5016E54773AAF30FC67E0E165C58FCAC5143CF64E3ED9819";
+    internal const long EngineLength = 124798140L;
+    private const string EngineHash = "4E50E2D7DC3591E032A80403792D7A5592EBDE305327F2FBE680C78D54AB0C06";
 
     internal static Payload? Open(string shellPath)
     {
