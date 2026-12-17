@@ -79,11 +79,13 @@ struct Probe {
  bool writeFrame(const Bytes& b,ULONGLONG end){DWORD n=static_cast<DWORD>(b.size());return n&&n<=MaxFrame&&io(true,&n,4,end)&&io(true,const_cast<unsigned char*>(b.data()),n,end);}
  static Bytes tokenInfo(HANDLE token,TOKEN_INFORMATION_CLASS cls){DWORD n=0;GetTokenInformation(token,cls,nullptr,0,&n);if(!n||n>65536)throw std::runtime_error("token");Bytes b(n);if(!GetTokenInformation(token,cls,b.data(),n,&n))throw std::runtime_error("token");return b;}
  bool sameIdentity(){
-  DWORD session=0,peer=0;if(!ProcessIdToSessionId(GetCurrentProcessId(),&session)||!GetNamedPipeClientSessionId(pipe,&peer)||session!=peer)return false;
+  DWORD session=0,peerSession=0,peerPid=0;
+  if(!ProcessIdToSessionId(GetCurrentProcessId(),&session)||
+     !GetNamedPipeClientProcessId(pipe,&peerPid)||!peerPid||
+     !ProcessIdToSessionId(peerPid,&peerSession)||session!=peerSession)return false;
   HANDLE raw=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return false;Handle self(raw);
-  if(!ImpersonateNamedPipeClient(pipe))return false;
-  raw=nullptr;BOOL opened=OpenThreadToken(GetCurrentThread(),TOKEN_QUERY,TRUE,&raw);
-  if(!RevertToSelf()){failed=true;halt();return false;}if(!opened)return false;Handle other(raw);
+  Handle process(OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,peerPid));
+  if(!process.ok()||!OpenProcessToken(process,TOKEN_QUERY,&raw))return false;Handle other(raw);
   try{
    auto a=tokenInfo(self,TokenUser),b=tokenInfo(other,TokenUser);
    auto ae=tokenInfo(self,TokenElevation),be=tokenInfo(other,TokenElevation);
@@ -91,6 +93,7 @@ struct Probe {
     reinterpret_cast<TOKEN_ELEVATION*>(ae.data())->TokenIsElevated==reinterpret_cast<TOKEN_ELEVATION*>(be.data())->TokenIsElevated;
   }catch(...){return false;}
  }
+
  Bytes proof(const char* role,const Bytes& nonce,const Bytes& clientNonce){
   std::string prefix="Downbound-pipe-experiment-v1:"+std::string(role)+":"+std::string(name.begin(),name.end())+":";
   Bytes message(prefix.begin(),prefix.end());message.insert(message.end(),nonce.begin(),nonce.end());message.insert(message.end(),clientNonce.begin(),clientNonce.end());
