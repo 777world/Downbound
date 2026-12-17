@@ -90,8 +90,8 @@ test("Windows verification stays read-only and release publishing requires verif
   const workflow = await fs.readFile(".github/workflows/release.yml", "utf8");
   const pkg = JSON.parse(await fs.readFile("package.json", "utf8"));
   const builder = await fs.readFile("electron-builder.yml", "utf8");
-  const verification = workflow.split(/\n  publish-release:\n/)[0];
-  const publisher = workflow.match(/\n  publish-release:\n([\s\S]*)$/)?.[1] ?? "";
+  const verification = workflow.split(/\r?\n  publish-release:\r?\n/)[0];
+  const publisher = workflow.match(/\r?\n  publish-release:\r?\n([\s\S]*)$/)?.[1] ?? "";
   assert.match(verification, /permissions:\s*contents:\s*read\s+pull-requests:\s*read/);
   assert.match(verification, /workflow_dispatch:/);
   assert.match(verification, /node scripts\/windows\/build-split-installer\.js/);
