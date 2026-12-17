@@ -3,11 +3,13 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const {chromium}=require("@playwright/test"),{temporary,waitFor,checksum}=require("./helpers");
 const {startIsolatedOwner}=require("../src/main/supervisor/owner-startup"),{extensionConfig}=require("../src/main/browser-integration/ExtensionInstaller");
 const {browsers}=require("../src/main/browser-integration/catalog"),{createDesktopRuntime}=require("../src/main/supervisor/desktop-runtime"),{parseRequest}=require("../src/main/supervisor/protocol");
-const fsSync=require("node:fs");
-for(const browser of browsers.filter(b=>b.family==="chromium")){
- const installed=browser.win.map(p=>p.replace(/%([^%]+)%/g,(_,k)=>process.env[k]||"")).find(p=>fsSync.existsSync(p));
- const executable=installed||(browser.id==="chromium"&&fsSync.existsSync(chromium.executablePath())?chromium.executablePath():null);
- test("real "+browser.name+" isolated explicit download and unified library",{skip:process.platform!=="win32"||!executable,timeout:180000},async t=>{
+const browser=browsers.find(b=>b.id==="chromium");
+if(!browser)throw new Error("Chromium browser catalog entry is missing.");
+const executable=chromium.executablePath();
+// Pin this smoke test to Playwright's installed Chromium. Hosted Windows
+// runners may include unrelated Chrome builds with different extension
+// policies. Browser identity behavior is covered by the catalog protocol tests.
+test("real Chromium isolated explicit download and unified library",{skip:process.platform!=="win32",timeout:180000},async t=>{
  const root=await temporary(t,"db-brave-handoff-"),out=path.join(root,"out"),ext=path.join(root,"extension"),profile=path.join(root,"browser");
  await fs.mkdir(out);await fs.cp(path.resolve("dist-extension/chromium"),ext,{recursive:true});await fs.copyFile(path.resolve("src/extension/content.js"),path.join(ext,"content.js"));
  const data=Buffer.alloc(2*1024*1024);for(let i=0;i<data.length;i++)data[i]=i%251;
@@ -59,7 +61,7 @@ for(const browser of browsers.filter(b=>b.family==="chromium")){
   await worker.evaluate(()=>chrome.storage.local.set({downboundExtensionEnabled:false}));await page.reload();await page.waitForTimeout(600);
   const event=page.waitForEvent("download",{timeout:10000});await page.locator("#native").click();const native=await event;
   const target=path.join(root,"native.bin");await native.saveAs(target);assert.equal(await native.failure(),null);assert.equal(checksum(await fs.readFile(target)),checksum(data));assert.equal(s.manager.items.size,1);assert.equal(downloadEvents,1);assert.equal(controlGets,1);
-  t.diagnostic(JSON.stringify({browser:browser.name,automationBinary:!installed,refreshMs,delta:delta.changes,ownerTransferMs:elapsed,bytes:data.length,ownerJobs:s.manager.items.size,ownerGets:gets,capturedNativeItems:0,capturedDownloadEvents:0,disabledNativeEvents:downloadEvents,disabledNativeGets:controlGets,hashMatch:true,promptPreference:true,headless:true}));
+  t.diagnostic(JSON.stringify({browser:browser.name,automationBinary:true,refreshMs,delta:delta.changes,ownerTransferMs:elapsed,bytes:data.length,ownerJobs:s.manager.items.size,ownerGets:gets,capturedNativeItems:0,capturedDownloadEvents:0,disabledNativeEvents:downloadEvents,disabledNativeGets:controlGets,hashMatch:true,promptPreference:true,headless:true}));
  }finally{await context?.close();await runtime?.close();await owner?.close();await new Promise(r=>server.close(r));}
 });
 }
