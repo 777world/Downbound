@@ -86,22 +86,31 @@ test("installed-app smoke fixtures are unique across reinstalls", async () => {
   assert.ok(source.includes("priorRunObserved: !!priorRun"));
 });
 
-test("Windows verification is read-only and cannot publish or delete releases", async () => {
+test("Windows verification stays read-only and release publishing requires verified main", async () => {
   const workflow = await fs.readFile(".github/workflows/release.yml", "utf8");
   const pkg = JSON.parse(await fs.readFile("package.json", "utf8"));
   const builder = await fs.readFile("electron-builder.yml", "utf8");
-  assert.match(workflow, /permissions:\s*contents:\s*read\s+pull-requests:\s*read/);
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /node scripts\/windows\/build-split-installer\.js/);
-  assert.match(workflow, /Install, exercise, reinstall and uninstall NSIS Setup EXE/);
-  assert.match(workflow, /npm run build:network-guard/);
-  assert.doesNotMatch(workflow, /contents:\s*write|gh release|gh api|cleanup-published-release|Downbound-Release-Approved/);
+  const verification = workflow.split(/\n  publish-release:\n/)[0];
+  const publisher = workflow.match(/\n  publish-release:\n([\s\S]*)$/)?.[1] ?? "";
+  assert.match(verification, /permissions:\s*contents:\s*read\s+pull-requests:\s*read/);
+  assert.match(verification, /workflow_dispatch:/);
+  assert.match(verification, /node scripts\/windows\/build-split-installer\.js/);
+  assert.match(verification, /Install, exercise, reinstall and uninstall NSIS Setup EXE/);
+  assert.match(verification, /npm run build:network-guard/);
+  assert.doesNotMatch(verification, /contents:\s*write|gh release|gh api|cleanup-published-release/);
+  assert.match(publisher, /name: Publish verified Windows release/);
+  assert.match(publisher, /if: github\.event_name == 'push' && github\.ref == 'refs\/heads\/main' && startsWith\(github\.event\.head_commit\.message, 'Release Downbound '\)/);
+  assert.match(publisher, /needs: windows/);
+  assert.match(publisher, /permissions:\s*contents:\s*write/);
+  assert.match(publisher, /name: Downbound-tested-windows-release/);
+  assert.match(publisher, /test -s "release-assets\/Downbound\.Setup\.exe"/);
+  assert.match(publisher, /test -s "release-assets\/Downbound\.Portable\.exe"/);
+  assert.match(publisher, /gh release create/);
   assert.match(builder, /toolsets:\s*\n\s+nsis:\s*1\.2\.1/);
   assert.equal(pkg.scripts.dist, "npm run build:win");
   assert.match(pkg.scripts["build:win:store"], /disabled until the owner explicitly requests and approves a Store release/);
   assert.match(pkg.scripts.build, /node scripts\/windows\/build-split-installer\.js/);
 });
-
 test("installed Chromium handoff waits for asynchronous native cleanup acknowledgement", async () => {
   const script = await fs.readFile("scripts/windows/test-extension.js", "utf8");
   assert.match(script, /native browser download cancelled and history erased/);
