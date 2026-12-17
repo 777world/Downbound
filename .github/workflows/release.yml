@@ -210,11 +210,12 @@ jobs:
           foreach ($entry in $variables.GetEnumerator()) {
             "$($entry.Key)=$($entry.Value)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           }
-      - name: Run the complete npm test suite
+      - name: Focused native pipe diagnosis (temporary)
         shell: pwsh
         run: |
-          npm test 2>&1 | Tee-Object test-results/windows/full-npm-test.log
-          exit $LASTEXITCODE
+          node --test --test-concurrency=1 --test-reporter=spec tests/native-helper-security.test.js 2>&1 | Tee-Object test-results/windows/native-pipe-diagnostic.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          throw "Diagnostic run complete. Full release verification remains required."
       - name: Build the split branded setup and portable EXE
         shell: pwsh
         run: |

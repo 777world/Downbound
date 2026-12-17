@@ -11,6 +11,7 @@ static class Program
 {
     const int MaxFrame = 8192;
     const int DeadlineMs = 3000;
+    static string Stage = "startup";
     static readonly UTF8Encoding Utf8 = new(false, true);
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -59,15 +60,19 @@ static class Program
     }
     static async Task AuthenticateClient(NamedPipeClientStream pipe, byte[] key, string name, uint expectedPid, CancellationToken token)
     {
+        Stage = "verify server process";
         if (!GetNamedPipeServerProcessId(pipe.SafePipeHandle,out uint pid) || pid != expectedPid)
             throw new UnauthorizedAccessException("Server process mismatch.");
+        Stage = "read server challenge";
         byte[] serverNonce = await ReadFrame(pipe,token);
-        if (serverNonce.Length != 32) throw new UnauthorizedAccessException();
+        if (serverNonce.Length != 32) throw new UnauthorizedAccessException("Server challenge length mismatch.");
         byte[] clientNonce = RandomNumberGenerator.GetBytes(32);
+        Stage = "send client proof";
         await WriteFrame(pipe,[.. clientNonce,.. Proof(key,"client",name,serverNonce,clientNonce)],token);
+        Stage = "read server proof";
         byte[] proof = await ReadFrame(pipe,token);
         if (!CryptographicOperations.FixedTimeEquals(proof,Proof(key,"server",name,serverNonce,clientNonce)))
-            throw new UnauthorizedAccessException();
+            throw new UnauthorizedAccessException("Server proof mismatch.");
     }
     static async Task Server(string name, int connections, byte[] key, Stream input, Stream output)
     {
@@ -100,6 +105,7 @@ static class Program
     {
         using var pipe = new NamedPipeClientStream(".",name,PipeDirection.InOut,PipeOptions.Asynchronous|PipeOptions.CurrentUserOnly,System.Security.Principal.TokenImpersonationLevel.Identification);
         using var deadline = new CancellationTokenSource(DeadlineMs);
+        Stage = "connect to server";
         await pipe.ConnectAsync(deadline.Token);
         await AuthenticateClient(pipe,key,name,pid,deadline.Token);
         if(mode=="oversize")
@@ -134,8 +140,11 @@ static class Program
             }
             return;
         }
+        Stage = "read request from test";
         byte[] request=await ReadFrame(input,deadline.Token);
+        Stage = "send request to native helper";
         await WriteFrame(pipe,request,deadline.Token);
+        Stage = "read native helper response";
         await WriteFrame(output,await ReadFrame(pipe,deadline.Token),deadline.Token);
     }
     static async Task<int> Main(string[] args)
@@ -156,7 +165,7 @@ static class Program
             return 0;
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or InvalidDataException or OperationCanceledException or CryptographicException)
-        {Console.Error.WriteLine("Pipe operation rejected or expired: " + e.GetType().Name);return 3;}
+        {Console.Error.WriteLine($"Pipe operation rejected or expired at {Stage}: {e.GetType().Name}: {e.Message}");return 3;}
         finally {if(key!=null)CryptographicOperations.ZeroMemory(key);}
     }
 }

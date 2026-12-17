@@ -53,6 +53,7 @@ struct Probe {
  HANDLE in=GetStdHandle(STD_INPUT_HANDLE),out=GetStdHandle(STD_OUTPUT_HANDLE);
  ~Probe(){halt();if(broker.joinable())broker.join();if(registered)Shell_NotifyIconW(NIM_DELETE,&icon);if(child)CloseHandle(child);if(icon.hIcon)DestroyIcon(icon.hIcon);SecureZeroMemory(key.data(),key.size());}
  void halt(){stopping=true;SetEvent(stopEvent);replyCv.notify_all();}
+ void trace(const char* message){if(GetEnvironmentVariableW(L"DOWNBOUND_SUPERVISOR_TRACE",nullptr,0)>0)std::cerr<<"[downbound-pipe] "<<message<<std::endl;}
  static bool syncRead(HANDLE h,void* b,DWORD n){auto p=static_cast<unsigned char*>(b);while(n){DWORD got=0;if(!ReadFile(h,p,n,&got,nullptr)||!got)return false;p+=got;n-=got;}return true;}
  static bool syncWrite(HANDLE h,const void* b,DWORD n){auto p=static_cast<const unsigned char*>(b);while(n){DWORD got=0;if(!WriteFile(h,p,n,&got,nullptr)||!got)return false;p+=got;n-=got;}return true;}
  bool send(const Bytes& b){std::lock_guard<std::mutex> lock(outputMutex);DWORD n=static_cast<DWORD>(b.size());return n&&n<=MaxFrame&&syncWrite(out,&n,4)&&syncWrite(out,b.data(),n);}
@@ -107,10 +108,16 @@ struct Probe {
  }
  bool authenticate(ULONGLONG end){
   Bytes nonce(32),response;
-  if(BCryptGenRandom(nullptr,nonce.data(),32,BCRYPT_USE_SYSTEM_PREFERRED_RNG)<0||!writeFrame(nonce,end)||!readFrame(response,end)||response.size()!=64||!sameIdentity())return false;
+  if(BCryptGenRandom(nullptr,nonce.data(),32,BCRYPT_USE_SYSTEM_PREFERRED_RNG)<0){trace("challenge generation failed");return false;}
+  if(!writeFrame(nonce,end)){trace("challenge write failed");return false;}
+  if(!readFrame(response,end)){trace("client proof read failed");return false;}
+  if(response.size()!=64){trace("client proof length rejected");return false;}
+  if(!sameIdentity()){trace("client process identity rejected");return false;}
   Bytes cn(response.begin(),response.begin()+32),expected=proof("client",nonce,cn);
   unsigned char diff=0;for(size_t i=0;i<32;i++)diff|=expected[i]^response[32+i];
-  return diff==0&&writeFrame(proof("server",nonce,cn),end);
+  if(diff){trace("client HMAC proof rejected");return false;}
+  if(!writeFrame(proof("server",nonce,cn),end)){trace("server proof write failed");return false;}
+  return true;
  }
  bool connect(){
   Handle done(CreateEventW(nullptr,TRUE,FALSE,nullptr));if(!done.ok())return false;

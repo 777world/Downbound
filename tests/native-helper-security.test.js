@@ -7,8 +7,9 @@ function parse(stream,cb){let buf=Buffer.alloc(0);stream.on("data",chunk=>{buf=B
 function done(proc){const promise=new Promise((resolve,reject)=>{proc.once("error",reject);proc.once("close",resolve)});promise.catch(()=>{});return promise;}
 test("consolidated native helper rejects malformed or unauthenticated peers and continues serving",{skip:process.platform!=="win32"||!exe||!dotnet||!dll,timeout:45000},async t=>{
  const root=await temporary(t,"downbound-native-security-"),name="downbound-test-"+randomBytes(16).toString("hex"),key=randomBytes(32);
- const helper=spawn(exe,["tray",name,require("electron"),path.resolve("assets/icon.ico"),root],{stdio:["pipe","pipe","pipe"],windowsHide:true});
- const closed=done(helper);helper.stdin.on("error",()=>{});helper.stderr.resume();
+ let helperStderr="";
+ const helper=spawn(exe,["tray",name,require("electron"),path.resolve("assets/icon.ico"),root],{stdio:["pipe","pipe","pipe"],windowsHide:true,env:{...process.env,DOWNBOUND_SUPERVISOR_TRACE:"1"}});
+ const closed=done(helper);helper.stdin.on("error",()=>{});helper.stderr.on("data",chunk=>{helperStderr=(helperStderr+chunk.toString()).slice(-4000);});
  let ready,forwarded=0,quit=false;
  parse(helper.stdout,m=>{
   if(m.ready){ready=m;return;}
@@ -20,11 +21,11 @@ test("consolidated native helper rejects malformed or unauthenticated peers and 
  helper.stdin.write(frame(key));
  async function client({secret=key,pid=ready.pid,mode="request",request={v:1,id:1,op:"health",args:{}}}={}){
   const c=spawn(dotnet,[dll,"client",name,String(pid),mode],{stdio:["pipe","pipe","pipe"],windowsHide:true});
-  const stopped=done(c);let response;
-  parse(c.stdout,m=>response=m);c.stderr.resume();c.stdin.on("error",()=>{});
+  const stopped=done(c);let response,stderr="";
+  parse(c.stdout,m=>response=m);c.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-2000);});c.stdin.on("error",()=>{});
   c.stdin.end(Buffer.concat([frame(secret),frame(request)]));
   const timer=setTimeout(()=>c.kill(),8000);
-  try{return{code:await stopped,response};}finally{clearTimeout(timer);}
+  try{return{code:await stopped,response,stderr};}finally{clearTimeout(timer);}
  }
  try{
   await waitFor(()=>ready||helper.exitCode!==null,5000,"native helper ready");assert.ok(ready, "Native helper exited before readiness: "+helper.exitCode);assert.equal(ready.pid,helper.pid);
@@ -32,7 +33,7 @@ test("consolidated native helper rejects malformed or unauthenticated peers and 
   assert.equal((await client({pid:ready.pid+1})).code,3);
   assert.equal((await client({mode:"oversize"})).code,3);
   assert.equal(forwarded,0);
-  const good=await client();assert.equal(good.code,0);assert.deepEqual(good.response.result,{ready:true});
+  const good=await client();assert.equal(good.code,0,`authenticated client failed: ${good.stderr||"(no client stderr)"}; native helper: ${helperStderr||"(no helper stderr)"}`);assert.deepEqual(good.response.result,{ready:true});
   const mutation=await client({request:{v:1,id:1,op:"download.cancel",args:{}}});assert.equal(mutation.code,0);assert.equal(mutation.response.code,"INVALID_REQUEST");
   assert.equal(forwarded,2);
   // WM_CLOSE is a quit request, not permission to terminate the owner.
