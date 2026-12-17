@@ -24,6 +24,7 @@ test("six real local torrent jobs complete through the shared transfer worker wi
   for(const job of jobs)job.id=await services.manager.addTorrent({torrent:job.metadata});
   const port=seeder.address()?.port||seeder.torrentPort;
   await waitFor(()=>jobs.every(j=>services.manager.requireItem(j.id).status==="downloading"&&services.manager.running.has(j.id)),45000,"six simultaneous torrent jobs");
+  for(const job of jobs){const map=await services.manager.running.get(job.id).pieceMap();assert.ok(map&&map.total>0);assert.equal(map.verified,0);assert.equal(map.cells.reduce((n,c)=>n+c.total,0),map.total);}
   const start=performance.now();
   assert.ok(port>0);
   for(const job of jobs)assert.equal(await services.manager.running.get(job.id).addPeer("127.0.0.1:"+port),true);

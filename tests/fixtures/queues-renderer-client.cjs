@@ -1,0 +1,51 @@
+"use strict";
+const {app,BrowserWindow,ipcMain}=require("electron"),fs=require("node:fs"),path=require("node:path"),{pathToFileURL}=require("node:url");
+const {createProvider}=require("./dpapi-provider.cjs"),{openSession}=require("./persistent-pipe-client.cjs"),{createDesktopQueues}=require("../../src/main/supervisor/desktop-queues"),{installRendererSecurity,isTrustedRendererSender}=require("../../src/main/renderer-security"),{defaults}=require("../../src/main/settings/schema");
+const profile=path.resolve(process.argv[2]),report=path.resolve(process.argv[3]),root=path.dirname(report);app.setPath("userData",profile);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,label){const deadline=Date.now()+10000;while(Date.now()<deadline){const v=await fn();if(v)return v;await sleep(80);}throw Error("Missing "+label);}
+let session,step="startup",debug=()=>"";
+app.whenReady().then(async()=>{
+ const cfg=JSON.parse(fs.readFileSync(path.join(root,"connection.json"),"utf8")),provider=createProvider(cfg.protection),clear=await provider.decryptStringAsync(fs.readFileSync(path.join(root,"connection.sealed")));
+ const key=Buffer.from(clear.result,"base64url");session=openSession(cfg,key);key.fill(0);await session.initialized;
+ let lost=false,queries=0,created=null,updated=null,createMs=0,updateMs=0;
+ const request=async(op,args)=>{const r=await session.request(op,args);if(op==="queues.status")queries++;if(op==="queues.submit"&&args.action==="create"&&!lost){lost=true;throw Error("lost ack");}return r;};
+ const {epoch}=await request("queues.info",{}),queues=createDesktopQueues({epoch,request});
+ const settings={...defaults(cfg.dest),firstRunCompleted:true,welcomeCompleted:true,clipboardMonitoring:false,theme:"graphite",notifications:false,completionSound:false},bridge={running:false,clients:0};
+ const win=new BrowserWindow({show:false,paintWhenInitiallyHidden:true,width:1320,height:860,webPreferences:{preload:path.resolve("src/main/preload.js"),sandbox:true,contextIsolation:true,nodeIntegration:false}});
+ const target=path.resolve("dist-renderer/index.html");installRendererSecurity(win.webContents,pathToFileURL(target).href);
+ const errors=[];win.webContents.on("console-message",(_e,d)=>{if(d.level==="error")errors.push(String(d.message).slice(0,250));});
+ const handlers={"app:bootstrap":()=>({version:require("../../package.json").version,platform:process.platform,desktop:true,settings,downloads:[],bridge,pendingRequests:[],tools:{available:false},installMediaToolsOnLaunch:false,capabilities:{login:false,scheduledWake:false,dialogs:false,updates:false},update:{status:"unavailable"}}),"download:get-all":()=>[],"browser:bridge-status":()=>bridge,"download-tags:list":()=>[],"download-queues:list":queues.list,"download-queues:create":async x=>{const t=performance.now();created=await queues.create(x);createMs=performance.now()-t;return created;},"download-queues:rename":queues.rename,"download-queues:update":async({id,settings})=>{
+ // Fixture only: folder remains the initial trusted global destination; no path changes.
+ const {defaultDownloadPath,destinationRules,...changes}=settings;if(defaultDownloadPath!==cfg.dest||Object.keys(destinationRules).length)throw Error("Unexpected destination change");
+ const t=performance.now();updated=await queues.update({id,settings:changes});updateMs=performance.now()-t;return updated;
+ },"download-queues:pause":queues.pause,"download-queues:resume":queues.resume,"download-queues:delete":queues.delete};
+ for(const [name,fn] of Object.entries(handlers))ipcMain.handle(name,(event,...args)=>{if(!isTrustedRendererSender(event,win))throw Error("Untrusted renderer");return fn(...args);});
+ await win.loadFile(target);const execute=js=>win.webContents.executeJavaScript(js);
+ debug=()=>JSON.stringify({created,updated,lost,queries,errors});
+ const click=selector=>until(()=>execute("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e||e.disabled)return false;e.click();return true})()"),selector);
+ const fill=(selector,value)=>execute("(()=>{const e=document.querySelector("+JSON.stringify(selector)+");if(!e)throw Error('Missing input');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,"+JSON.stringify(value)+");e.dispatchEvent(new Event('input',{bubbles:true}));return true})()");
+ step="open queue manager";await click(".library-filter-trigger");
+ await until(()=>execute("(()=>{const b=[...document.querySelectorAll('.library-filter-popover button')].find(b=>/manage queues/i.test(b.innerText));if(!b)return false;b.click();return true})()"),"manage queues");
+ await until(()=>execute("!!document.querySelector('#queue-create-name')"),"queue dialog");
+ step="create";await fill("#queue-create-name","Fixture queue");await click(".queue-create-row button");
+ await until(()=>created&&execute("document.querySelector('#queue-current')?.value==="+JSON.stringify(created.id)),"selected created queue");
+ step="rename";await fill("#queue-rename-name","Night queue");await click(".queue-rename-row button");
+ await until(()=>execute("document.querySelector('#queue-current option:checked')?.innerText==='Night queue'"),"renamed queue");
+ step="update";await fill("#queue-priority","42");await fill("#queue-concurrency","1");await fill("#queue-speed-limit","1");
+ await click(".queue-toggle:nth-of-type(1) input");
+ await until(()=>execute("!!document.querySelector('#queue-schedule-start')"),"schedule controls");
+ await fill("#queue-schedule-start","22:00");await fill("#queue-schedule-end","06:00");
+ await until(()=>execute("(()=>{const e=[...document.querySelectorAll('.queue-toggle input')][1];if(!e)return false;if(e.checked)e.click();return true})()"),"manual progression");
+ await until(()=>execute("(()=>{const b=[...document.querySelectorAll('.queue-manager-body button')].find(b=>/save settings/i.test(b.innerText)&&!b.disabled);if(!b)return false;b.click();return true})()"),"save settings");
+ await until(()=>updated,"updated settings");
+ step="pause";await click(".queue-action-row button:first-child");
+ await until(async()=>(await queues.list()).find(q=>q.id===created.id)?.paused,"paused queue");
+ step="resume";await click(".queue-action-row button:first-child");
+ await until(async()=>!(await queues.list()).find(q=>q.id===created.id)?.paused,"resumed queue");
+ fs.writeFileSync(report+".png",(await win.webContents.capturePage()).toPNG(),{flag:"wx"});
+ const final=await queues.list();await queues.close();await session.close();session=null;
+ if(errors.length)throw Error("Renderer errors: "+errors.join("; "));
+ fs.writeFileSync(report,JSON.stringify({id:created.id,lost,queries,createMs,updateMs,queue:final.find(q=>q.id===created.id),errors}),{flag:"wx"});app.exit(0);
+}).catch(async e=>{try{fs.writeFileSync(report+".error",step+": "+e.message+" "+debug());}catch{}await session?.close();app.exit(1);});
+setTimeout(()=>app.exit(2),55000).unref();

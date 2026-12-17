@@ -45,5 +45,7 @@ test("local and release builds use the split branded installer", () => {
   assert.match(split, /101 RCDATA/);
   assert.match(split, /102 RCDATA/);
   assert.match(split, /103 RCDATA/);
-  assert.match(split, /BCJ2/);
+  assert.match(split, /LZMA2:d=16m/);
+  assert.match(split, /"-mx=5"/);
+  assert.ok(split.indexOf("if (finalInfo.size >= maxInstallerBytes)") < split.indexOf("await fs.copyFile(stagedExe, finalPath)"), "oversized installer must never be published");
 });

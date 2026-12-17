@@ -55,6 +55,9 @@ module.exports = async (context) => {
         .filter(Boolean)
         .join("/"),
     );
+  const compilerOutput = /^node_modules\/(?:ssh2\/lib\/protocol\/crypto|cpu-features)\/build\/.*\.(?:iobj|ipdb|lib|exp|obj|pdb|ilk)$/i;
+  if (packagedFiles.some(file => compilerOutput.test(file)))
+    throw new Error("Packaged native compiler intermediates are not runtime dependencies");
   const requiredRuntimeFiles = [
     "node_modules/better-sqlite3/prebuilds/win32-x64.node",
     "node_modules/web-streams-polyfill/dist/ponyfill.es2018.js",
@@ -129,6 +132,8 @@ module.exports = async (context) => {
     "bin/Downbound.NativeHost.exe",
     "bin/Downbound.SparseFile.exe",
     "bin/Downbound.NetworkGuard.exe",
+    "bin/Downbound.Supervisor.exe",
+    "supervisor-icon.ico",
     "bin/FFmpeg-LICENSE.txt",
     "bin/FFmpeg-SOURCE.txt",
     "native-host/native-host.js",
@@ -175,6 +180,7 @@ module.exports = async (context) => {
     "Downbound.NativeHost.exe",
     "Downbound.SparseFile.exe",
     "Downbound.NetworkGuard.exe",
+    "Downbound.Supervisor.exe",
   ]) {
     const handle = await fs.open(path.join(resources, "bin", file), "r");
     try {

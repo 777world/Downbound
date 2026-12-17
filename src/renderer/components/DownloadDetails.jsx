@@ -5,12 +5,27 @@ import DownloadHealth from "./DownloadHealth";
 import { Button, Dialog } from "./ui";
 import { api, errorMessage } from "../api";
 import useUIStore from "../stores/useUIStore";
-import { bytes, duration } from "../utils/format";
+import { bytes, duration, percent } from "../utils/format";
 import { useI18n } from "../i18n/useI18n";
+import {
+  stageLabel,
+  stageElapsedSeconds,
+  processingStageProgress,
+} from "../utils/transfer-stage.mjs";
 
 export default function DownloadDetails({ item, onClose }) {
   const { t } = useI18n();
   const [extractingArchive, setExtractingArchive] = React.useState(false);
+  const [now, setNow] = React.useState(Date.now());
+  const running = ["connecting", "downloading", "processing"].includes(
+    item.status,
+  );
+  React.useEffect(() => {
+    if (!running) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [running]);
   const canExtractArchive =
     item.kind === "file" &&
     item.status === "completed" &&
@@ -45,11 +60,27 @@ export default function DownloadDetails({ item, onClose }) {
       : null;
   const torrentSaved =
     item.kind === "torrent" && item.stage === "seeding" && !!item.filePath;
-  const summary = [
-    ["details.transferred", bytes(item.downloadedSize)],
-    ["details.speed", item.speed > 0 ? bytes(item.speed) + "/s" : "—"],
-    ["details.remaining", duration(item.eta)],
-  ];
+  const completed = item.status === "completed";
+  const processing = item.status === "processing";
+  const stageProgress = processingStageProgress(item);
+  const elapsed = processing ? stageElapsedSeconds(item, now) : null;
+  const summary = processing
+    ? [
+        [
+          "details.stage",
+          stageLabel(t, item) || t("workflow.stage.processing"),
+        ],
+        ["details.elapsed", elapsed !== null ? duration(elapsed) : "—"],
+        [
+          "details.progress",
+          stageProgress !== null ? percent(stageProgress) : "—",
+        ],
+      ]
+    : [
+        ["details.transferred", bytes(item.downloadedSize)],
+        ["details.speed", item.speed > 0 ? bytes(item.speed) + "/s" : "—"],
+        ["details.remaining", duration(item.eta)],
+      ];
   const fields = [
     ["details.status", t(`status.${item.status}`)],
     ["details.type", t(kindKey)],
@@ -113,9 +144,10 @@ export default function DownloadDetails({ item, onClose }) {
       fixedActions
     >
       <div className="dialog-body download-details-body">
-        <dl className="download-details-summary">
+        {!completed && <dl className="download-details-summary">
           {summary.map(([key, value]) => <div key={key}><dt>{t(key)}</dt><dd><bdi>{value}</bdi></dd></div>)}
-        </dl>
+        </dl>}
+        {(completed || torrentSaved) && <LibraryPanel item={item} />}
         {!["completed", "cancelled"].includes(item.status) && (
           <DownloadHealth item={item} />
         )}
@@ -163,9 +195,6 @@ export default function DownloadDetails({ item, onClose }) {
         )}
         {item.status !== "completed" && (
           <DownloadWorkflowControls item={item} />
-        )}
-        {(item.status === "completed" || torrentSaved) && (
-          <LibraryPanel item={item} />
         )}
         {item.warning && <p role="status">{item.warning}</p>}
         {item.error && <div className="error-banner">{item.error}</div>}

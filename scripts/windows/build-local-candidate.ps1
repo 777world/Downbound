@@ -52,6 +52,7 @@ Push-Location $root
 try {
   Invoke-BuildTask 'build:browser-bridge' @('run', 'build:browser-bridge')
   Invoke-BuildTask 'build:network-guard' @('run', 'build:network-guard')
+  Invoke-BuildTask 'build:supervisor-native' @('run', 'build:supervisor-native')
   Invoke-BuildTask 'verify:branding' @('run', 'verify:branding')
   Invoke-BuildTask 'build-extension' @('run', 'build-extension')
   Invoke-BuildTask 'build:renderer' @('run', 'build:renderer')

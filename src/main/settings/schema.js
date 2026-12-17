@@ -1,6 +1,7 @@
 const shortcuts = require("../../shared/shortcuts.json");
 const { validatePatternPresets } = require("../../shared/file-pattern-presets.mjs");
 const path = require("node:path");
+const { validateDownloadRecipes } = require("../../shared/download-recipes.mjs");
 const {
   MAX_CONCURRENT_DOWNLOADS,
   MAX_FILE_CONNECTIONS,
@@ -74,6 +75,7 @@ function defaults(downloadPath) {
     organizeByType: false,
     destinationRules: {},
     filePatternPresets: [],
+    downloadRecipes: [],
     notifications: true,
     closeToTray: true,
     launchAtLogin: false,
@@ -127,6 +129,8 @@ function validateSetting(key, value) {
       value.includes("\0")
     )
       throw new Error("Select an absolute download folder path.");
+  } else if (key === "downloadRecipes") {
+    validateDownloadRecipes(value, path.isAbsolute);
   } else if (key === "filePatternPresets") {
     validatePatternPresets(value);
   } else if (key === "destinationRules") {

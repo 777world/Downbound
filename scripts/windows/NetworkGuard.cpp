@@ -407,6 +407,12 @@ void Enable(UINT64 luid, const fs::path& userData) {
         Check(FwpmTransactionBegin0(engine, 0), "FwpmTransactionBegin0");
         transaction = true;
         EnsureProviderAndSublayer(engine);
+        for (int role = 0; role < 6; ++role) {
+            if (std::none_of(apps.begin(), apps.end(), [&](const AppPath& app) { return app.role == role; }))
+                for (int family = 0; family < 2; ++family)
+                    for (int type = 0; type < 2; ++type)
+                        DeleteFilterIfPresent(engine, ParseGuid(FILTER_KEYS[role][family][type]));
+        }
         for (const auto& app : apps) {
             for (int family = 0; family < 2; ++family) {
                 AddAppFilter(engine, app, luid, family, false);
@@ -456,43 +462,107 @@ void Disable() {
     }
     FwpmEngineClose0(engine);
 }
-struct FilterStatus { int count = 0; UINT64 luid = 0; };
+struct FilterStatus {
+    int count = 0;
+    int invalid = 0;
+    int stale = 0;
+    UINT32 observedFlags = 0;
+    std::wstring firstInvalidReason;
+    UINT64 luid = 0;
+};
+bool VerifyFilter(const FWPM_FILTER0& filter, const FWP_BYTE_BLOB& expectedApp, int family, bool arrival, int dnsProtocol, UINT64& luid, std::wstring* reason = nullptr) {
+    const GUID providerKey = ParseGuid(PROVIDER_KEY_TEXT);
+    const GUID sublayerKey = ParseGuid(SUBLAYER_KEY_TEXT);
+    const GUID& layer = family == 0 ? FWPM_LAYER_ALE_AUTH_CONNECT_V4 : FWPM_LAYER_ALE_AUTH_CONNECT_V6;
+    const bool dns = dnsProtocol >= 0;
+    auto invalid = [&](const wchar_t* why) { if (reason) *reason = why; return false; };
+    if (!filter.providerKey || !IsEqualGUID(*filter.providerKey, providerKey)) return invalid(L"provider");
+    if (!IsEqualGUID(filter.subLayerKey, sublayerKey)) return invalid(L"sublayer");
+    if (!IsEqualGUID(filter.layerKey, layer)) return invalid(L"layer");
+    if (filter.action.type != FWP_ACTION_BLOCK) return invalid(L"action");
+    if ((filter.flags & ~FWPM_FILTER_FLAG_INDEXED) != FWPM_FILTER_FLAG_PERSISTENT) return invalid(L"flags");
+    if (filter.numFilterConditions != (dns ? 5u : 3u) || !filter.filterCondition) return invalid(L"condition-count");
+    unsigned seen = 0;
+    UINT64 candidate = 0;
+    for (UINT32 i = 0; i < filter.numFilterConditions; ++i) {
+        const auto& c = filter.filterCondition[i];
+        unsigned bit = 0;
+        if (IsEqualGUID(c.fieldKey, FWPM_CONDITION_ALE_APP_ID)) {
+            bit = 1;
+            const auto* blob = c.conditionValue.type == FWP_BYTE_BLOB_TYPE ? c.conditionValue.byteBlob : nullptr;
+            if (c.matchType != FWP_MATCH_EQUAL || !blob || blob->size != expectedApp.size ||
+                !blob->data || !expectedApp.data || std::memcmp(blob->data, expectedApp.data, blob->size)) return invalid(L"app-identity");
+        } else if (IsEqualGUID(c.fieldKey, arrival ? FWPM_CONDITION_IP_ARRIVAL_INTERFACE : FWPM_CONDITION_IP_NEXTHOP_INTERFACE)) {
+            bit = 2;
+            if (c.matchType != FWP_MATCH_NOT_EQUAL || c.conditionValue.type != FWP_UINT64 || !c.conditionValue.uint64 || !*c.conditionValue.uint64) return invalid(L"interface-match");
+            candidate = *c.conditionValue.uint64;
+        } else if (IsEqualGUID(c.fieldKey, FWPM_CONDITION_FLAGS)) {
+            bit = 4;
+            if (c.matchType != FWP_MATCH_FLAGS_NONE_SET || c.conditionValue.type != FWP_UINT32 || c.conditionValue.uint32 != LOOPBACK_FLAG) return invalid(L"loopback");
+        } else if (dns && IsEqualGUID(c.fieldKey, FWPM_CONDITION_IP_REMOTE_PORT)) {
+            bit = 8;
+            if (c.matchType != FWP_MATCH_EQUAL || c.conditionValue.type != FWP_UINT16 || c.conditionValue.uint16 != 53) return invalid(L"dns-port");
+        } else if (dns && IsEqualGUID(c.fieldKey, FWPM_CONDITION_IP_PROTOCOL)) {
+            bit = 16;
+            if (c.matchType != FWP_MATCH_EQUAL || c.conditionValue.type != FWP_UINT8 ||
+                c.conditionValue.uint8 != (dnsProtocol == 0 ? IPPROTO_UDP : IPPROTO_TCP)) return invalid(L"dns-protocol");
+        } else return invalid(L"unexpected-condition");
+        if (seen & bit) return invalid(L"duplicate-condition");
+        seen |= bit;
+    }
+    if (seen != (dns ? 31u : 7u) || !candidate || (luid && candidate != luid)) return invalid(L"inconsistent-interface");
+    luid = candidate;
+    return true;
+}
 FilterStatus ReadStatus(const fs::path& userData) {
     const auto apps = BuildAppPaths(userData);
     HANDLE engine = OpenEngine();
     FilterStatus status;
-    auto inspect = [&](const GUID& key) {
+    auto inspect = [&](const GUID& key, const FWP_BYTE_BLOB* expected, int family, bool arrival, int dnsProtocol) {
         FWPM_FILTER0* filter = nullptr;
         DWORD result = FwpmFilterGetByKey0(engine, &key, &filter);
         if (result == FWP_E_FILTER_NOT_FOUND_VALUE) return;
         Check(result, "FwpmFilterGetByKey0");
         status.count++;
-        if (filter && filter->filterCondition) {
-            for (UINT32 i = 0; i < filter->numFilterConditions; ++i) {
-                const auto& c = filter->filterCondition[i];
-                if ((IsEqualGUID(c.fieldKey, FWPM_CONDITION_IP_NEXTHOP_INTERFACE) ||
-                     IsEqualGUID(c.fieldKey, FWPM_CONDITION_IP_ARRIVAL_INTERFACE)) &&
-                    c.conditionValue.type == FWP_UINT64 && c.conditionValue.uint64) {
-                    status.luid = *c.conditionValue.uint64;
-                    break;
-                }
+        if (!expected) status.stale++;
+        else {
+            std::wstring reason;
+            if (filter) status.observedFlags |= filter->flags;
+            if (!filter || !VerifyFilter(*filter, *expected, family, arrival, dnsProtocol, status.luid, &reason)) {
+                status.invalid++;
+                if (status.firstInvalidReason.empty()) status.firstInvalidReason = filter ? reason : L"missing-filter";
             }
         }
         FwpmFreeMemory0(reinterpret_cast<void**>(&filter));
     };
+    auto inspectApp = [&](const fs::path& file, auto callback) {
+        FWP_BYTE_BLOB* appId = nullptr;
+        Check(FwpmGetAppIdFromFileName0(file.c_str(), &appId), "FwpmGetAppIdFromFileName0");
+        try { callback(appId); }
+        catch (...) { FwpmFreeMemory0(reinterpret_cast<void**>(&appId)); throw; }
+        FwpmFreeMemory0(reinterpret_cast<void**>(&appId));
+    };
     try {
-        for (const auto& app : apps)
-            for (int family = 0; family < 2; ++family)
-                for (int pathType = 0; pathType < 2; ++pathType)
-                    inspect(ParseGuid(FILTER_KEYS[app.role][family][pathType]));
-        for (int protocol = 0; protocol < 2; ++protocol)
-            for (int family = 0; family < 2; ++family)
-                for (int pathType = 0; pathType < 2; ++pathType)
-                    inspect(ParseGuid(DNS_FILTER_KEYS[protocol][family][pathType]));
-    } catch (...) {
-        FwpmEngineClose0(engine);
-        throw;
-    }
+        for (int role = 0; role < 6; ++role) {
+            const auto it = std::find_if(apps.begin(), apps.end(), [&](const AppPath& app) { return app.role == role; });
+            auto inspectRole = [&](const FWP_BYTE_BLOB* appId) {
+                for (int family = 0; family < 2; ++family)
+                    for (int type = 0; type < 2; ++type)
+                        inspect(ParseGuid(FILTER_KEYS[role][family][type]), appId, family, type == 1, -1);
+            };
+            if (it == apps.end()) inspectRole(nullptr);
+            else inspectApp(it->path, inspectRole);
+        }
+        wchar_t systemDir[MAX_PATH]{};
+        UINT size = GetSystemDirectoryW(systemDir, MAX_PATH);
+        if (!size || size >= MAX_PATH) throw std::runtime_error("Could not locate the Windows DNS Client executable.");
+        inspectApp(fs::path(systemDir) / L"svchost.exe", [&](const FWP_BYTE_BLOB* appId) {
+            for (int protocol = 0; protocol < 2; ++protocol)
+                for (int family = 0; family < 2; ++family)
+                    for (int type = 0; type < 2; ++type)
+                        inspect(ParseGuid(DNS_FILTER_KEYS[protocol][family][type]), appId, family, type == 1, protocol);
+        });
+    } catch (...) { FwpmEngineClose0(engine); throw; }
     FwpmEngineClose0(engine);
     return status;
 }
@@ -500,13 +570,56 @@ std::wstring StatusJson(const fs::path& userData) {
     const auto apps = BuildAppPaths(userData);
     const int expected = static_cast<int>(apps.size()) * 4 + 8;
     const auto status = ReadStatus(userData);
+    const bool complete = status.count == expected && !status.invalid && !status.stale && status.luid != 0;
     std::wostringstream out;
     out << L"{\"available\":true,\"enabled\":" << (status.count > 0 ? L"true" : L"false")
-        << L",\"complete\":" << (status.count == expected ? L"true" : L"false")
+        << L",\"complete\":" << (complete ? L"true" : L"false")
         << L",\"filterCount\":" << status.count
         << L",\"expectedFilterCount\":" << expected
+        << L",\"invalidFilterCount\":" << status.invalid
+        << L",\"staleFilterCount\":" << status.stale
+        << L",\"observedFlags\":" << status.observedFlags
+        << L",\"firstInvalidReason\":\"" << status.firstInvalidReason << L"\""
         << L",\"interfaceLuid\":\"" << status.luid << L"\"}";
     return out.str();
+}
+void VerifySelfTest() {
+    BYTE bytes[]{1,2,3}, other[]{1,2,4};
+    FWP_BYTE_BLOB app{3,bytes}, wrong{3,other};
+    GUID provider = ParseGuid(PROVIDER_KEY_TEXT);
+    UINT64 adapter = 123, mismatch = 456;
+    std::array<FWPM_FILTER_CONDITION0,5> c{};
+    c[0].fieldKey=FWPM_CONDITION_ALE_APP_ID; c[0].matchType=FWP_MATCH_EQUAL;
+    c[0].conditionValue.type=FWP_BYTE_BLOB_TYPE; c[0].conditionValue.byteBlob=&app;
+    c[1].fieldKey=FWPM_CONDITION_IP_NEXTHOP_INTERFACE; c[1].matchType=FWP_MATCH_NOT_EQUAL;
+    c[1].conditionValue.type=FWP_UINT64; c[1].conditionValue.uint64=&adapter;
+    c[2].fieldKey=FWPM_CONDITION_FLAGS; c[2].matchType=FWP_MATCH_FLAGS_NONE_SET;
+    c[2].conditionValue.type=FWP_UINT32; c[2].conditionValue.uint32=LOOPBACK_FLAG;
+    c[3].fieldKey=FWPM_CONDITION_IP_REMOTE_PORT; c[3].matchType=FWP_MATCH_EQUAL;
+    c[3].conditionValue.type=FWP_UINT16; c[3].conditionValue.uint16=53;
+    c[4].fieldKey=FWPM_CONDITION_IP_PROTOCOL; c[4].matchType=FWP_MATCH_EQUAL;
+    c[4].conditionValue.type=FWP_UINT8; c[4].conditionValue.uint8=IPPROTO_UDP;
+    FWPM_FILTER0 filter{}; filter.providerKey=&provider; filter.subLayerKey=ParseGuid(SUBLAYER_KEY_TEXT);
+    filter.layerKey=FWPM_LAYER_ALE_AUTH_CONNECT_V4; filter.action.type=FWP_ACTION_BLOCK;
+    filter.flags=FWPM_FILTER_FLAG_PERSISTENT; filter.numFilterConditions=3; filter.filterCondition=c.data();
+    int cases=0;
+    auto check = [&](bool expected, int family=0, bool arrival=false, int dns=-1, UINT64 luid=0) {
+        if (VerifyFilter(filter, app, family, arrival, dns, luid)!=expected) throw std::runtime_error("Filter verifier self-test failed.");
+        ++cases;
+    };
+    check(true); check(false,1); check(false,0,true); check(false,0,false,-1,mismatch);
+    filter.action.type=FWP_ACTION_PERMIT; check(false); filter.action.type=FWP_ACTION_BLOCK;
+    filter.flags=0; check(false); filter.flags=FWPM_FILTER_FLAG_PERSISTENT|FWPM_FILTER_FLAG_INDEXED; check(true); filter.flags|=FWPM_FILTER_FLAG_DISABLED; check(false); filter.flags=FWPM_FILTER_FLAG_PERSISTENT;
+    filter.providerKey=nullptr; check(false); filter.providerKey=&provider;
+    c[0].conditionValue.byteBlob=&wrong; check(false); c[0].conditionValue.byteBlob=&app;
+    c[1].matchType=FWP_MATCH_EQUAL; check(false); c[1].matchType=FWP_MATCH_NOT_EQUAL;
+    c[2].conditionValue.uint32=0; check(false); c[2].conditionValue.uint32=LOOPBACK_FLAG;
+    filter.numFilterConditions=2; check(false); filter.numFilterConditions=3;
+    std::swap(c[0],c[2]); check(true); std::swap(c[0],c[2]);
+    auto old=c[2]; c[2]=c[0]; check(false); c[2]=old;
+    filter.numFilterConditions=5; check(true,0,false,0); check(false,0,false,1);
+    c[3].conditionValue.uint16=443; check(false,0,false,0);
+    WriteOut(L"{\"ok\":true,\"cases\":"+std::to_wstring(cases)+L",\"mutatedFilters\":false}");
 }
 std::wstring PlanJson(UINT64 luid, const fs::path& userData) {
     const auto apps = BuildAppPaths(userData);
@@ -526,6 +639,7 @@ int wmain(int argc, wchar_t** argv) {
             return ERROR_INVALID_PARAMETER;
         }
         const std::wstring command = argv[1];
+        if (command == L"--verify-self-test" && argc == 2) { VerifySelfTest(); return 0; }
         if (command == L"--list") {
             WriteOut(AdapterJson());
             return 0;

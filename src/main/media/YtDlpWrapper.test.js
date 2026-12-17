@@ -148,7 +148,9 @@ test("overlapping TikTok analyses share extraction while keeping cancellation pe
   assert.equal(metadataCalls, 1);
   firstController.abort();
   await assert.rejects(first, /Media operation stopped/);
-  child.stdout.end(JSON.stringify({ title: "TikTok video", formats: [] }) + "\n");
+  child.stdout.end(
+    JSON.stringify({ title: "TikTok video", formats: [] }) + "\n",
+  );
   child.stderr.end();
   child.emit("close", 0);
   assert.equal((await second).title, "TikTok video");
@@ -164,7 +166,10 @@ test("non-YouTube media keeps its existing retry policy and does not fetch compo
   assert.equal(args.includes("--concurrent-fragments"), false);
   assert.equal(value("--retries"), "2");
   assert.equal(value("--fragment-retries"), "2");
-  assert.equal(value("--paths"), `temp:${path.dirname("C:\\temp\\video.%(ext)s")}`);
+  assert.equal(
+    value("--paths"),
+    `temp:${path.dirname("C:\\temp\\video.%(ext)s")}`,
+  );
 });
 
 test("Facebook media uses its per-download temp folder without YouTube options", async () => {
@@ -173,9 +178,131 @@ test("Facebook media uses its per-download temp folder without YouTube options",
   );
   const value = (name) => args[args.indexOf(name) + 1];
 
-  assert.equal(value("--paths"), `temp:${path.dirname("C:\\temp\\video.%(ext)s")}`);
+  assert.equal(
+    value("--paths"),
+    `temp:${path.dirname("C:\\temp\\video.%(ext)s")}`,
+  );
   assert.equal(args.includes("--remote-components"), false);
   assert.equal(value("--retries"), "2");
+});
+
+test("post-processor progress written to stderr reaches onPostprocess", async (t) => {
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-postprocess-"),
+  );
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const posts = [];
+  let captured;
+  const wrapper = new YtDlpWrapper({
+    executable: "yt-dlp",
+    spawnProcess(_exe, args) {
+      captured = args;
+      const child = new EventEmitter();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.kill = () => {};
+      queueMicrotask(() => {
+        child.stdout.end();
+        // yt-dlp writes postprocess templates to stderr. Split records across
+        // chunks to verify the tagged-line parser buffers correctly.
+        child.stderr.write(
+          'ordinary diagnostic\nDOWNBOUND_POSTPROCESS:{"postprocessor":"Mer',
+        );
+        child.stderr.write(
+          'ger","status":"started"}\r\nDOWNBOUND_POSTPROCESS:{"postprocessor":"Merger","status":"finished"}\n',
+        );
+        child.stderr.end();
+        child.emit("close", 0);
+      });
+      return child;
+    },
+  });
+  wrapper.availability = async () => ({ ytdlp: true, ffmpeg: true });
+  await wrapper.download({
+    url: "https://example.com/adaptive.mpd",
+    formatId: "137",
+    audioFormatId: "140",
+    mergeAudio: true,
+    outputTemplate: path.join(directory, "video.%(ext)s"),
+    onPostprocess: (value) => posts.push(value),
+  });
+  assert.deepEqual(posts, [
+    { postprocessor: "Merger", status: "started" },
+    { postprocessor: "Merger", status: "finished" },
+  ]);
+  assert.ok(captured.includes("--keep-video"));
+  const postprocessorArgs =
+    captured[captured.indexOf("--postprocessor-args") + 1];
+  assert.match(
+    postprocessorArgs,
+    /^Merger\+ffmpeg_o:-progress .+ -stats_period 0\.25$/,
+  );
+});
+
+test("merge progress polling reads appended records once and handles partial lines", async (t) => {
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-merge-progress-"),
+  );
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const progressFile = path.join(directory, "merge-progress.txt");
+  const progress = [];
+  const originalReadFile = fs.readFile;
+  let fullProgressReads = 0;
+  fs.readFile = function (file, ...args) {
+    if (path.resolve(String(file)) === path.resolve(progressFile))
+      fullProgressReads++;
+    return originalReadFile.call(this, file, ...args);
+  };
+  const delay = (milliseconds) =>
+    new Promise((resolve) => setTimeout(resolve, milliseconds));
+  const wrapper = new YtDlpWrapper({
+    executable: "yt-dlp",
+    tempPath: directory,
+    spawnProcess() {
+      const child = new EventEmitter();
+      child.stdout = new PassThrough();
+      child.stderr = new PassThrough();
+      child.kill = () => {};
+      queueMicrotask(() => {
+        void (async () => {
+          await delay(150);
+          await fs.appendFile(
+            progressFile,
+            "frame=30\nout_time_us=1000000\nout_time_ms=1000000\ntotal",
+          );
+          await delay(220);
+          await fs.appendFile(
+            progressFile,
+            "_size=100\nspeed=1.0x\nprogress=continue\n",
+          );
+          await delay(300);
+          await fs.appendFile(
+            progressFile,
+            "frame=60\nout_time_us=2000000\nout_time_ms=2000000\ntotal_size=200\nspeed=1.2x\nprogress=continue\n",
+          );
+          await delay(380);
+          child.stdout.end();
+          child.stderr.end();
+          child.emit("close", 0);
+        })().catch((error) => child.emit("error", error));
+      });
+      return child;
+    },
+  });
+
+  try {
+    await wrapper.run([], {
+      mergeProgressFile: progressFile,
+      onMergeProgress: (value) => progress.push(value),
+    });
+  } finally {
+    fs.readFile = originalReadFile;
+  }
+  assert.equal(fullProgressReads, 0);
+  assert.deepEqual(progress, [
+    { outTimeUs: 1_000_000, totalSize: 100, speed: "1.0x", done: false },
+    { outTimeUs: 2_000_000, totalSize: 200, speed: "1.2x", done: false },
+  ]);
 });
 
 test("Facebook engagement counts are removed from the media title", async () => {
@@ -199,7 +326,9 @@ test("Facebook engagement counts are removed from the media title", async () => 
       return child;
     },
   });
-  const result = await wrapper.getFormats("https://www.facebook.com/watch/?v=123456789012345");
+  const result = await wrapper.getFormats(
+    "https://www.facebook.com/watch/?v=123456789012345",
+  );
   assert.equal(result.title, "Arabic video caption");
 });
 
@@ -251,7 +380,9 @@ test("equivalent YouTube links share one concurrent metadata extraction and down
   assert.equal(first.title, "Example video");
   assert.equal(duplicate.title, "Example video");
 
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-media-cache-"));
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-media-cache-"),
+  );
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   await wrapper.download({
     url: "https://youtu.be/abcdefghijk",
@@ -306,7 +437,9 @@ test("expired cached media URLs fall back once to a fresh page extraction", asyn
   wrapper.availability = async () => ({ ytdlp: true, ffmpeg: true });
   await wrapper.getFormats("https://www.youtube.com/watch?v=abcdefghijk");
 
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-media-retry-"));
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-media-retry-"),
+  );
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   await wrapper.download({
     url: "https://www.youtube.com/watch?v=abcdefghijk",
@@ -319,7 +452,10 @@ test("expired cached media URLs fall back once to a fresh page extraction", asyn
   assert.equal(attempts.length, 3);
   assert.ok(attempts[1].includes("--load-info-json"));
   assert.ok(attempts[2].includes("--check-formats"));
-  assert.equal(attempts[2].at(-1), "https://www.youtube.com/watch?v=abcdefghijk");
+  assert.equal(
+    attempts[2].at(-1),
+    "https://www.youtube.com/watch?v=abcdefghijk",
+  );
 });
 
 for (const { site, url } of [
@@ -421,33 +557,146 @@ test("TikTok, Instagram and Facebook downloads cap fragmented-stream concurrency
 
 test("cache hits retain original extraction expiry and refresh stale URLs", async (t) => {
   const wrapper = new YtDlpWrapper();
-  let now = 100000, calls = 0;
+  let now = 100000,
+    calls = 0;
   t.mock.method(Date, "now", () => now);
-  wrapper.getInfo = async () => ({ title: "Generation " + ++calls, formats: [] });
+  wrapper.getInfo = async () => ({
+    title: "Generation " + ++calls,
+    formats: [],
+  });
   const url = "https://www.youtube.com/watch?v=abcdefghijk";
   assert.equal((await wrapper.getFormats(url)).title, "Generation 1");
   now += 59000;
   assert.equal((await wrapper.getFormats(url)).title, "Generation 1");
-  assert.equal(wrapper.mediaInfo.get("youtube:abcdefghijk").fetchedAt,100000);
+  assert.equal(wrapper.mediaInfo.get("youtube:abcdefghijk").fetchedAt, 100000);
   now += 1000;
   assert.equal((await wrapper.getFormats(url)).title, "Generation 2");
-  assert.equal(calls,2);
-  await assert.rejects(wrapper.getFormats(url,{signal:AbortSignal.abort()}),/Media operation stopped/);
-  assert.equal(calls,2);
+  assert.equal(calls, 2);
+  await assert.rejects(
+    wrapper.getFormats(url, { signal: AbortSignal.abort() }),
+    /Media operation stopped/,
+  );
+  assert.equal(calls, 2);
 });
 test("abandoned extraction cannot overwrite newer cached metadata", async () => {
   const wrapper = new YtDlpWrapper();
   const pending = [];
-  wrapper.getInfo = () => new Promise(resolve=>pending.push(resolve));
+  wrapper.getInfo = () => new Promise((resolve) => pending.push(resolve));
   const url = "https://www.youtube.com/watch?v=abcdefghijk";
   const controller = new AbortController();
-  const first = wrapper.getFormats(url,{signal:controller.signal});
+  const first = wrapper.getFormats(url, { signal: controller.signal });
   controller.abort();
-  await assert.rejects(first,/Media operation stopped/);
+  await assert.rejects(first, /Media operation stopped/);
   const second = wrapper.getFormats(url);
-  pending[1]({title:"fresh",formats:[]});
-  assert.equal((await second).title,"fresh");
-  pending[0]({title:"abandoned",formats:[]});
-  await new Promise(resolve=>setImmediate(resolve));
-  assert.equal((await wrapper.getFormats(url)).title,"fresh");
+  pending[1]({ title: "fresh", formats: [] });
+  assert.equal((await second).title, "fresh");
+  pending[0]({ title: "abandoned", formats: [] });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal((await wrapper.getFormats(url)).title, "fresh");
+});
+
+test("pre-cancelled yt-dlp requests never start a child or create a temp directory", async (t) => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "downbound-cancel-"));
+  t.after(() => fs.rm(root, { recursive: true, force: true }));
+  const tempPath = path.join(root, "not-created");
+  let starts = 0;
+  const wrapper = new YtDlpWrapper({
+    tempPath,
+    spawnProcess() {
+      starts++;
+      throw Error("unexpected spawn");
+    },
+  });
+  await assert.rejects(
+    wrapper.run([], { signal: AbortSignal.abort() }),
+    /Media operation stopped/,
+  );
+  assert.equal(starts, 0);
+  await assert.rejects(fs.stat(tempPath), { code: "ENOENT" });
+  const controller = new AbortController();
+  const pending = wrapper.run([], { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(pending, /Media operation stopped/);
+  assert.equal(starts, 0);
+});
+
+test("metadata cache obeys a byte budget, preserves fresh entries and rejects oversized records", async () => {
+  const wrapper = new YtDlpWrapper();
+  const info = (size) => ({ title: "x".repeat(size), formats: [] });
+  const six = 6 * 1024 * 1024;
+  wrapper.rememberMediaInfo("youtube:first", info(six));
+  wrapper.rememberMediaInfo("youtube:second", info(six));
+  wrapper.rememberMediaInfo("youtube:third", info(six));
+  assert.deepEqual(
+    [...wrapper.mediaInfo.keys()],
+    ["youtube:second", "youtube:third"],
+  );
+  assert.ok(
+    [...wrapper.mediaInfo.values()].reduce((n, e) => n + e.bytes, 0) <=
+      16 * 1024 * 1024,
+  );
+  wrapper.rememberMediaInfo("youtube:oversized", info(17 * 1024 * 1024));
+  assert.deepEqual(
+    [...wrapper.mediaInfo.keys()],
+    ["youtube:second", "youtube:third"],
+  );
+  wrapper.releaseExpiredMediaInfo(Date.now() + 60000);
+  assert.equal(wrapper.mediaInfo.size, 0);
+});
+
+test("invalid video section never leaves a cached extraction file behind", async (t) => {
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-section-"),
+  );
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const wrapper = new YtDlpWrapper();
+  wrapper.availability = async () => ({ ytdlp: true, ffmpeg: true });
+  wrapper.rememberMediaInfo("youtube:abcdefghijk", {
+    formats: [{ format_id: "18" }],
+  });
+  wrapper.run = async () => {
+    throw Error("unexpected spawn");
+  };
+  await assert.rejects(
+    wrapper.download({
+      url: "https://youtu.be/abcdefghijk",
+      formatId: "18",
+      outputTemplate: path.join(directory, "video.%(ext)s"),
+      section: { start: 4, end: 2 },
+    }),
+    /valid video segment/,
+  );
+  assert.deepEqual(await fs.readdir(directory), []);
+});
+
+test("a failed cached download does not invalidate newer extraction metadata", async (t) => {
+  const directory = await fs.mkdtemp(
+    path.join(os.tmpdir(), "downbound-cache-race-"),
+  );
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const wrapper = new YtDlpWrapper();
+  wrapper.availability = async () => ({ ytdlp: true, ffmpeg: true });
+  const key = "youtube:abcdefghijk",
+    fresh = { title: "fresh", formats: [{ format_id: "18" }] };
+  wrapper.rememberMediaInfo(key, {
+    title: "old",
+    formats: [{ format_id: "18" }],
+  });
+  let attempts = 0;
+  wrapper.run = async (args) => {
+    if (++attempts === 1) {
+      assert.ok(args.includes("--load-info-json"));
+      wrapper.rememberMediaInfo(key, fresh);
+      throw Error("expired");
+    }
+    assert.ok(args.includes("--check-formats"));
+  };
+  await wrapper.download({
+    url: "https://youtu.be/abcdefghijk",
+    formatId: "18",
+    outputTemplate: path.join(directory, "video.%(ext)s"),
+  });
+  assert.equal(attempts, 2);
+  assert.equal(wrapper.mediaInfo.get(key).info, fresh);
+  assert.deepEqual(await fs.readdir(directory), []);
 });

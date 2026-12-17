@@ -243,7 +243,7 @@ async function discardResponse(result) {
 
 async function requestTorrent(
   rawUrl,
-  { signal, timeoutMs, lookup, requestImpl },
+  { signal, timeoutMs, lookup, requestImpl, publicOnly=false },
 ) {
   let current = validateUrl(rawUrl);
   let currentAddresses = await resolveAddresses(
@@ -252,6 +252,7 @@ async function requestTorrent(
     signal,
   );
   rejectMixedAddressSet(currentAddresses);
+  if(publicOnly&&currentAddresses.some(({address})=>!isPublicAddress(address)))throw new Error("Private torrent metadata addresses require explicit local approval.");
   for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects++) {
     const result = await requestImpl(current, {
       addresses: currentAddresses,
@@ -312,6 +313,7 @@ async function readRemoteTorrent(
     lookup = dns.lookup,
     requestImpl = requestOnce,
     signal,
+    publicOnly=false,
   } = {},
 ) {
   const controller = new AbortController();
@@ -329,6 +331,7 @@ async function readRemoteTorrent(
       timeoutMs,
       lookup,
       requestImpl,
+      publicOnly,
     });
     const { response } = result;
     const status = Number(response.statusCode) || 0;

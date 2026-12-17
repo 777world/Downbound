@@ -13,15 +13,24 @@ async function startHeadless({profile,downloadPath,binPath,extensionPath,key,cer
  else if(await fs.readFile(marker,"utf8").catch(()=>null)!=="Downbound dedicated headless profile\n")throw Error("Existing folder is not a dedicated headless profile.");
  const lockPath=path.join(profile,"headless.lock");
  const lock=await fs.open(lockPath,"wx").catch(()=>{throw Error("The headless profile is already locked. Check the previous process before recovery.")});
- let services,control,closed=false;
- const close=async()=>{
-  if(closed)return;closed=true;
-  try{try{await control?.close()}finally{await services?.close()}}
-  finally{await lock.close();await fs.rm(lockPath,{force:true})}
- };
+ let services,control,closing,servicesAttempted=false;
+ // Keep the exclusive on-disk ownership marker unless shutdown of all
+ // transfer services is confirmed. A failed close is not a release permit.
+ const close=()=>closing??=(async()=>{
+  let failure;
+  try{await control?.close()}catch(error){failure=error}
+  try{
+   if(servicesAttempted&&!services)throw Error("Headless service initialization was not confirmed.");
+   await services?.close();
+  }catch(error){failure??=error}
+  try{await lock.close()}catch(error){failure??=error}
+  if(failure)throw failure;
+  await fs.rm(lockPath,{force:true});
+ })();
  try{
   await lock.writeFile(String(process.pid));await lock.sync();
-  services=await (createServices||require("../services").createServices)({userDataPath:profile,downloadPath,binPath,extensionPath,port:0,startTransfers:true});
+  servicesAttempted=true;
+  services=await (createServices||require("../services").createServices)({userDataPath:profile,downloadPath,binPath,extensionPath,port:0,startTransfers:true,publishDownloadSnapshots:false});
   control=new RemoteControlServer({manager:services.manager,key,cert,token,port,lan});
   const address=await control.start();
   return {address,manager:services.manager,close};

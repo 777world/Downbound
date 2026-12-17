@@ -165,7 +165,9 @@ class DownloadManager extends EventEmitter {
     this.reservationQueue = Promise.resolve();
   }
   snapshot() {
-    this.emit("changed", this.getAll());
+    // Activity consumers do not need a fully materialized public history.
+    this.emit("activity");
+    if (this.listenerCount("changed")) this.emit("changed", this.getAll());
   }
   async addDownload(input) {
     if (!input?.url) throw new Error("A download URL is required.");
@@ -731,10 +733,29 @@ class DownloadManager extends EventEmitter {
         delete item.playbackAudioUrl;
       }
       Object.assign(item, data, { status, speed: 0, eta: null });
-      if (status !== "processing") {
+      // Keep lifecycle details while a transfer is active so the renderer can
+      // describe the current stage. Terminal and paused states clear them so a
+      // resumed transfer cannot display a stale stage.
+      if (!["connecting", "downloading", "processing"].includes(status)) {
         item.stage = null;
         item.stageProgress = null;
+        item.stageStartedAt = null;
+        item.stageElapsed = null;
       }
+      if (item.kind === "media" && !Object.hasOwn(data, "phase"))
+        item.phase = null;
+      // Replace the live progress record on every status transition so a new
+      // phase never inherits the previous phase's speed, ETA, stage or
+      // percentage in the renderer.
+      this.queueProgress(item.id, {
+        speed: 0,
+        eta: null,
+        phase: item.phase ?? null,
+        stage: item.stage ?? null,
+        stageProgress: item.stageProgress ?? null,
+        stageStartedAt: item.stageStartedAt ?? null,
+        stageElapsed: item.stageElapsed ?? null,
+      });
       this.persist(item);
       this.onStatusChange(item.id, status, data);
       this.emit("status", { id: item.id, status, ...data });
@@ -757,6 +778,19 @@ class DownloadManager extends EventEmitter {
         eta: null,
         error: null,
         errorCode: null,
+        stage: null,
+        stageProgress: null,
+        stageStartedAt: null,
+        stageElapsed: null,
+      });
+      this.queueProgress(item.id, {
+        speed: 0,
+        eta: null,
+        phase: null,
+        stage: null,
+        stageProgress: null,
+        stageStartedAt: null,
+        stageElapsed: null,
       });
       this.persist(item);
       this.cookieJars.delete(item.id);

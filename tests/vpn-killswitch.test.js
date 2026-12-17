@@ -36,3 +36,9 @@ test("native WFP helper enumerates real adapters and builds a deterministic pack
  const status=spawnSync(path.join(bin,"Downbound.NetworkGuard.exe"),["--status",userData],{encoding:"utf8",windowsHide:true,timeout:10000});
  assert.equal(status.status,0,status.stderr);const st=JSON.parse(status.stdout);assert.equal(typeof st.available,"boolean");
 });
+
+
+test("native exact filter verifier rejects wrong identities, interface, direction, action and DNS conditions without installing filters",{skip:process.platform!=="win32"||!fs.existsSync(path.resolve("bin/Downbound.NetworkGuard.exe"))},()=>{
+ const r=spawnSync(path.resolve("bin/Downbound.NetworkGuard.exe"),["--verify-self-test"],{encoding:"utf8",windowsHide:true,timeout:10000});
+ assert.equal(r.status,0,r.stderr);const result=JSON.parse(r.stdout);assert.equal(result.ok,true);assert.equal(result.mutatedFilters,false);assert.equal(result.cases,18);
+});

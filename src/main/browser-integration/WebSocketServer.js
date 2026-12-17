@@ -157,6 +157,7 @@ class WebSocketServer {
       throw new Error("Download handler unavailable.");
     },
     onDownloadStatus = async () => ({ action: "missing" }),
+    onActivity = null, onActivityAction = null, onShowDesktop = null,
     onBrowserPayload = async () => {
       throw new Error("Browser payloads are unavailable.");
     },
@@ -176,7 +177,7 @@ class WebSocketServer {
       enabled,
       onMediaDetected,
       onDownloadRequest,
-      onDownloadStatus,
+      onDownloadStatus, onActivity, onActivityAction, onShowDesktop,
       onBrowserPayload,
       onSocialBatch,
       onHello,
@@ -389,6 +390,19 @@ class WebSocketServer {
           this.browserCommands.delete(message.requestId);
           pending.resolve(message);
         }
+      } else if (["activity","activity-action","show-desktop"].includes(message.type)) {
+        const now=Date.now(),last=state.lastActivityRequest||0;
+        // Rapid pause -> resume is a legitimate sequence; rate-limit the
+        // nonmutating refresh separately and cap command bursts.
+        if(!state.activityWindow||now-state.activityWindow>=1000){state.activityWindow=now;state.activityCommands=0;}
+        if(message.type==="activity"){if(now-last<150)throw new Error("Too many activity requests.");state.lastActivityRequest=now;}
+        else if(++state.activityCommands>12)throw new Error("Too many activity commands.");
+        let result;
+        if(message.type==="activity"&&this.onActivity)result=this.onActivity(state.browserId);
+        else if(message.type==="activity-action"&&this.onActivityAction)result=await this.onActivityAction(state.browserId,message.id,message.action,message.expected);
+        else if(message.type==="show-desktop"&&this.onShowDesktop){this.onShowDesktop();result={opened:true};}
+        else throw new Error("Update Downbound for browser activity.");
+        this.reply(socket,{type:message.type+"-result",requestId:message.requestId,success:true,...result});
       } else if (message.type === "download-status") {
         const result = await this.onDownloadStatus(
           {
@@ -640,6 +654,17 @@ class WebSocketServer {
       });
     });
   }
+  publishActivity() {
+    if(!this.enabled||!this.onActivity)return;
+    const cached=new Map();
+    for(const [socket,state] of this.clients){
+      if(!state.authenticated||!state.browserId||state.protocol!==2||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>65536)continue;
+      if(!cached.has(state.browserId))cached.set(state.browserId,this.onActivity(state.browserId));
+      const value=cached.get(state.browserId),encoded=JSON.stringify(value);
+      if(state.activitySnapshot===encoded)continue;
+      state.activitySnapshot=encoded;this.reply(socket,{type:"activity-update",...value});
+    }
+  }
   setTheme(theme) {
     this.theme = theme || null;
     if (!this.theme) return;
@@ -690,6 +715,14 @@ class WebSocketServer {
       pending.resolve({ success: false, error: "Desktop bridge closed." });
     }
     this.browserCommands.clear();
+    if(this.explicitExit){
+      const notice=JSON.stringify({type:"desktop-exited",success:false,error:"Downbound is closed. Open it to reconnect."});
+      await Promise.all([...this.clients].map(([socket,state])=>new Promise(resolve=>{
+        if(!state.authenticated||!state.browserId||socket.readyState!==WebSocket.OPEN)return resolve();
+        const timer=setTimeout(resolve,300);
+        socket.send(notice,()=>{clearTimeout(timer);resolve();});
+      })));
+    }
     for (const socket of this.clients.keys()) socket.terminate();
     this.clients.clear();
     if (!this.server) return;

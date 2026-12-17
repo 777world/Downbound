@@ -25,7 +25,6 @@ import {
   Dialog,
   ErrorBanner,
   IconButton,
-  PageHeader,
   Select,
 } from "../components/ui";
 import useUIStore from "../stores/useUIStore";
@@ -159,23 +158,9 @@ export default function BrowserPage({ active = true }) {
   });
   return (
     <div className="page browser-page">
-      <PageHeader title={t("browser.title")}>
-        <label className="browser-setup-language">
-          <LuGlobe aria-hidden="true" />
-          <Select aria-label={t("enhance.language")} value={settings.language || "en"}
-            disabled={busy} onChange={event => run(() => save("language", event.target.value))}>
-            {languages.map(language => <option key={language.code} value={language.code}>{language.nativeName || language.name}</option>)}
-          </Select>
-        </label>
-        <Button
-          icon={LuRefreshCw}
-          busy={refreshing}
-          onClick={() => refresh(true)}
-        >
-          {t("browser.refresh")}
-        </Button>
-      </PageHeader>
-      <details className="browser-guides" open>
+      <h1 className="visually-hidden">{t("browser.title")}</h1>
+      <div className="browser-utility-bar">
+      <details className="browser-guides" open={!settings.firstRunCompleted}>
         <summary>{t("browser.videoTitle")}</summary>
         <p className="browser-guide-note">{t("browser.videoText")}</p>
         <div className="extension-video-actions">
@@ -187,6 +172,23 @@ export default function BrowserPage({ active = true }) {
           </Button>
         </div>
       </details>
+      <div className="workspace-contextbar">
+        {!settings.firstRunCompleted && <label className="browser-setup-language">
+          <LuGlobe aria-hidden="true" />
+          <Select aria-label={t("enhance.language")} value={settings.language || "en"}
+            disabled={busy} onChange={event => run(() => save("language", event.target.value))}>
+            {languages.map(language => <option key={language.code} value={language.code}>{language.nativeName || language.name}</option>)}
+          </Select>
+        </label>}
+        <Button
+          icon={LuRefreshCw}
+          busy={refreshing}
+          onClick={() => refresh(true)}
+        >
+          {t("browser.refresh")}
+        </Button>
+      </div>
+      </div>
       {!api.desktop && (
         <div className="notice">
           <LuMonitor />
@@ -231,7 +233,7 @@ export default function BrowserPage({ active = true }) {
                     setPairing("");
                   }}
                 >
-                  <span className={`browser-logo ${item.id}`}>
+                  <span className={`browser-logo ${item.id}`} aria-hidden="true">
                     <BrowserIcon />
                   </span>
                   <div>
@@ -264,7 +266,7 @@ export default function BrowserPage({ active = true }) {
         </section>
         <section className="browser-setup">
           <div className="browser-setup-heading">
-            <span className={`browser-logo large ${selected}`}>
+            <span className={`browser-logo large ${selected}`} aria-hidden="true">
               <Icon />
             </span>
             <div>

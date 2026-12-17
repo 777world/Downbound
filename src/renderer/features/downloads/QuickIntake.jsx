@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { LuLink, LuPlus } from "react-icons/lu";
+import { LuLink, LuArrowRight } from "react-icons/lu";
 import { useI18n } from "../../i18n/useI18n";
 import { classifyLink, openLinkIntake } from "../../utils/link-intake.mjs";
 import useUIStore from "../../stores/useUIStore";
@@ -21,15 +21,13 @@ export default function QuickIntake({ torrent = false }) {
     setValue("");
   };
   return (
-    <div>
+    <div className="quick-intake-wrap">
       <form className="precision-intake" onSubmit={submit}>
         <LuLink aria-hidden="true" />
         <input aria-label={label} aria-invalid={invalid} dir="ltr" autoComplete="off"
           spellCheck={false} maxLength={8192} value={value} placeholder={label}
           onChange={(event) => { setValue(event.target.value); setInvalid(false); }} />
-        <Button type="submit" variant="primary" icon={LuPlus} disabled={!value.trim()}>
-          {t(torrent ? "downloads.addTorrent" : "shell.newDownload")}
-        </Button>
+        <Button type="submit" variant="secondary" className="intake-submit" icon={LuArrowRight} aria-label={t(torrent ? "downloads.addTorrent" : "add.add")} title={t(torrent ? "downloads.addTorrent" : "add.add")} disabled={!value.trim()} />
       </form>
       {invalid && <p className="precision-intake-error" role="alert">{t("add.invalidUrl")}</p>}
     </div>

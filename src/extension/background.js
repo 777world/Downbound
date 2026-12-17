@@ -14,6 +14,40 @@ if (typeof importScripts === "function")
   );
 const api = globalThis.browser || globalThis.chrome;
 const action = api.action || api.browserAction;
+let activitySnapshot=null,iconGeneration=0,iconBitmap=null,iconState="",desktopExplicitlyClosed=false;
+async function paintActivityIcon(active,percent){
+  const key=active?(Number.isInteger(percent)?"p"+percent:"unknown"):"idle";
+  if(key===iconState)return;iconState=key;
+  const generation=++iconGeneration;
+  if(!action?.setIcon)return;
+  try{
+    if(!active){await action.setIcon({path:{16:"icons/icon16.png",32:"icons/icon48.png"}});return;}
+    iconBitmap??=fetch(api.runtime.getURL("icons/icon48.png")).then(r=>r.blob()).then(b=>createImageBitmap(b));
+    const bitmap=await iconBitmap;
+    if(generation!==iconGeneration)return;
+    const images={};
+    for(const size of [16,32,48]){
+      const canvas=typeof OffscreenCanvas==="function"?new OffscreenCanvas(size,size):Object.assign(document.createElement("canvas"),{width:size,height:size});
+      const ctx=canvas.getContext("2d"),center=size/2,r=size*.43,thick=Math.max(1.5,size*.10);
+      ctx.clearRect(0,0,size,size);
+      ctx.drawImage(bitmap,size*.19,size*.19,size*.62,size*.62);
+      ctx.lineWidth=thick;ctx.lineCap="round";
+      ctx.beginPath();ctx.strokeStyle="#657282";ctx.arc(center,center,r,0,2*Math.PI);ctx.stroke();
+      ctx.beginPath();ctx.strokeStyle="#C6E4FF";ctx.arc(center,center,r,-Math.PI/2,-Math.PI/2+2*Math.PI*(Number.isInteger(percent)?Math.max(.035,Math.min(1,percent/100)):.24));ctx.stroke();
+      images[size]=ctx.getImageData(0,0,size,size);
+    }
+    if(generation===iconGeneration)await action.setIcon({imageData:images});
+  }catch{iconState="";/* Keep the browser-native badge if canvas is unavailable. */}
+}
+function renderActivityBadge(value){
+  activitySnapshot=value||null;
+  const n=Number(value?.activeCount)||0,p=value?.percent;
+  const text=n?(Number.isInteger(p)?String(p)+"%":String(Math.min(99,n))):"";
+  void paintActivityIcon(n>0,p);
+  Promise.resolve(action?.setBadgeText({text})).catch(()=>{});
+  Promise.resolve(action?.setBadgeBackgroundColor({color:"#465B70"})).catch(()=>{});
+  Promise.resolve(action?.setTitle({title:n?"Downbound · "+n+" active"+(Number.isInteger(p)?" · "+p+"%":""):"Downbound"})).catch(()=>{});
+}
 const EXTENSION_ENABLED_KEY = "downboundExtensionEnabled";
 const PLAYBACK_HANDOFF_TIMEOUT_MS = 2000;
 // Fail closed until the preference is available, so disabling the assistant
@@ -36,8 +70,7 @@ api.storage.onChanged.addListener((changes, area) => {
     resetConnection("Browser integration was switched off.");
     rejectPending(new Error("Browser integration was switched off."));
     interceptor?.disconnected().catch(() => {});
-    for (const tabId of detected.keys())
-      action?.setBadgeText({ tabId, text: "" }).catch?.(() => {});
+    renderActivityBadge(null);
     detected.clear(); websiteNetwork.clear(); websiteFrames.clear();
     capturedPlayback.clear();
     captureChecks.clear();
@@ -464,10 +497,10 @@ async function withSiteCookies(url, headers = {}, context = {}, onCookies) {
 }
 const requestId = () => crypto.randomUUID();
 function update(next) {
-  state = { ...state, ...next };
+  state = { ...state, ...next };if(next.connected===false)renderActivityBadge(null);
 }
 function scheduleReconnect() {
-  if (!extensionEnabled || reconnectTimer) return;
+  if (!extensionEnabled || reconnectTimer || (desktopExplicitlyClosed&&!pairingKey)) return;
   const delay = Math.min(30000, 1500 * 2 ** Math.min(reconnectAttempts, 4));
   reconnectAttempts++;
   reconnectTimer = setTimeout(() => {
@@ -543,6 +576,7 @@ function applyTheme(theme) {
   interceptor?.theme?.(theme);
 }
 function connectionReady(message) {
+  desktopExplicitlyClosed=false;
   clearTimeout(connectTimeout);
   clearTimeout(reconnectTimer);
   reconnectTimer = null;
@@ -582,6 +616,8 @@ function connectionReady(message) {
   interceptor?.reconnect().catch((error) => update({ error: error.message }));
 }
 function deliver(message) {
+  if(message.type==="desktop-exited"){desktopExplicitlyClosed=true;resetConnection(message.error);rejectPending(new Error(message.error));update({error:message.error});scheduleReconnect();return;}
+  if (message.type === "activity-update") {if(extensionEnabled&&state.connected)renderActivityBadge(message);return;}
   if (message.type === "theme") {
     applyTheme(message.theme);
     return;
@@ -706,7 +742,7 @@ function transportFailed(kind, error, generation) {
   update({ error: error?.message || error });
   if (kind === "websocket") closeSocket();
   if (kind === "native") closeNative();
-  if (!attempt.triedNative) {
+  if (!attempt.triedNative && !desktopExplicitlyClosed) {
     startNative(generation);
     return;
   }
@@ -837,7 +873,8 @@ async function connect() {
   // Provisioned/saved credentials make the registry-free path primary. Native
   // messaging remains a cold-start and migration bootstrap only.
   if (pairingKey) startWebSocket(generation);
-  else startNative(generation);
+  else if(!desktopExplicitlyClosed)startNative(generation);
+  else failAttempt("Downbound is closed. Open it and choose Reconnect.");
   return result;
 }
 function request(message) {
@@ -999,12 +1036,7 @@ function remember(tabId, media) {
   );
   if (next === list) return;
   detected.set(tabId, next);
-  action
-    ?.setBadgeText({
-      tabId,
-      text: next.length > 99 ? "99+" : String(next.length),
-    })
-    .catch?.(() => {});
+  // Detected media remain in the Media view; toolbar badge belongs to live transfers.
 }
 async function queueImageBatch(message) {
       await extensionEnableRead;
@@ -1193,6 +1225,14 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
   const ui = sender.url?.startsWith(api.runtime.getURL(""));
   (async () => {
     if(message.type==="website-frame-ready"){await extensionEnableRead;return {success:extensionEnabled&&rememberWebsiteFrame(sender)}}
+    if (["activity","activity-action","show-desktop"].includes(message.type)){
+      if(!ui||sender.url!==api.runtime.getURL("popup.html")||sender.tab?.incognito||api.extension?.inIncognitoContext)throw Error("Activity controls are available only in the extension panel.");
+      if(!state.connected||!extensionEnabled)throw Error("Connect to Downbound first.");
+      if(message.type==="activity"&&activitySnapshot)return{success:true,...activitySnapshot};
+      const result=await request(message.type==="activity-action"?{type:message.type,id:message.id,action:message.action,expected:message.expected}:{type:message.type});
+      if(message.type!=="show-desktop")renderActivityBadge(result);
+      return result;
+    }
     if (message.type === "status") {
       await extensionEnableRead;
       if (extensionEnabled && !state.connected && !connecting && !reconnectTimer)
@@ -1206,6 +1246,7 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
       };
     }
     if (message.type === "reconnect" && ui) {
+      desktopExplicitlyClosed=false;
       resetConnection("Manual reconnect requested.");
       return connect();
     }
@@ -1594,7 +1635,7 @@ api.tabs.onRemoved.addListener((tabId) => {detected.delete(tabId);clearWebsiteNe
 api.tabs.onUpdated.addListener((tabId, changes) => {
   if (changes.status === "loading") { clearWebsiteNetwork(tabId);websiteFrames.delete(tabId);
     detected.delete(tabId);
-    action?.setBadgeText({ tabId, text: "" }).catch?.(() => {});
+    // The global transfer badge does not depend on the current tab.
   }
 });
 api.webRequest?.onHeadersReceived.addListener(

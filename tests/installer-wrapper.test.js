@@ -86,7 +86,13 @@ test("the split NSIS release pipeline launches the dark WPF shell, not the raw w
   assert.match(nsisBuild,/dictSize: 128/);
   assert.match(nsisBuild,/installTimeDecodable: false/);
   assert.match(nsisBuild,/ELECTRON_BUILDER_7Z_FILTER: "BCJ2"/);
-  assert.match(builder,/sevenZip: 1\.1\.0/);
+  assert.match(builder,/toolsets:\s*\n\s+nsis:\s*1\.2\.1/);
+  assert.match(builder,/^asarUnpack:/m);
+  assert.match(builder,/^npmRebuild:\s*false/m);
+  assert.doesNotMatch(builder,/^nativeModules:/m);
+  assert.match(split,/stableSevenZipVersion = "1\.0\.0"/);
+  assert.match(split,/223B873C50380FE9A39F1A22B6ABF8D46DB506E1C08D08312902F6F3CD1F7AC3/);
+  assert.match(nsisBuild,/ELECTRON_BUILDER_NSIS_DIR: dir/);
   assert.match(builder,/differentialPackage: false/);
   assert.doesNotMatch(builder,/^  extraFiles:/m);
   assert.match(nsis,/Downbound Uninstall\.exe/);
@@ -97,4 +103,7 @@ test("the split NSIS release pipeline launches the dark WPF shell, not the raw w
   assert.match(pages,/IsUninstallerFlow/);
   assert.match(pages,/HorizontalContentAlignment="Stretch"/);
   assert.match(pages,/MinHeight="54"/);
+  const shell=fsSync.readFileSync(path.join(root,"installer/Downbound.Setup/Views/ShellWindow.xaml"),"utf8");
+  assert.match(shell,/Width="560" Height="520" MinWidth="560" MinHeight="520"/);
+  assert.doesNotMatch(pages,/Width="164" Height="92"/);
 });

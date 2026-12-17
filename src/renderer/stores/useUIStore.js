@@ -23,6 +23,14 @@ const useUIStore = create((set) => ({
     }),
   addModal: null,
   setAddModal: (addModal) => set({ addModal }),
+  inspector: null,
+  setInspector: inspector => set({inspector}),
+  quickLook: null,
+  setQuickLook: quickLook => set({quickLook}),
+  focusMode: false,
+  toggleFocusMode: () => set(state => ({focusMode: !state.focusMode})),
+  pulse: false,
+  togglePulse: () => set(state => ({pulse: !state.pulse})),
   details: null,
   highlightedDownload: null,
   highlightDownload: (id) => {
@@ -37,17 +45,17 @@ const useUIStore = create((set) => ({
   },
   setDetails: (details) => set({ details }),
   toasts: [],
-  notify: (message, type = "success") => {
+  notify: (message, type = "success", undoToken = null) => {
     const id = ++toastId;
     set((state) => ({
-      toasts: [...state.toasts.slice(-1), { id, message, type }],
+      toasts: [...state.toasts.slice(-1), { id, message, type, undoToken }],
     }));
     setTimeout(
       () =>
         set((state) => ({
           toasts: state.toasts.filter((toast) => toast.id !== id),
         })),
-      type === "error" ? 7000 : 3500,
+      undoToken ? 11000 : type === "error" ? 7000 : 3500,
     );
   },
   dismissToast: (id) =>

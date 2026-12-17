@@ -57,6 +57,9 @@ async function verifyFfmpegBuild({ root = path.resolve(__dirname, "../.."), requ
       !manifest.configure.includes("--enable-libdav1d"))
     throw new Error("FFmpeg was not built with the required GPLv3, x264, x265, MP3 and PNG options, and software AV1 decoding.");
 
+  if (!manifest.configure.includes("--enable-schannel"))
+    throw new Error("FFmpeg source build must explicitly enable Windows SChannel TLS support.");
+
   for (const name of ["lame", "zlib", "dav1d"]) {
     if (!/^[a-f0-9]{64}$/u.test(lock[name]?.sha256 ?? "") ||
         manifest.libraries?.[name]?.version !== lock[name]?.version ||

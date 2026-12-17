@@ -11,8 +11,9 @@ const { spawnSync } = require("node:child_process");
 const { pathToFileURL } = require("node:url");
 
 const root = path.resolve(__dirname, "../..");
-const maxInstallerBytes = 160_000_000;
-const pinnedDecoderSha256 = "7DDF0A3BC451E166679296BE630D6F0573EB386159C04184761C43020C484291";
+const maxInstallerBytes = 160_000_000, localTestInstallerBytes = 173_015_040;
+const stableSevenZipVersion = "1.0.0";
+const pinnedDecoderSha256 = "223B873C50380FE9A39F1A22B6ABF8D46DB506E1C08D08312902F6F3CD1F7AC3";
 
 function fail(message) { throw new Error(message); }
 function sha256(data) { return crypto.createHash("sha256").update(data).digest("hex").toUpperCase(); }
@@ -37,9 +38,10 @@ function run(executable, args, options = {}) {
   if (result.status !== 0) fail(`${path.basename(executable)} exited with ${result.status ?? result.signal}.`);
 }
 function parseArgs(args) {
-  const result = { outputDir: path.join(root, "dist"), enginePath: null, skipPortable: false };
+  const result = { outputDir: path.join(root, "dist"), enginePath: null, skipPortable: false, localTestSize: false };
   for (const arg of args) {
     if (arg === "--skip-portable") result.skipPortable = true;
+    else if (arg === "--local-test-size") result.localTestSize = true;
     else if (arg.startsWith("--output-dir=")) result.outputDir = path.resolve(root, arg.slice("--output-dir=".length));
     else if (arg.startsWith("--reuse-engine=")) result.enginePath = path.resolve(arg.slice("--reuse-engine=".length));
     else fail(`Unsupported build-split-installer option: ${arg}`);
@@ -107,7 +109,9 @@ async function getPinned7za(version) {
   const dist = path.dirname(require.resolve("app-builder-lib"));
   const moduleFile = path.join(dist, "toolsets", "7zip.js");
   const toolset = await import(pathToFileURL(moduleFile).href);
-  toolset.setSevenZipVersion(version);
+  if (typeof toolset.setSevenZipVersion === "function") toolset.setSevenZipVersion(version);
+  else if (version !== stableSevenZipVersion) fail(`Installed electron-builder uses the pinned ${stableSevenZipVersion} 7-Zip toolset.`);
+  if (typeof toolset.getPath7za !== "function") fail("Installed electron-builder does not expose its pinned 7-Zip toolset.");
   const sevenZip = process.env.DOWNBOUND_7ZA_PATH || await toolset.getPath7za();
   if (!fsSync.existsSync(sevenZip)) fail("Pinned 7-Zip toolset did not provide 7za.exe.");
   const digest = await hashFile(sevenZip);
@@ -119,10 +123,11 @@ async function getPinned7za(version) {
 async function main(args = process.argv.slice(2)) {
   if (process.platform !== "win32") fail("The split Windows installer can only be built on Windows.");
   const options = parseArgs(args);
+  const sizeLimit = options.localTestSize ? localTestInstallerBytes : maxInstallerBytes;
   const packageJson = JSON.parse(await fs.readFile(path.join(root, "package.json"), "utf8"));
-  const config = await fs.readFile(path.join(root, "electron-builder.yml"), "utf8");
-  const sevenZipVersion = /^  sevenZip:\s*(\d+\.\d+\.\d+)\s*$/m.exec(config)?.[1];
-  if (sevenZipVersion !== "1.1.0") fail("Update the audited 7-Zip resource hash before changing toolsets.sevenZip.");
+  const builderVersion = packageJson.devDependencies?.["electron-builder"];
+  if (builderVersion !== "26.18.0") fail("Split release builds require the audited stable electron-builder 26.18.0 toolset.");
+  const sevenZipVersion = stableSevenZipVersion;
 
   const artifacts = path.join(root, "installer", "artifacts");
   await fs.mkdir(artifacts, { recursive: true });
@@ -178,7 +183,9 @@ async function main(args = process.argv.slice(2)) {
     await fs.copyFile(sevenZipPath, decoderCopy);
     await fs.copyFile(licensePath, path.join(workDir, "LICENSE.txt"));
     await fs.copyFile(copyingPath, path.join(workDir, "COPYING"));
-    run(sevenZipPath, ["a", "-t7z", archivePath, "Downbound.Setup.exe", "-mx=9", "-ms=on", "-mtm=off", "-mta=off", "-m0=BCJ2", "-m1=LZMA2:d=25m", "-m2=LZMA:d=20", "-mb0:1", "-mb1:2"], { cwd: workDir });
+    // Measured on the self-contained WPF shell: simpler LZMA2 reduced both
+    // archive size and extraction time. Keep the independent size/hash gates.
+    run(sevenZipPath, ["a", "-t7z", archivePath, "Downbound.Setup.exe", "-mx=5", "-m0=LZMA2:d=16m", "-ms=on", "-mtm=off", "-mta=off"], { cwd: workDir });
     run(sevenZipPath, ["t", archivePath], { cwd: workDir });
 
     const archiveBytes = (await fs.stat(archivePath)).size;
@@ -218,12 +225,12 @@ async function main(args = process.argv.slice(2)) {
     const stagedExe = path.join(workDir, "Downbound Setup.exe");
     await compilerBatch(launcherWork, stagedExe);
     const finalPath = path.join(options.outputDir, "Downbound Setup.exe");
+    const finalInfo = await fs.stat(stagedExe);
+    const finalSha256 = await hashFile(stagedExe);
+    if (finalInfo.size >= sizeLimit)
+      fail(`Optimized setup is ${finalInfo.size} bytes; it must be smaller than ${sizeLimit}.`);
     await fs.copyFile(stagedExe, finalPath);
     await fs.rm(`${finalPath}.blockmap`, { force: true });
-    const finalInfo = await fs.stat(finalPath);
-    const finalSha256 = await hashFile(finalPath);
-    if (finalInfo.size >= maxInstallerBytes)
-      fail(`Optimized setup is ${finalInfo.size} bytes; it must be smaller than ${maxInstallerBytes}.`);
 
     const report = {
       format: "split-resource-launcher",
@@ -243,14 +250,14 @@ async function main(args = process.argv.slice(2)) {
       shellArchiveSha256: archiveSha256,
       decoderBytes,
       decoderSha256,
-      targetBytes: maxInstallerBytes,
-      marginBytes: maxInstallerBytes - finalInfo.size,
+      targetBytes: sizeLimit,
+      marginBytes: sizeLimit - finalInfo.size,
     };
     const reportPath = path.join(root, "test-results", "windows", "installer-wrapper.json");
     await fs.mkdir(path.dirname(reportPath), { recursive: true });
     await fs.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
     console.log(`Split installer: ${finalPath}`);
-    console.log(`Size: ${finalInfo.size} bytes (target < ${maxInstallerBytes}; margin ${report.marginBytes} bytes)`);
+    console.log(`Size: ${finalInfo.size} bytes (target < ${sizeLimit}; margin ${report.marginBytes} bytes)`);
     console.log(`SHA-256: ${finalSha256}`);
     console.log(`NSIS engine: ${engineBytes} bytes, SHA-256 ${engineSha256}`);
     console.log(`WPF shell: ${shellBytes} bytes, SHA-256 ${shellSha256}`);

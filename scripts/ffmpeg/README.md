@@ -10,6 +10,8 @@ For an exact source rebuild, use the Downbound source tag for the release, unpac
 bash scripts/ffmpeg/build-mingw.sh --offline-bundle work/ffmpeg-source-bundle
 ```
 
+The source build explicitly enables Windows SChannel for HTTPS/TLS input. Before replacing the working binaries, the build verifies the required input protocols in the new executable. A configuration flag alone does not establish live-stream compatibility; the rebuilt binaries still require actual HTTPS and media regression tests.
+
 The source script refuses other MSYS2 environments, verifies the FFmpeg archive hash, pins x264 and x265 by commit, smoke-tests H.264, 10-bit H.265, MP3 and PNG encoding, decodes an AV1 fixture and verifies an AV1/AAC merge, and rejects executable dependencies on the non-system MinGW runtime DLLs.
 
 The synthetic AV1 fixture contains only a one-second test pattern, generated with FFmpeg (libaom-av1):

@@ -278,6 +278,8 @@ if (fs.readFileSync(process.argv[2]).subarray(0, 8).toString("hex") !== "89504e4
 NODE_PNG
 # Validate actual CPU-decoded AV1 frames and merged AAC, not just codec registration.
 node "$SCRIPT_DIR/verify-av1.js" "$FFMPEG_EXE" "$FFPROBE_EXE" "$SCRIPT_DIR/av1-smoke.mp4" "$WORK/output"
+# Fail before replacing the existing binaries if secure live input was omitted.
+node "$SCRIPT_DIR/verify-live-protocols.js" "$(cygpath -w "$PREFIX/bin")"
 strip --strip-unneeded "$FFMPEG_EXE" "$FFPROBE_EXE"
 for executable in "$FFMPEG_EXE" "$FFPROBE_EXE"; do
   if objdump -p "$executable" | grep -Eiq 'DLL Name: (libgcc_s|libstdc\+\+|libwinpthread|libx264|libx265|libmp3lame|libdav1d|zlib1|libz-|msys-2\.0)[^[:space:]]*'; then
@@ -314,7 +316,7 @@ cp "$X264_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/x264-COPYING.txt"
 cp "$X265_SOURCE/COPYING" "$SOURCE_BUNDLE/licenses/x265-COPYING.txt"
 cp "$LOCK_FILE" "$SOURCE_BUNDLE/source-lock.json"
 cp "$SCRIPT_DIR/build-mingw.sh" "$SOURCE_BUNDLE/build-mingw.sh"
-cp "$SCRIPT_DIR/verify-av1.js" "$SCRIPT_DIR/av1-smoke.mp4" "$SOURCE_BUNDLE/"
+cp "$SCRIPT_DIR/verify-av1.js" "$SCRIPT_DIR/verify-live-protocols.js" "$SCRIPT_DIR/av1-smoke.mp4" "$SOURCE_BUNDLE/"
 cat > "$SOURCE_BUNDLE/README.md" <<EOF
 # Downbound FFmpeg corresponding source
 

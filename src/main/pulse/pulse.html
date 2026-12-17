@@ -1,0 +1,8 @@
+﻿<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'"><title>Downbound Pulse</title><link rel="stylesheet" href="pulse.css"></head>
+<body>
+<header><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h4l3-7 5 14 3-7h5"/></svg><strong id="title">Downbound Pulse</strong><button id="close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
+<main><div id="idle" role="status"></div><div id="transfer" hidden><p id="filename"></p><div class="metrics"><span id="status"></span><span id="rate"></span></div><progress id="progress" max="100"></progress></div><p id="error" role="alert" hidden></p></main>
+<footer><button id="open">Downloads</button><button id="action" hidden></button></footer>
+<script src="pulse.js"></script></body></html>

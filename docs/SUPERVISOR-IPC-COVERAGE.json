@@ -1,0 +1,500 @@
+{
+  "total": 123,
+  "adapterRoutes": 40,
+  "optionalLocalRoutes": 5,
+  "deferred": 78,
+  "channels": [
+    {
+      "channel": "app:bootstrap",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "clipboard:read-text",
+      "status": "optional-local"
+    },
+    {
+      "channel": "download:add",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:add-torrent",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "rss:list",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "rss:add",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "rss:enable",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "rss:remove",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "rss:preview",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "rss:poll",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "debrid:status",
+      "status": "deferred"
+    },
+    {
+      "channel": "debrid:connect",
+      "status": "deferred"
+    },
+    {
+      "channel": "debrid:disconnect",
+      "status": "deferred"
+    },
+    {
+      "channel": "debrid:analyze",
+      "status": "deferred"
+    },
+    {
+      "channel": "debrid:queue",
+      "status": "deferred"
+    },
+    {
+      "channel": "phone:addresses",
+      "status": "deferred"
+    },
+    {
+      "channel": "phone:status",
+      "status": "deferred"
+    },
+    {
+      "channel": "phone:start",
+      "status": "deferred"
+    },
+    {
+      "channel": "phone:stop",
+      "status": "deferred"
+    },
+    {
+      "channel": "vpn:interfaces",
+      "status": "deferred"
+    },
+    {
+      "channel": "vpn:status",
+      "status": "deferred"
+    },
+    {
+      "channel": "vpn:enable",
+      "status": "deferred"
+    },
+    {
+      "channel": "vpn:refresh",
+      "status": "deferred"
+    },
+    {
+      "channel": "vpn:disable",
+      "status": "deferred"
+    },
+    {
+      "channel": "archive:extract",
+      "status": "deferred"
+    },
+    {
+      "channel": "torrent:inspect",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "torrent:finish-seeding",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "storage:free-space",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "storage:clear-temp",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:configure",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:reorder",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:recover",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:authenticate-sftp",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:browser-fallback",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:destination",
+      "status": "deferred"
+    },
+    {
+      "channel": "settings:export",
+      "status": "deferred"
+    },
+    {
+      "channel": "settings:import",
+      "status": "deferred"
+    },
+    {
+      "channel": "app:diagnostics",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:finish-recording",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:pause",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:pause-undoable",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:undo-pause",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "torrent:piece-map",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:resume",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:pause-all",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:resume-all",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:cancel",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:remove",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:retry",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download:clear-completed",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:clear-history",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:get-all",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:list",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:create",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:rename",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:update",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:delete",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:move",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:pause",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:resume",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-queues:start-next",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "download-tags:list",
+      "status": "optional-local"
+    },
+    {
+      "channel": "download-tags:create",
+      "status": "deferred"
+    },
+    {
+      "channel": "download-tags:rename",
+      "status": "deferred"
+    },
+    {
+      "channel": "download-tags:delete",
+      "status": "deferred"
+    },
+    {
+      "channel": "download-tags:assign",
+      "status": "deferred"
+    },
+    {
+      "channel": "download-tags:unassign",
+      "status": "deferred"
+    },
+    {
+      "channel": "download-tags:export",
+      "status": "deferred"
+    },
+    {
+      "channel": "download-tags:import",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:preview",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:local-preview",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:verify",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:verify-cancel",
+      "status": "deferred"
+    },
+    {
+      "channel": "queue:action",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:open-file",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:open-folder",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:open-origin",
+      "status": "deferred"
+    },
+    {
+      "channel": "download:open-working-folder",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:preview",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:tools-status",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:tools-check",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:tools-install",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:tools-cancel",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:captured",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:provider-status",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:provider-update-check",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:provider-update-stage",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:download-captured",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:get-formats",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "media:cancel-analysis",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "media:get-playlist",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:download",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "media:download-clips",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "media:download-subtitle",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "media:export-metadata",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:recent-metadata",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:export-metadata-batch",
+      "status": "deferred"
+    },
+    {
+      "channel": "media:download-thumbnail",
+      "status": "deferred"
+    },
+    {
+      "channel": "settings:get-all",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "settings:set",
+      "status": "deferred"
+    },
+    {
+      "channel": "settings:reset",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:status",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:bridge-status",
+      "status": "optional-local"
+    },
+    {
+      "channel": "browser:detect",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:prepare",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:open-extensions",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:open-store",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:open-package",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:locate",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:pairing-key",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:ack-request",
+      "status": "deferred"
+    },
+    {
+      "channel": "browser:commit-request",
+      "status": "deferred"
+    },
+    {
+      "channel": "dialog:select-folder",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "dialog:select-torrent",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "app:open-external",
+      "status": "deferred"
+    },
+    {
+      "channel": "app:open-data-folder",
+      "status": "deferred"
+    },
+    {
+      "channel": "app:toggle-pulse",
+      "status": "deferred"
+    },
+    {
+      "channel": "app:window-state",
+      "status": "optional-local"
+    },
+    {
+      "channel": "app:quit",
+      "status": "optional-local"
+    },
+    {
+      "channel": "updates:get-state",
+      "status": "candidate-adapter"
+    },
+    {
+      "channel": "updates:check",
+      "status": "deferred"
+    },
+    {
+      "channel": "updates:download",
+      "status": "deferred"
+    },
+    {
+      "channel": "updates:install",
+      "status": "deferred"
+    }
+  ]
+}

@@ -6,7 +6,6 @@ directories:
   buildResources: assets
 toolsets:
   nsis: 1.2.1
-  sevenZip: 1.1.0
 files:
   - src/main/**/*
   - src/extension/social-links.js
@@ -30,6 +29,9 @@ files:
   # Build diagnostics and MSVC recipes are not runtime dependencies.
   - "!node_modules/**/*.tlog"
   - "!node_modules/**/*.recipe"
+  # Native compiler intermediates are not loadable runtime modules.
+  - "!node_modules/ssh2/lib/protocol/crypto/build/**/*.{iobj,ipdb,lib,exp,obj,pdb,ilk}"
+  - "!node_modules/cpu-features/build/**/*.{iobj,ipdb,lib,exp,obj,pdb,ilk}"
   # The desktop loads Node entrypoints, not bundled browser distributions.
   - "!node_modules/webtorrent/dist/**/*"
   - "!node_modules/megajs/dist/main.browser-es.mjs"
@@ -42,6 +44,8 @@ files:
   - NOTICE
   - TRADEMARKS.md
 extraResources:
+  - from: assets/icon.ico
+    to: supervisor-icon.ico
   - from: src/main/remote/headless-launcher.js
     to: headless-launcher.js
   # Native CLI entrypoint must be a real file, not an ASAR virtual path.
@@ -61,6 +65,7 @@ extraResources:
         "Downbound.NativeHost.exe",
         "Downbound.SparseFile.exe",
         "Downbound.NetworkGuard.exe",
+        "Downbound.Supervisor.exe",
         "FFmpeg-BUILD.json",
         "FFmpeg-*.txt",
       ]
@@ -81,7 +86,7 @@ publish:
     owner: 777world
     repo: Downbound
     releaseType: release
-# The app ships electron-updater 6.x; v27 otherwise defaults to ">=7".
+# Match the updater code actually shipped in this app.
 electronUpdaterCompatibility: ">=6"
 nsis:
   differentialPackage: false
@@ -136,15 +141,13 @@ mac:
   icon: assets/icon.icns
   category: public.app-category.utilities
 compression: maximum
-asar:
-  unpack:
-    - "src/main/previews/ExtractInstallerIcon.ps1"
-    - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
-    - "node_modules/node-datachannel/build/Release/node_datachannel.node"
-    - "node_modules/utp-native/**"
+asarUnpack:
+  - "src/main/previews/ExtractInstallerIcon.ps1"
+  - "node_modules/better-sqlite3/prebuilds/win32-x64.node"
+  - "node_modules/node-datachannel/build/Release/node_datachannel.node"
+  - "node_modules/utp-native/**"
 # Keep Chromium locale data aligned with the seven languages shipped by the UI.
 # Short language codes retain Electron's matching regional packs (for example,
 # en-US/en-GB, es/es-419, and pt-BR/pt-PT).
 electronLanguages: [en, ar, fr, es, de, pt, ja]
-nativeModules:
-  npmRebuild: false
+npmRebuild: false

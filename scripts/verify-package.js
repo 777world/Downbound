@@ -31,6 +31,7 @@ module.exports = async (context) => {
       "bin/Downbound.NativeHost.exe",
       "bin/Downbound.SparseFile.exe",
       "bin/Downbound.NetworkGuard.exe",
+      "bin/Downbound.Supervisor.exe",
       "bin/FFmpeg-LICENSE.txt",
       "bin/FFmpeg-SOURCE.txt",
       "node_modules/utp-native/prebuilds/win32-x64/node.napi.node",
@@ -80,6 +81,12 @@ module.exports = async (context) => {
         throw new Error(
           `Refusing Windows packaging: checksum mismatch for ${filename}.`,
         );
+    }
+    // Run only after the executable's pinned digest has been checked.
+    // The Windows release builder itself is Windows-only.
+    if (process.platform === "win32") {
+      const { verifyLiveRecordingProtocols } = require("./ffmpeg/verify-live-protocols");
+      await verifyLiveRecordingProtocols(path.join(root, "bin"));
     }
   }
 };

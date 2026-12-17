@@ -72,3 +72,19 @@ id_ed25519.*
 
 # Local verification evidence and unpublished release staging
 /.local-test-results/
+# Generated Windows supervisor test binaries and compiler intermediates
+/tests/fixtures/windows-*/bin/
+/tests/fixtures/windows-*/obj/
+/tests/fixtures/windows-*/.vs/
+
+# Local vault ciphertext and SQLite sidecars (never commit user state)
+*.sealed
+*.db-journal
+*.sqlite-journal
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Local crash dumps and IDE state
+*.dmp
+.vs/

@@ -65,6 +65,7 @@ function themePayload(id, autoDownloadSocialMedia) {
 
 async function createServices({
   userDataPath,
+  mediaToolsUserDataPath = userDataPath,
   downloadPath,
   binPath,
   extensionPath,
@@ -80,6 +81,7 @@ async function createServices({
   onSettingChange = async () => {},
   onBrowserRequest = () => {},
   startTransfers = true,
+  publishDownloadSnapshots = true,
   configureMediaProviders = null,
 }) {
   if (configureMediaProviders && isPackaged)
@@ -116,8 +118,8 @@ async function createServices({
   // The transport is fixed for this service lifetime so changing a preference
   // cannot disrupt a shared client with active or paused torrents.
   const torrentTransport = settings.get("torrentTransport");
-  const mediaTools = new MediaToolsManager({ userDataPath, binPath, appPath, isPackaged: isPackaged && !isPortable, signedUpdates: isPackaged });
-  const vpnGuard = new VpnKillSwitchService({binPath,userDataPath,isPackaged});
+  const mediaTools = new MediaToolsManager({ userDataPath: mediaToolsUserDataPath, binPath, appPath, isPackaged: isPackaged && !isPortable, signedUpdates: isPackaged });
+  const vpnGuard = new VpnKillSwitchService({binPath,userDataPath:mediaToolsUserDataPath,isPackaged});
   await mediaTools.initialize();
   const mediaDetector = new MediaDetector({
     binPath,
@@ -155,7 +157,7 @@ async function createServices({
     if (!tempSweep) {
       tempSweep = reconcileTemporaryFiles({
         workRoot,
-        items: startup ? downloadsRepo.getAll() : manager.getAll(),
+        items: startup ? downloadsRepo.getCleanupEntries() : manager.getAll(),
         defaultDestination: settings.get("defaultDownloadPath"),
         activeIds: new Set(manager.running.keys()),
         startup,
@@ -210,19 +212,15 @@ async function createServices({
     },
   });
   speedPolicy.configure(settings.getAll());
-  const updateTransferActivity = (downloads) => {
-    speedPolicy.setTransferring(
-      downloads.some(({ status }) =>
-        ["connecting", "downloading", "processing", "seeding"].includes(status),
-      ),
-    );
+  const updateTransferActivity = () => {
+    speedPolicy.setTransferring(manager.hasActiveTransfers());
   };
-  manager.on("changed", updateTransferActivity);
+  manager.on("activity", updateTransferActivity);
   manager.on("persistence-error", () =>
     logger?.warn("Download progress could not be saved. Retrying at the next checkpoint."),
   );
   for (const [event, channel] of [
-    ["changed", "downloads:changed"],
+    ...(publishDownloadSnapshots ? [["changed", "downloads:changed"]] : []),
     ["added", "download:added"],
     ["progress-batch", "download:progress-batch"],
     ["status", "download:status"],
@@ -360,13 +358,7 @@ async function createServices({
       ? `${request.source}:${request.transferId}`
       : null;
     if (dedupeKey) {
-      const existing = manager
-        .getAll()
-        .find(
-          (item) =>
-            item.browserSource === request.source &&
-            item.browserTransferId === request.transferId,
-        );
+      const existing = manager.findBrowserTransfer(request.source, request.transferId);
       if (existing) return ownership(existing, sessionId);
     }
     if (dedupeKey && recentBrowserRequests.has(dedupeKey))
@@ -595,6 +587,13 @@ async function createServices({
     return { accepted: posts.length };
   }
 
+  const browserActivity=require("./browser-integration/BrowserActivity").createBrowserActivity(manager);
+  let activityTimer=null;
+  const scheduleActivity=()=>{if(activityTimer)return;activityTimer=setTimeout(()=>{activityTimer=null;wsServer?.publishActivity();},750);activityTimer.unref?.();};
+  // Browser activity only needs a signal; subscribing to "changed" forces
+  // DownloadManager to serialize the entire history even in headless mode.
+  const browserActivityEvents = ["added", "progress-batch", "status", "complete", "activity"];
+  for (const event of browserActivityEvents) manager.on(event, scheduleActivity);
   wsServer = new WebSocketServer({
     port,
     nativeToken: identity.nativeToken,
@@ -606,6 +605,7 @@ async function createServices({
       settings.get("autoDownloadSocialMedia"),
     ),
     onDownloadRequest: processBrowserRequest,
+    onActivity:browserActivity.snapshot,onActivityAction:browserActivity.control,onShowDesktop:()=>onBrowserRequest({explicitShow:true}),
     onMediaDetected: (data) => {
       if (!settings.get("mediaIntegration")) return;
       const captured = mediaDetector.capture(data);
@@ -622,16 +622,11 @@ async function createServices({
         review.sessionId = sessionId;
         return { action: "review", pendingId: review.id };
       }
-      const item = manager
-        .getAll()
-        .find(
-          (item) =>
-            item.browserSource === source &&
-            item.browserTransferId === transferId,
-        );
+      const item = manager.findBrowserTransfer(source, transferId);
       return item ? ownership(item, sessionId) : { action: "missing" };
     },
     onHello: (session) => {
+      scheduleActivity();
       const evidence = settingsRepo.get("integrationEvidence") || {};
       evidence[session.browserId] = {
         lastSeen: Date.now(),
@@ -966,18 +961,21 @@ async function createServices({
       // Worker ownership, not just the visible queue status, is authoritative:
       // paused torrents or pending control commands must not be disconnected.
       mediaDetector.releaseIdleMetadata();
+      db.releaseIdleCache();
       if(debrid.preview && !debrid.busy && debrid.preview.expires<=Date.now())
         debrid.preview=null;
       await Promise.all([httpWorker.retireIfIdle(),torrentWorker.retireIfIdle()]);
       return true;
     },
     async close() {
+      clearTimeout(activityTimer);
+      for (const event of browserActivityEvents) manager.off(event, scheduleActivity);
       await phonePairing.stop();
       debrid.close();
       await torrentFeeds.close();
       batchController?.abort();
       await socialBatch?.catch(() => {});
-      manager.off("changed", updateTransferActivity);
+      manager.off("activity", updateTransferActivity);
       await previews.close();
       mediaDetector.captures.close();
       // A reviewed native transfer is still paused in the browser. On clean

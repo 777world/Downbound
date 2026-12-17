@@ -2,7 +2,6 @@ const fs = require("node:fs");
 const { spawn } = require("node:child_process");
 const { WebSocket } = require("ws");
 const {
-  clearDesktopExitMarker,
   isDesktopExitMarked,
   markDesktopExited,
 } = require("./DesktopExitMarker");
@@ -47,7 +46,6 @@ function runNativeHost({
     authenticated = false;
     socket = new WebSocket(`ws://127.0.0.1:${config.port || 29615}`);
     socket.on("open", () => {
-      clearDesktopExitMarker(config.desktopExitMarker);
       hadDesktop = true;
       socket.send(
         JSON.stringify({
@@ -66,7 +64,7 @@ function runNativeHost({
           if (lastHello && !queue.some((message) => message.type === "hello"))
             socket.send(JSON.stringify(lastHello));
           while (queue.length) socket.send(JSON.stringify(queue.shift()));
-        } else send(message);
+        } else {send(message);if(message.type==="desktop-exited")close(0);}
       } catch {
         send({
           type: "transport-error",
@@ -79,6 +77,10 @@ function runNativeHost({
     socket.on("close", () => {
       authenticated = false;
       if (closed) return;
+      if(isDesktopExitMarked(config.desktopExitMarker)){
+        send({type:"desktop-exited",success:false,error:"Downbound is closed. Open it to reconnect."});
+        close(0);return;
+      }
       if (hadDesktop) markDesktopExited(config.desktopExitMarker);
       send({
         type: "transport-error",

@@ -257,3 +257,109 @@ test("a delayed reservation response from an exited worker never reaches its rep
   second.message({type:"settled"});
   clearTimeout(worker.idleTimer);
 });
+
+test("piece-map requests coalesce, expire safely, and do not mutate pause state",async()=>{
+ const worker=new TransferWorker("torrent",{telemetryTimeout:35});
+ const outgoing=[];
+ worker.start=transfer=>worker.jobs.set(transfer.id,transfer);
+ worker.send=message=>outgoing.push(message);
+ const transfer=worker.createTransfer({id:"telemetry"},{shared:true});
+ const task=transfer.start();
+ transfer.keepTorrentPaused=true;
+ const first=transfer.pieceMap();
+ assert.equal(transfer.pieceMap(),first);
+ assert.equal(outgoing.length,1);
+ const map={total:1,verified:1,cells:[{total:1,verified:1}]};
+ transfer.message({type:"control-result",request:outgoing[0].request,value:map,keepTorrentPaused:false});
+ assert.deepEqual(await first,map);
+ assert.equal(transfer.keepTorrentPaused,true);
+ const expired=transfer.pieceMap();
+ assert.equal(await expired,null);
+ assert.equal(transfer.finished,undefined);
+ assert.equal(worker.jobs.get(transfer.id),transfer);
+ transfer.message({type:"control-result",request:outgoing[1].request,value:map,keepTorrentPaused:false});
+ assert.equal(transfer.keepTorrentPaused,true);
+ const last=transfer.pieceMap();
+ transfer.message({type:"settled"});
+ await task;
+ assert.equal(await last,null);
+ assert.equal(worker.jobs.size,0);
+ clearTimeout(worker.idleTimer);
+});
+
+
+test("late responses from an older attempt cannot resolve a new job with the same ID",async()=>{
+ const worker=new TransferWorker("torrent",{telemetryTimeout:20});
+ const outgoing=[];
+ worker.start=transfer=>worker.jobs.set(transfer.id,transfer);
+ worker.send=message=>outgoing.push(message);
+ const old=worker.createTransfer({id:"same"},{shared:true});
+ const oldTask=old.start(),oldRequest=old.pieceMap();
+ old.message({type:"settled"});
+ await oldTask;await oldRequest;
+ const fresh=worker.createTransfer({id:"same"},{shared:true});
+ const freshTask=fresh.start(),freshRequest=fresh.pieceMap();
+ assert.notEqual(outgoing[0].request,outgoing[1].request);
+ fresh.message({type:"control-result",request:outgoing[0].request,value:{total:999}});
+ assert.equal(fresh.commands.size,1);
+ const map={total:1,verified:1,cells:[{total:1,verified:1}]};
+ fresh.message({type:"control-result",request:outgoing[1].request,value:map});
+ assert.deepEqual(await freshRequest,map);
+ fresh.message({type:"settled"});await freshTask;clearTimeout(worker.idleTimer);
+});
+
+
+test("worker disconnect keeps ownership until confirmed exit and defers admissions",async()=>{
+ const children=[],messages=[];
+ const worker=new TransferWorker("http",{startProcess:()=>{
+  const child=new EventEmitter();
+  child.pid=100+children.length;child.connected=true;child.exitCode=null;child.signalCode=null;
+  child.send=(message,cb)=>{messages.push({pid:child.pid,message});cb?.();};
+  child.disconnect=()=>{if(child.connected){child.connected=false;child.emit("disconnect");}};
+  child.kill=()=>{child.exitCode=1;child.emit("exit",1);};
+  children.push(child);return child;
+ }});
+ const old=worker.createTransfer({id:"old"});
+ const errors=[];old.on("error",(_id,e)=>errors.push(e.code));
+ let settled=false;const oldTask=old.start().then(()=>{settled=true;});
+ const child=children[0];child.disconnect();
+ await new Promise(r=>setImmediate(r));
+ assert.equal(settled,false);assert.equal(worker.jobs.get("old"),old);
+ const fresh=worker.createTransfer({id:"fresh"});
+ const freshTask=fresh.start();const pause=fresh.pause();
+ assert.equal(children.length,1);
+ assert.equal(messages.length,1);
+ assert.equal(worker.waitingStarts.size,1);
+ child.exitCode=0;child.emit("exit",0);
+ await oldTask;
+ assert.deepEqual(errors,["TRANSFER_PROCESS_EXITED"]);
+ assert.equal(children.length,2);
+ assert.equal(worker.jobs.get("fresh"),fresh);
+ assert.deepEqual(messages.slice(1).map(x=>[x.pid,x.message.type]),[[101,"start"],[101,"control"]]);
+ const control=messages[2].message;
+ fresh.message({type:"control-result",request:control.request,value:true});
+ assert.equal(await pause,true);
+ fresh.message({type:"settled"});await freshTask;clearTimeout(worker.idleTimer);
+ children[1].connected=false;children[1].exitCode=0;children[1].emit("exit",0);
+});
+
+
+test("mutating command timeout retires the worker without releasing file ownership early",async()=>{
+ const child=new EventEmitter();
+ child.pid=100;child.connected=true;child.exitCode=null;child.signalCode=null;
+ child.send=(_message,cb)=>cb?.();
+ child.disconnect=()=>{child.connected=false;child.emit("disconnect");};
+ child.kill=()=>{child.exitCode=1;child.emit("exit",1);};
+ const worker=new TransferWorker("http",{startProcess:()=>child,controlTimeout:20});
+ const transfer=worker.createTransfer({id:"slow"});transfer.on("error",()=>{});
+ const task=transfer.start();
+ let rejected=false;
+ const pause=transfer.pause().catch(error=>{rejected=true;assert.equal(error.code,"TRANSFER_PROCESS_EXITED");});
+ await new Promise(r=>setTimeout(r,60));
+ assert.equal(worker.retiringChild,child);
+ assert.equal(worker.jobs.get("slow"),transfer);
+ assert.equal(rejected,false);
+ child.exitCode=0;child.emit("exit",0);
+ await Promise.all([pause,task]);
+ assert.equal(rejected,true);assert.equal(worker.jobs.size,0);
+});

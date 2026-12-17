@@ -26,8 +26,6 @@ import {
   LuFolderOpen,
   LuChevronRight,
   LuLink,
-  LuLibraryBig,
-  LuWrench,
   LuPanelLeftClose,
   LuPanelLeftOpen,
   LuMonitor,
@@ -39,6 +37,7 @@ import {
 import { api, errorMessage } from "./api";
 import { useIPC } from "./hooks/useIPC";
 import useDownloadStore from "./stores/useDownloadStore";
+import { mergeLiveProgress } from "./stores/download-snapshot.mjs";
 import useSettingsStore from "./stores/useSettingsStore";
 import useUIStore from "./stores/useUIStore";
 import DownloadsPage from "./pages/DownloadsPage";
@@ -66,6 +65,7 @@ import AddDownloadDialog from "./components/AddDownloadDialog";
 import BatchAddDialog from "./components/BatchAddDialog";
 import { BATCH_LIMIT, classifyLink, intakeLines, openLinkIntake } from "./utils/link-intake.mjs";
 import DownloadDetails from "./components/DownloadDetails";
+import { TransferInspector, PulseController, QuickLook, togglePulse } from "./components/ExperiencePanels";
 import { Button, IconButton, Toasts } from "./components/ui";
 import { active, bytes } from "./utils/format";
 import { isTorrentAddress } from "./utils/torrent-file-action.mjs";
@@ -101,7 +101,7 @@ const Nav = React.memo(function Nav({
     <button
       className={`nav-item ${tab === id ? "selected" : ""} ${live ? "has-live-transfer" : ""}`}
       aria-current={tab === id ? "page" : undefined}
-      aria-label={label}
+
       title={label}
       onClick={() => setTab(id)}
     >
@@ -146,7 +146,7 @@ function Sidebar({ version, platform, collapsed }) {
   const newDownloadLabel = t("shell.newDownload");
   const newDownloadShortcut = binding(shortcuts, "global", "new").replace(
     "Mod",
-    platform === "darwin" ? "⌘" : "Ctrl",
+    platform === "darwin" ? "âŒ˜" : "Ctrl",
   );
   const downloadPath = useSettingsStore((state) => state.settings.defaultDownloadPath);
   const counts = useMemo(() => {
@@ -178,7 +178,6 @@ function Sidebar({ version, platform, collapsed }) {
       <nav id="main-navigation" aria-label="Main navigation">
         <section className="nav-group" aria-label={t("nav.library")}>
           <div className="nav-group-marker" title={t("nav.library")} aria-hidden>
-            <LuLibraryBig />
             <span>{t("nav.library")}</span>
           </div>
           {navigation.map(([id, Icon, key]) => (
@@ -194,7 +193,6 @@ function Sidebar({ version, platform, collapsed }) {
         </section>
         <section className="nav-group" aria-label={t("nav.tools")}>
           <div className="nav-group-marker" title={t("nav.tools")} aria-hidden>
-            <LuWrench />
             <span>{t("nav.tools")}</span>
           </div>
           <Nav id="media" icon={LuFilm} label={t("nav.media")} />
@@ -210,7 +208,7 @@ function Sidebar({ version, platform, collapsed }) {
       <div className="sidebar-bottom">
         <button
           className="save-location"
-          aria-label={t("shell.defaultLocation")}
+          aria-label={collapsed ? t("shell.defaultLocation") : undefined}
           onClick={async () => {
             try {
               const folder = await api.invoke("dialog:select-folder");
@@ -239,8 +237,8 @@ function Sidebar({ version, platform, collapsed }) {
         <Nav id="browser" icon={LuGlobe} label={t("nav.browser")} />
         <Nav id="themes" icon={LuPalette} label={t("nav.themes")} />
         <Nav id="settings" icon={LuSettings2} label={t("nav.settings")} />
-        <div className="sidebar-version">
-          Downbound
+        <div className="sidebar-version" title={version ? `Downbound ${version}` : undefined}>
+          {version ? `v${version}` : "Downbound"}
         </div>
       </div>
     </aside>
@@ -379,8 +377,12 @@ function StatusBar({ version, bridge }) {
       let uploadSpeed = 0;
       for (const item of totals.transferring) {
         const live = progressById[item.id];
-        if ((live?.status ?? item.status) === "downloading")
-          speed += live?.speed ?? item.speed ?? 0;
+        const liveSpeed =
+          live && (!live.stage || !item.stage || live.stage === item.stage)
+            ? live.speed
+            : undefined;
+        if (item.status === "downloading")
+          speed += liveSpeed ?? item.speed ?? 0;
         if (item.kind === "torrent") uploadSpeed += live?.uploadSpeed ?? item.uploadSpeed ?? 0;
       }
       return { speed, uploadSpeed };
@@ -395,12 +397,10 @@ function StatusBar({ version, bridge }) {
         {transferring.length
           ? transferCount
           : t("shell.ready")}
-        <span className="status-separator">/</span>
-        <span>
-          {t("shell.queued", {
-            count: queued,
-          })}
-        </span>
+        {queued > 0 && <>
+          <span className="status-separator">/</span>
+          <span>{t("shell.queued", { count: queued })}</span>
+        </>}
       </div>
       <div className="statusbar-end">
         <BrowserPulse bridge={bridge} />
@@ -421,10 +421,10 @@ function StatusBar({ version, bridge }) {
             </>
           )}
         </button>
-        <span className="statusbar-completed">
+        {completed > 0 && <span className="statusbar-completed">
           <LuCircleCheck />
           {completed} {t("downloads.completedCount")}
-        </span>
+        </span>}
         <span className="statusbar-local">
           {t("shell.storedLocally")}
         </span>
@@ -442,7 +442,7 @@ function DetailSheet() {
   const progress = useDownloadStore((state) =>
     detailId ? state.progressById[detailId] : null,
   );
-  const item = metadata && progress ? { ...metadata, ...progress } : metadata;
+  const item = mergeLiveProgress(metadata, progress);
   if (!item) return null;
   return (
     <DownloadDetails
@@ -500,10 +500,15 @@ export default function App() {
   }, []);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [commandsOpen, setCommandsOpen] = useState(false);
+  const focusMode = useUIStore(state => state.focusMode);
   useEffect(() => {
     const key = (event) => {
       if (event.defaultPrevented || event.target.closest?.('[role="dialog"]'))
         return;
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === "k") {
+        if (!useUIStore.getState().details && !useUIStore.getState().quickLook && !useUIStore.getState().addModal) { event.preventDefault(); setCommandsOpen(true); }
+        return;
+      }
       const action = shortcutAction(
         event,
         useSettingsStore.getState().settings.shortcuts,
@@ -849,16 +854,16 @@ export default function App() {
     if (request.kind === "media") review(request);
   }, [!!boot, requests[0]?.id, requests[0]?.kind, requests[0]?.url, requests[0]?.filename, !!addModal, detailId]);
   return (
-    <div className="app-shell">
+    <div className={"app-shell" + (focusMode ? " experience-focus-mode" : "")}>
       {boot && !settings.welcomeCompleted && !hasDownloads && <WelcomeSetup />}
       {dropActive && (
         <div className="drop-overlay" aria-live="polite">
-          <span>{t("shell.dropToAdd")}</span>
+          <div className="experience-drop-card"><LuArrowDownToLine aria-hidden="true"/><strong>{t("shell.dropToAdd")}</strong><p>{t("experience.dropHint")}</p></div>
         </div>
       )}
       <header className="titlebar">
         <div className="titlebar-left">
-          {boot && (
+          {boot && !focusMode && (
             <IconButton
               className="icon-button sidebar-toggle"
               label={t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar")}
@@ -875,9 +880,10 @@ export default function App() {
             <span className="brand-mark" aria-hidden="true" />
             <span className="brand-wordmark" role="img" aria-label="Downbound" />
           </div>
-          <ThemeSwitcher />
-          <LanguageSwitcher />
-          <InterfaceSizeSwitcher />
+          {!focusMode && <><ThemeSwitcher /><LanguageSwitcher /><InterfaceSizeSwitcher /></>}
+          {boot && focusMode && <Button variant="ghost" onClick={()=>useUIStore.getState().toggleFocusMode()}>{t("experience.exitFocus")}</Button>}
+          {boot && <IconButton label={t("commands.title")} className="experience-title-control" onClick={()=>setCommandsOpen(true)}><LuZap /></IconButton>}
+          {boot && <IconButton label={t("experience.pulse")} className="experience-title-control" onClick={togglePulse}><LuActivity /></IconButton>}
         </div>
         <div className="titlebar-right">
           {!api.desktop && (
@@ -914,11 +920,11 @@ export default function App() {
       {boot ? (
         <>
           <div className="app-body">
-            <Sidebar
+            {!focusMode && <Sidebar
               version={boot.version}
               platform={boot.platform}
               collapsed={collapsed}
-            />
+            />}
             <main className="main-content" id="main-content">
               <QueueActionBar banner />
               {boot.capabilities.updates &&
@@ -1083,6 +1089,7 @@ export default function App() {
                 </div>
               )}
             </main>
+            <TransferInspector />
           </div>
           <StatusBar version={boot.version} bridge={bridge} />
         </>
@@ -1122,6 +1129,8 @@ export default function App() {
         />
       )}
       <DetailSheet />
+      <QuickLook />
+      {boot && <PulseController />}
       {clipboardNotice && (
         <button
           className="clipboard-toast"

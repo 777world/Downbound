@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
+import useQuickMenu from "./useQuickMenu";
 import { LuCheck, LuChevronDown, LuMonitor, LuPalette } from "react-icons/lu";
 import { errorMessage } from "../api";
 import useSettingsStore from "../stores/useSettingsStore";
@@ -12,30 +13,14 @@ export default function ThemeSwitcher() {
     (state) => state.settings.theme || "nord",
   );
   const save = useSettingsStore((state) => state.save);
-  const [open, setOpen] = useState(false);
+  const { open, root, close, onKeyDown, menuId, triggerProps } = useQuickMenu();
   const [busy, setBusy] = useState(false);
-  const ref = useRef();
   const current = themes.find((theme) => theme.id === selected);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event) => {
-      if (!ref.current?.contains(event.target)) setOpen(false);
-    };
-    const key = (event) => {
-      if (event.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", key);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", key);
-    };
-  }, [open]);
   const choose = async (theme) => {
     setBusy(true);
     try {
       await save("theme", theme);
-      setOpen(false);
+      close(true);
     } catch (error) {
       useUIStore.getState().notify(errorMessage(error), "error");
     } finally {
@@ -43,13 +28,12 @@ export default function ThemeSwitcher() {
     }
   };
   return (
-    <div className="theme-switcher" ref={ref}>
+    <div className="theme-switcher" ref={root} onKeyDown={onKeyDown}>
       <button
         type="button"
         className="theme-quick-button"
         aria-label={`${selected === "system" ? t("common.system") : current?.name || "Obsidian"} · ${t("shell.chooseTheme")}`}
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        {...triggerProps}
       >
         <LuPalette />
         <span className="theme-quick-name">
@@ -60,19 +44,21 @@ export default function ThemeSwitcher() {
       {open && (
         <div
           className="theme-quick-menu"
+          id={menuId}
           role="menu"
           aria-label={t("shell.chooseTheme")}
         >
-          <div className="theme-menu-heading">
+          <div className="theme-menu-heading" role="none">
             <span>{t("shell.themeMenu").toUpperCase()}</span>
             <button
               type="button"
-              onClick={() => useUIStore.getState().setActiveTab("themes")}
+              role="menuitem"
+              onClick={() => { close(true); useUIStore.getState().setActiveTab("themes"); }}
             >
               {t("shell.viewThemes")}
             </button>
           </div>
-          <div className="theme-menu-list">
+          <div className="theme-menu-list" role="none">
             <button
               type="button"
               role="menuitemradio"

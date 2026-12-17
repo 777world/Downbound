@@ -7,7 +7,11 @@ const { randomUUID } = require("node:crypto");
 const { validateUrl } = require("../engine/utils");
 const { canonicalTikTokPost } = require("./TikTokPreview");
 const { socialSite, postLink } = require("../../extension/social-links");
-const {publicMediaSite,publicMediaInput,publicExtractorArgs}=require("../../extension/site-downloads");
+const {
+  publicMediaSite,
+  publicMediaInput,
+  publicExtractorArgs,
+} = require("../../extension/site-downloads");
 const {
   normalizeFormats,
   normalizeThumbnails,
@@ -18,6 +22,8 @@ const YOUTUBE_INFO_TTL_MS = 60_000;
 const TIKTOK_INFO_TTL_MS = 5 * 60_000;
 const SOCIAL_INFO_TTL_MS = 10_000;
 const MAX_CACHED_MEDIA_INFO = 12;
+// Serialized input budget, not an exact JavaScript heap-size measurement.
+const MAX_CACHED_MEDIA_BYTES = 16 * 1024 * 1024;
 
 function mediaInfoCacheKey(rawUrl) {
   const url = validateUrl(rawUrl);
@@ -56,10 +62,12 @@ function mediaInfoCacheTtl(key) {
 function cleanMediaTitle(rawTitle, url) {
   const title = String(rawTitle || "Untitled media");
   if (socialSite(url) !== "facebook") return title;
-  return title.replace(
-    /^\s*[\d,.]+\s*[KMB]?\s+views?\s*[·•]\s*[\d,.]+\s*[KMB]?\s+reactions?\s*\|\s*/i,
-    "",
-  ) || "Facebook video";
+  return (
+    title.replace(
+      /^\s*[\d,.]+\s*[KMB]?\s+views?\s*[·•]\s*[\d,.]+\s*[KMB]?\s+reactions?\s*\|\s*/i,
+      "",
+    ) || "Facebook video"
+  );
 }
 
 function resilientFormatSelector({
@@ -103,9 +111,11 @@ class YtDlpWrapper {
     this.spawnProcess = spawnProcess;
     this.mediaInfo = new Map();
     this.mediaInfoRequests = new Map();
+    this.mediaInfoSizes = new WeakMap();
   }
   executable() {
-    if (typeof this.executableOverride === "function") return this.executableOverride();
+    if (typeof this.executableOverride === "function")
+      return this.executableOverride();
     return (
       this.executableOverride ||
       path.join(
@@ -122,10 +132,12 @@ class YtDlpWrapper {
     const name = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
     const executable = this.executable();
     const [ytdlp, ffmpeg] = await Promise.all([
-      executable ? fs.access(executable).then(
-        () => true,
-        () => false,
-      ) : false,
+      executable
+        ? fs.access(executable).then(
+            () => true,
+            () => false,
+          )
+        : false,
       fs.access(path.join(this.binPath, name)).then(
         () => true,
         () => false,
@@ -137,15 +149,20 @@ class YtDlpWrapper {
     args,
     {
       onProgress = () => {},
+      onPostprocess = () => {},
       onFile = () => {},
+      onMergeProgress = () => {},
+      mergeProgressFile = null,
       onLine,
       signal,
       timeoutMs = 0,
       timeoutMessage = "Media analysis timed out. Please try again.",
     } = {},
   ) {
+    if (signal?.aborted) throw new Error("Media operation stopped.");
     const tempPath = this.tempPath;
     await fs.mkdir(tempPath, { recursive: true });
+    if (signal?.aborted) throw new Error("Media operation stopped.");
     const childEnv = { ...process.env };
     for (const key of Object.keys(childEnv))
       if (["TEMP", "TMP", "TMPDIR"].includes(key.toUpperCase()))
@@ -153,7 +170,11 @@ class YtDlpWrapper {
     return new Promise((resolve, reject) => {
       const executable = this.executable();
       if (!executable) {
-        reject(new Error("yt-dlp is not installed. Install it from Settings → Media / Tools."));
+        reject(
+          new Error(
+            "yt-dlp is not installed. Install it from Settings → Media / Tools.",
+          ),
+        );
         return;
       }
       const child = this.spawnProcess(executable, args, {
@@ -171,6 +192,7 @@ class YtDlpWrapper {
       });
       let stdout = "",
         stderr = "",
+        stderrBuffer = "",
         buffer = "",
         killed = false,
         killTimer,
@@ -181,7 +203,104 @@ class YtDlpWrapper {
         finished = false;
       const maxRecord = onLine ? 2_000_000 : 25_000_000;
       const decoder = new StringDecoder("utf8");
+      // FFmpeg's merger writes real progress records to this file while
+      // yt-dlp waits for it. Polling keeps the merger output out of yt-dlp's
+      // log stream and avoids parsing unrelated FFmpeg stderr.
+      let mergeTimer = null;
+      let mergeProgressReadPromise = null;
+      let mergeProgressOffset = 0;
+      let mergeProgressRemainder = "";
+      let mergeProgressRecord = {};
+      let settling = false;
+      let readMergeProgress = async () => {};
+      const stopMergeProgress = () => {
+        if (mergeTimer) {
+          clearInterval(mergeTimer);
+          mergeTimer = null;
+        }
+        if (mergeProgressFile)
+          fs.rm(mergeProgressFile, { force: true }).catch(() => {});
+      };
+      if (mergeProgressFile) {
+        readMergeProgress = () => {
+          if (finished) return Promise.resolve();
+          if (mergeProgressReadPromise) return mergeProgressReadPromise;
+          mergeProgressReadPromise = (async () => {
+            try {
+              const stat = await fs.stat(mergeProgressFile);
+              if (stat.size < mergeProgressOffset) {
+                mergeProgressOffset = 0;
+                mergeProgressRemainder = "";
+                mergeProgressRecord = {};
+              }
+              const remaining = stat.size - mergeProgressOffset;
+              if (remaining <= 0) return;
+              const buffer = Buffer.alloc(Math.min(remaining, 64 * 1024));
+              const file = await fs.open(mergeProgressFile, "r");
+              let bytesRead;
+              try {
+                ({ bytesRead } = await file.read(
+                  buffer,
+                  0,
+                  buffer.length,
+                  mergeProgressOffset,
+                ));
+              } finally {
+                await file.close();
+              }
+              if (!bytesRead) return;
+              mergeProgressOffset += bytesRead;
+              const text =
+                mergeProgressRemainder + buffer.toString("utf8", 0, bytesRead);
+              const lines = text.split(/\r?\n/);
+              mergeProgressRemainder = lines.pop() || "";
+              let snapshot = null;
+              for (const line of lines) {
+                const at = line.indexOf("=");
+                if (at <= 0) continue;
+                const key = line.slice(0, at).trim();
+                const value = line.slice(at + 1).trim();
+                if (key !== "progress") {
+                  mergeProgressRecord[key] = value;
+                  continue;
+                }
+                const rawOutTime =
+                  mergeProgressRecord.out_time_us ??
+                  mergeProgressRecord.out_time_ms;
+                let outTimeUs =
+                  rawOutTime === undefined ? null : Number(rawOutTime);
+                if (!Number.isFinite(outTimeUs) || outTimeUs < 0)
+                  outTimeUs = null;
+                const totalSize = Number(mergeProgressRecord.total_size) || 0;
+                const speed =
+                  mergeProgressRecord.speed === "N/A"
+                    ? null
+                    : mergeProgressRecord.speed || null;
+                const done = value === "end";
+                mergeProgressRecord = {};
+                if (outTimeUs === null && !totalSize && !done) continue;
+                snapshot = { outTimeUs, totalSize, speed, done };
+              }
+              if (!snapshot) return;
+              try {
+                onMergeProgress(snapshot);
+              } catch {
+                /* progress consumers cannot break the transfer */
+              }
+            } catch {
+              /* Progress files can be absent briefly while FFmpeg starts. */
+            }
+          })().finally(() => {
+            mergeProgressReadPromise = null;
+          });
+          return mergeProgressReadPromise;
+        };
+        mergeTimer = setInterval(readMergeProgress, 300);
+        mergeTimer.unref?.();
+        setTimeout(readMergeProgress, 120).unref?.();
+      }
       const abort = () => {
+        if (killed || finished) return;
         killed = true;
         if (!child.pid) return;
         if (process.platform === "win32") {
@@ -226,21 +345,33 @@ class YtDlpWrapper {
         }, timeoutMs);
         metadataTimer.unref?.();
       }
-      const line = (value) => {
-        if (metadataFailed) return;
+      const handleTag = (value) => {
+        if (!value.startsWith("DOWNBOUND_")) return false;
         if (value.startsWith("DOWNBOUND_PROGRESS:")) {
           try {
             onProgress(JSON.parse(value.slice("DOWNBOUND_PROGRESS:".length)));
           } catch {
             /* unrelated tool output */
           }
+        } else if (value.startsWith("DOWNBOUND_POSTPROCESS:")) {
+          try {
+            onPostprocess(
+              JSON.parse(value.slice("DOWNBOUND_POSTPROCESS:".length)),
+            );
+          } catch {}
         } else if (value.startsWith("DOWNBOUND_FILE:")) {
           try {
             onFile(JSON.parse(value.slice("DOWNBOUND_FILE:".length)));
           } catch {
             /* invalid output rejected by final verification */
           }
-        } else if (onLine && value) {
+        } else return false;
+        return true;
+      };
+      const line = (value) => {
+        if (metadataFailed) return;
+        if (handleTag(value)) return;
+        if (onLine && value) {
           try {
             onLine(value);
           } catch (cause) {
@@ -260,6 +391,10 @@ class YtDlpWrapper {
           );
         }
       };
+      const stderrLine = (value) => {
+        const trimmed = value.trim();
+        if (trimmed.startsWith("DOWNBOUND_")) handleTag(trimmed);
+      };
       child.stdout.on("data", (chunk) => {
         buffer += Buffer.isBuffer(chunk) ? decoder.write(chunk) : String(chunk);
         let end;
@@ -275,12 +410,35 @@ class YtDlpWrapper {
           );
         }
       });
+      const stderrChunks = new StringDecoder("utf8");
       child.stderr.on("data", (chunk) => {
-        stderr = (stderr + chunk.toString()).slice(-12000);
+        const text = Buffer.isBuffer(chunk)
+          ? stderrChunks.write(chunk)
+          : String(chunk);
+        stderr = (stderr + text).slice(-12000);
+        // Post-processor progress templates are written to stderr by yt-dlp.
+        // Parse only tagged records here; ordinary diagnostics stay buffered
+        // for the error message.
+        stderrBuffer += text;
+        let end;
+        while ((end = stderrBuffer.search(/\r\n|\n|\r/)) >= 0) {
+          const line = stderrBuffer.slice(0, end);
+          const skip =
+            stderrBuffer[end] === "\r" && stderrBuffer[end + 1] === "\n"
+              ? 2
+              : 1;
+          stderrBuffer = stderrBuffer.slice(end + skip);
+          stderrLine(line);
+        }
+        if (stderrBuffer.length > 25000)
+          stderrBuffer = stderrBuffer.slice(-25000);
       });
       child.once("error", (error) => {
+        finished = true;
+        settling = true;
         clearTimeout(metadataTimer);
         signal?.removeEventListener("abort", abort);
+        stopMergeProgress();
         reject(
           new Error(
             error.code === "ENOENT"
@@ -289,17 +447,22 @@ class YtDlpWrapper {
           ),
         );
       });
-      const settle = (code) => {
-        if (finished) return;
-        finished = true;
+      const settle = async (code) => {
+        if (finished || settling) return;
+        settling = true;
         clearTimeout(closeGraceTimer);
         clearTimeout(killTimer);
         clearTimeout(metadataTimer);
+        if (!killed && !signal?.aborted) await readMergeProgress();
+        finished = true;
+        stopMergeProgress();
         signal?.removeEventListener("abort", abort);
         buffer += decoder.end();
         if (buffer.trim()) line(buffer.trim());
-        if (timedOut)
-          reject(new Error(timeoutMessage));
+        const trailingStderr = (stderrBuffer + stderrChunks.end()).trim();
+        stderrBuffer = "";
+        if (trailingStderr) stderrLine(trailingStderr);
+        if (timedOut) reject(new Error(timeoutMessage));
         else if (killed || signal?.aborted)
           reject(new Error("Media operation stopped."));
         else if (code === 0) resolve(stdout.trim());
@@ -348,19 +511,29 @@ class YtDlpWrapper {
         "--dump-single-json",
         "--no-warnings",
         "--no-playlist",
-        ...(checkVimeoFormats ? ["--check-all-formats", "--skip-download", "--retries", "0", "--extractor-retries", "0"] : []),
+        ...(checkVimeoFormats
+          ? [
+              "--check-all-formats",
+              "--skip-download",
+              "--retries",
+              "0",
+              "--extractor-retries",
+              "0",
+            ]
+          : []),
         // Keep the requested social/video analysis paths bounded. Other media
         // sites retain yt-dlp's regular network retry behavior.
         ...(boundedMetadataSite
-          ? [
-              "--retries",
-              tiktokPost ? "3" : "2",
-              "--extractor-retries",
-              "2",
-            ]
+          ? ["--retries", tiktokPost ? "3" : "2", "--extractor-retries", "2"]
           : []),
         "--socket-timeout",
-        tiktokPost ? "15" : checkVimeoFormats ? "15" : boundedMetadataSite ? "20" : "30",
+        tiktokPost
+          ? "15"
+          : checkVimeoFormats
+            ? "15"
+            : boundedMetadataSite
+              ? "20"
+              : "30",
         // TikTok watch-page URLs are canonicalized, independent of the Explore
         // page. A TikTok referrer helps when its public CDN checks navigation
         // context; no browser cookies are collected or forwarded.
@@ -376,7 +549,10 @@ class YtDlpWrapper {
       },
     );
     try {
-      return JSON.parse(out);
+      const info = JSON.parse(out);
+      if (info && typeof info === "object")
+        this.mediaInfoSizes.set(info, Buffer.byteLength(out));
+      return info;
     } catch {
       throw new Error("yt-dlp returned invalid media metadata.");
     }
@@ -397,8 +573,11 @@ class YtDlpWrapper {
       const clear = (info) => {
         request.settled = true;
         // An abandoned extraction must not overwrite a newer request's cache.
-        if (info && !controller.signal.aborted &&
-            this.mediaInfoRequests.get(key) === request)
+        if (
+          info &&
+          !controller.signal.aborted &&
+          this.mediaInfoRequests.get(key) === request
+        )
           this.rememberMediaInfo(key, info);
         if (
           request.subscribers === 0 &&
@@ -442,18 +621,31 @@ class YtDlpWrapper {
       if (signal?.aborted) abort();
     });
   }
-  releaseExpiredMediaInfo(now=Date.now()) {
+  releaseExpiredMediaInfo(now = Date.now()) {
     // No cancellation or eviction of pending subscribers. An expired entry
     // would already miss the cache on the next request.
-    for(const [key,entry] of this.mediaInfo)
-      if(now-entry.fetchedAt>=mediaInfoCacheTtl(key))this.mediaInfo.delete(key);
+    for (const [key, entry] of this.mediaInfo)
+      if (now - entry.fetchedAt >= mediaInfoCacheTtl(key))
+        this.mediaInfo.delete(key);
   }
   rememberMediaInfo(key, info) {
-    if (!key || !info) return;
+    if (!key || !info || typeof info !== "object") return;
+    this.releaseExpiredMediaInfo();
     this.mediaInfo.delete(key);
-    this.mediaInfo.set(key, { info, fetchedAt: Date.now() });
-    while (this.mediaInfo.size > MAX_CACHED_MEDIA_INFO)
-      this.mediaInfo.delete(this.mediaInfo.keys().next().value);
+    const bytes =
+      this.mediaInfoSizes.get(info) ?? Buffer.byteLength(JSON.stringify(info));
+    if (bytes > MAX_CACHED_MEDIA_BYTES) return;
+    let total = bytes;
+    for (const entry of this.mediaInfo.values()) total += entry.bytes || 0;
+    while (
+      this.mediaInfo.size >= MAX_CACHED_MEDIA_INFO ||
+      total > MAX_CACHED_MEDIA_BYTES
+    ) {
+      const oldest = this.mediaInfo.keys().next().value;
+      total -= this.mediaInfo.get(oldest).bytes || 0;
+      this.mediaInfo.delete(oldest);
+    }
+    this.mediaInfo.set(key, { info, bytes, fetchedAt: Date.now() });
   }
   async getFormats(url, options) {
     if (options?.signal?.aborted) throw new Error("Media operation stopped.");
@@ -645,7 +837,9 @@ class YtDlpWrapper {
     timeout = 30,
     headers = {},
     onProgress,
+    onPostprocess,
     onFile,
+    onMergeProgress,
     signal,
   }) {
     if (!/^[\w.-]+$/.test(formatId))
@@ -653,9 +847,20 @@ class YtDlpWrapper {
     if (audioFormatId && !/^[\w.-]+$/.test(audioFormatId))
       throw new Error("Invalid audio format.");
     const canonicalSource = publicMediaInput(validateUrl(url));
-    const publicSite=publicMediaSite(canonicalSource);
+    const publicSite = publicMediaSite(canonicalSource);
     const boundedRecording = recordingSeconds !== undefined;
-    if (boundedRecording && (!live || !["twitch","kick","bigo"].includes(publicSite) || ![60,300,900,1800,3600].includes(recordingSeconds) || mergeAudio || audioOnly || audioFormatId || segment || section)) throw Error("Invalid bounded provider recording.");
+    if (
+      boundedRecording &&
+      (!live ||
+        !["twitch", "kick", "bigo"].includes(publicSite) ||
+        ![60, 300, 900, 1800, 3600].includes(recordingSeconds) ||
+        mergeAudio ||
+        audioOnly ||
+        audioFormatId ||
+        segment ||
+        section)
+    )
+      throw Error("Invalid bounded provider recording.");
     const tiktokPost = canonicalTikTokPost(canonicalSource);
     const cacheKey = mediaInfoCacheKey(canonicalSource);
     const site = socialSite(canonicalSource);
@@ -670,12 +875,18 @@ class YtDlpWrapper {
     const cachedInfo =
       cached &&
       Date.now() - cached.fetchedAt < cacheTtlMs &&
-      cached.info.formats?.some((format) => String(format.format_id) === formatId) &&
-      (!audioFormatId || cached.info.formats?.some((format) => String(format.format_id) === audioFormatId))
+      cached.info.formats?.some(
+        (format) => String(format.format_id) === formatId,
+      ) &&
+      (!audioFormatId ||
+        cached.info.formats?.some(
+          (format) => String(format.format_id) === audioFormatId,
+        ))
         ? cached.info
         : null;
     const tools = await this.availability();
-    if (boundedRecording && !tools.ffmpeg) throw Error("FFmpeg is required to save live recordings.");
+    if (boundedRecording && !tools.ffmpeg)
+      throw Error("FFmpeg is required to save live recordings.");
     if (mergeAudio && !tools.ffmpeg)
       throw new Error(
         "This video format needs FFmpeg to include audio. Reinstall the complete application, or choose a format that already includes sound.",
@@ -709,7 +920,16 @@ class YtDlpWrapper {
       "--retries",
       isYouTube ? "5" : tiktokPost ? "3" : "2",
       ...(!cachedInfo && !boundedRecording ? ["--check-formats"] : []),
-      ...(boundedRecording ? ["--match-filter", "is_live", "--downloader", "ffmpeg", "--downloader-args", "ffmpeg_o:-t " + recordingSeconds] : []),
+      ...(boundedRecording
+        ? [
+            "--match-filter",
+            "is_live",
+            "--downloader",
+            "ffmpeg",
+            "--downloader-args",
+            "ffmpeg_o:-t " + recordingSeconds,
+          ]
+        : []),
       "--fragment-retries",
       isYouTube ? "10" : tiktokPost ? "4" : "2",
       ...(tiktokPost ? ["--extractor-retries", "2"] : []),
@@ -731,19 +951,25 @@ class YtDlpWrapper {
       ...(!live ? ["--abort-on-unavailable-fragments"] : []),
       "--progress-template",
       "download:DOWNBOUND_PROGRESS:%(progress)j",
+      "--progress-template",
+      "postprocess:DOWNBOUND_POSTPROCESS:%(progress)j",
       "--print",
       "after_move:DOWNBOUND_FILE:%(filepath)j",
       "--no-simulate",
       "-o",
       outputTemplate,
       "-f",
-      publicSite ? (mergeAudio ? formatId+"+"+(audioFormatId||"bestaudio") : formatId) : resilientFormatSelector({
-        formatId,
-        formatHeight,
-        mergeAudio,
-        audioFormatId,
-        audioOnly,
-      }),
+      publicSite
+        ? mergeAudio
+          ? formatId + "+" + (audioFormatId || "bestaudio")
+          : formatId
+        : resilientFormatSelector({
+            formatId,
+            formatHeight,
+            mergeAudio,
+            audioFormatId,
+            audioOnly,
+          }),
     ];
     for (const [name, value] of Object.entries(headers || {})) {
       if (
@@ -751,16 +977,16 @@ class YtDlpWrapper {
         typeof value !== "string" ||
         value.length > 16384 ||
         /[\r\n\0]/.test(value)
-      ) continue;
+      )
+        continue;
       args.push("--add-header", `${name}: ${value}`);
     }
     const infoFile = cachedInfo
-      ? path.join(path.dirname(outputTemplate), `.downbound-${randomUUID()}.info.json`)
+      ? path.join(
+          path.dirname(outputTemplate),
+          `.downbound-${randomUUID()}.info.json`,
+        )
       : null;
-    if (infoFile) {
-      await fs.writeFile(infoFile, JSON.stringify(cachedInfo), { flag: "wx" });
-      args.push("--load-info-json", infoFile);
-    }
     if (section) {
       const { start, end } = section;
       if (
@@ -779,25 +1005,93 @@ class YtDlpWrapper {
       args.push("--force-keyframes-at-cuts");
     }
     if (tools.ffmpeg) args.push("--ffmpeg-location", this.binPath);
+    // Keep the per-stream files after a successful merge and while recovering
+    // from a failed one. The engine removes them with its private work folder.
+    const mergeProgressFile =
+      mergeAudio && tools.ffmpeg
+        ? path.join(
+            path.dirname(outputTemplate),
+            `.downbound-${randomUUID()}.merge-progress`,
+          )
+        : null;
+    if (mergeProgressFile) {
+      args.push("--keep-video");
+      // FFmpeg stream copies still take seconds on multi-gigabyte files. The
+      // progress file lets the engine show measured merge progress without
+      // inventing a percentage or an ETA.
+      args.push(
+        "--postprocessor-args",
+        `Merger+ffmpeg_o:-progress ${JSON.stringify(mergeProgressFile.replaceAll("\\", "/"))} -stats_period 0.25`,
+      );
+    }
     if (speedLimit > 0) args.push("--limit-rate", String(speedLimit));
     if (tiktokPost)
       args.push("--add-header", "Referer: https://www.tiktok.com/");
-    if (!infoFile) args.push("--", tiktokPost || canonicalSource);
-    const runOptions = { onProgress, onFile, signal, ...(boundedRecording ? { timeoutMs: (recordingSeconds + 90) * 1000, timeoutMessage: "Live recording timed out before a complete output was saved." } : {}) };
+    if (infoFile) args.push("--load-info-json", infoFile);
+    else args.push("--", tiktokPost || canonicalSource);
+    const streamRole = (filename) => {
+      if (!mergeAudio) return audioOnly ? "audio" : "media";
+      const base = path.basename(String(filename || "")).toLowerCase();
+      if (!base) return null;
+      const wantedAudio = audioFormatId
+        ? String(audioFormatId).toLowerCase()
+        : "";
+      if (wantedAudio && base.includes(`.f${wantedAudio}.`)) return "audio";
+      if (base.includes(`.f${String(formatId).toLowerCase()}.`)) return "video";
+      const ext = base.slice(base.lastIndexOf(".") + 1);
+      if (
+        ["m4a", "mp3", "opus", "ogg", "oga", "aac", "flac", "wav"].includes(ext)
+      )
+        return "audio";
+      return null;
+    };
+    const progressHook = onProgress
+      ? (value) =>
+          onProgress({
+            ...value,
+            stream: value?.stream || streamRole(value?.filename),
+          })
+      : undefined;
+    const runOptions = {
+      onProgress: progressHook,
+      onPostprocess,
+      onFile,
+      onMergeProgress,
+      mergeProgressFile,
+      signal,
+      ...(boundedRecording
+        ? {
+            timeoutMs: (recordingSeconds + 90) * 1000,
+            timeoutMessage:
+              "Live recording timed out before a complete output was saved.",
+          }
+        : {}),
+    };
+    let ownsInfoFile = false;
     try {
+      if (infoFile) {
+        const handle = await fs.open(infoFile, "wx", 0o600);
+        ownsInfoFile = true;
+        try {
+          await handle.writeFile(JSON.stringify(cachedInfo));
+        } finally {
+          await handle.close();
+        }
+      }
       return await this.run(args, runOptions);
     } catch (error) {
       signal?.throwIfAborted();
-      if (!infoFile) throw error;
+      if (!ownsInfoFile) throw error;
       // Signed media URLs can expire while the user chooses a format. Drop the
       // cached record and retry from the canonical page URL once.
-      this.mediaInfo.delete(cacheKey);
+      if (this.mediaInfo.get(cacheKey) === cached)
+        this.mediaInfo.delete(cacheKey);
       args.splice(args.indexOf("--load-info-json"), 2);
       if (!args.includes("--check-formats")) args.push("--check-formats");
       args.push("--", tiktokPost || canonicalSource);
-      return this.run(args, { onProgress, onFile, signal });
+      return this.run(args, runOptions);
     } finally {
-      if (infoFile) await fs.rm(infoFile, { force: true }).catch(() => {});
+      if (ownsInfoFile) await fs.rm(infoFile, { force: true }).catch(() => {});
     }
   }
 }

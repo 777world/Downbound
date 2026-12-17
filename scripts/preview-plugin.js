@@ -18,7 +18,7 @@ function fixtureProviderConfiguration(raw) {
 }
 
 module.exports = function previewPlugin() {
-  return {
+  const plugin = {
     name: "downbound-real-backend-preview",
     apply: "serve",
     transformIndexHtml(html) {
@@ -110,8 +110,10 @@ const handlers = createHandlers({ services });
         await services.close();
       });
       console.log(
-        "Downbound web preview: real SQLite/download backend, isolated under .downbound-work/. Desktop-only actions are unavailable.",
+        "Downbound web preview: real SQLite/download backend in an isolated test profile. Desktop-only actions are unavailable.",
       );
     },
   };
+  plugin.configurePreviewServer = plugin.configureServer;
+  return plugin;
 };

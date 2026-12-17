@@ -9,6 +9,7 @@ export default function DestinationPreview({
   media,
   savePath,
   queueId = "default",
+  hideWhenFolder,
 }) {
   const { t } = useI18n();
   const settings = useSettingsStore((s) => s.settings);
@@ -50,7 +51,9 @@ export default function DestinationPreview({
     settings.organizeByType,
     settings.defaultDownloadPath,
   ]);
-  return destination ? (
+  // Keep rule-based routing visible, but do not repeat an already visible folder.
+  const normalize = (path) => String(path || "").replace(/\\/g, "/").replace(/\/$/, "");
+  return destination && (!hideWhenFolder || normalize(destination.folder) !== normalize(hideWhenFolder)) ? (
     <p className="destination-preview">
       {t("workflow.destination")} <bdi>{destination.folder}</bdi>
     </p>

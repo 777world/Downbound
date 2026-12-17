@@ -42,6 +42,8 @@ public sealed class ProgressViewModel : ObservableObject
     private readonly DispatcherTimer _fileProgressTimer;
     private readonly bool _isInstallerFlow;
     private Stopwatch? _fileProgressWatch;
+    private Stopwatch? _stageWatch;
+    private string? _activeStageId;
     private string _status = "Starting…";
     private string? _error;
     private bool _running = true;
@@ -60,7 +62,7 @@ public sealed class ProgressViewModel : ObservableObject
         {
             Interval = TimeSpan.FromSeconds(1),
         };
-        _fileProgressTimer.Tick += (_, _) => OnPropertyChanged(nameof(StageCounter));
+        _fileProgressTimer.Tick += (_, _) => { OnPropertyChanged(nameof(StageCounter)); OnPropertyChanged(nameof(CurrentStageElapsed)); };
         CloseCommand = new RelayCommand(() => _shell.Exit(2), () => !IsRunning);
         OpenLogCommand = new RelayCommand(OpenLog);
     }
@@ -81,6 +83,7 @@ public sealed class ProgressViewModel : ObservableObject
     public bool CancelRequested { get => _cancelRequested; private set => Set(ref _cancelRequested, value); }
     public int CompletedCount => Stages.Count(s => s.State is StageState.Done or StageState.Skipped);
     public int TotalCount => Stages.Count;
+    public string CurrentStageElapsed => _stageWatch is { } watch ? $"Current step: {(int)watch.Elapsed.TotalMinutes:00}:{watch.Elapsed.Seconds:00}" : "";
     public string StageCounter
     {
         get
@@ -160,6 +163,7 @@ public sealed class ProgressViewModel : ObservableObject
             Status = u.Detail ?? stage.Title + "…";
 
         var active = Stages.FirstOrDefault(s => s.State == StageState.Active);
+        if (active?.Id != _activeStageId) { _activeStageId = active?.Id; _stageWatch = active is null ? null : Stopwatch.StartNew(); OnPropertyChanged(nameof(CurrentStageElapsed)); }
         if (active is not null && u.StageId == active.Id && u.Fraction is { } f)
         {
             IsIndeterminate = false;
@@ -184,6 +188,8 @@ public sealed class ProgressViewModel : ObservableObject
     private void StopFileProgressTimer()
     {
         _fileProgressTimer.Stop();
+        _stageWatch?.Stop();
+        OnPropertyChanged(nameof(CurrentStageElapsed));
         if (_fileProgressWatch is null) return;
         _fileProgressWatch.Stop();
         _fileProgressWatch = null;

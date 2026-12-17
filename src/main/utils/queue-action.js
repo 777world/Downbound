@@ -6,7 +6,8 @@ class QueueAction {
     this.desktop = desktop;
     this.state = { action: "none", deadline: null };
     this.ids = new Set();
-    manager.on("changed", () => this.update());
+    // Queue actions need state changes, not a materialized public history.
+    manager.on("activity", () => this.update());
   }
   broadcast() {
     const win = this.desktop?.mainWindow();

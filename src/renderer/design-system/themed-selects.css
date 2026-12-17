@@ -1,0 +1,107 @@
+﻿
+/* Native, theme-aware select pickers. The Chromium top layer handles clipping,
+   viewport collisions, keyboard navigation, selection and dialog focus. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  :root select:not([multiple]):not([size]),
+  :root select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  :root select:not([multiple]):not([size]) {
+    align-items: center;
+    gap: 8px;
+    padding-inline-end: 11px;
+    cursor: pointer;
+  }
+  :root .select-wrap > svg { display: none; }
+  :root select:not([multiple]):not([size])::picker-icon {
+    color: var(--muted);
+    content: "";
+    inline-size: 6px;
+    block-size: 6px;
+    flex: none;
+    border-inline-end: 1px solid currentColor;
+    border-block-end: 1px solid currentColor;
+    transform: rotate(45deg) translateY(-2px);
+    margin-inline-start: auto;
+    margin-inline-end: 2px;
+  }
+  :root select:not([multiple]):not([size]):open {
+    border-color: var(--muted);
+  }
+  :root select:not([multiple]):not([size]):open::picker-icon {
+    transform: rotate(225deg) translateY(-2px);
+  }
+  :root select:not([multiple]):not([size]):focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+  }
+  :root select:not([multiple]):not([size])::picker(select) {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 4px;
+    margin-block: 5px;
+    box-shadow: 0 8px 24px #0004;
+    max-height: min(320px, 48vh);
+    max-inline-size: min(420px, calc(100vw - 24px));
+    overflow: auto;
+    font: inherit;
+  }
+  :root select:not([multiple]):not([size]) option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 7px 9px;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text);
+    font-weight: 400;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  :root select:not([multiple]):not([size]) option:checked {
+    background: var(--accent-soft);
+    color: var(--text);
+    font-weight: 550;
+  }
+  :root select:not([multiple]):not([size]) option:hover,
+  :root select:not([multiple]):not([size]) option:focus-visible {
+    background: var(--raised);
+    color: var(--text);
+    outline: 1px solid var(--line);
+    outline-offset: -1px;
+  }
+  :root select:not([multiple]):not([size]) option::checkmark {
+    content: "";
+    order: 1;
+    flex: none;
+    margin-inline-start: auto;
+    inline-size: 7px;
+    block-size: 11px;
+  }
+  :root select:not([multiple]):not([size]) option:checked::checkmark {
+    border-inline-end: 1.5px solid currentColor;
+    border-block-end: 1.5px solid currentColor;
+    transform: rotate(45deg);
+    margin-inline-end: 3px;
+  }
+  :root select:not([multiple]):not([size]) option:disabled {
+    color: var(--muted);
+    opacity: .55;
+    cursor: not-allowed;
+  }
+  :root select:disabled { cursor: not-allowed; }
+  @media (forced-colors: active) {
+    :root select:not([multiple]):not([size]) option:checked {
+      background: Highlight;
+      color: HighlightText;
+    }
+    :root select:not([multiple]):not([size]) option:focus-visible {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+

@@ -4,8 +4,14 @@ $root=Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
 if(!(Test-Path -LiteralPath $vswhere)){throw 'Visual Studio Installer (vswhere) is required.'}
 $vsPath=(& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
-if($LASTEXITCODE -ne 0 -or !$vsPath){throw 'No Visual Studio installation with the x64 C++ toolchain was found.'}
+if($LASTEXITCODE -ne 0 -or !$vsPath){
+    # Component registration may be incomplete after servicing. Discover only
+    # registered Visual Studio installations, then validate real x64 tools.
+    $vsPath=(& $vswhere -latest -products '*' -property installationPath | Select-Object -First 1)
+    if($LASTEXITCODE -ne 0 -or !$vsPath){throw 'No registered Visual Studio installation was found.'}
+}
 $msvcRoot=Join-Path $vsPath 'VC\Tools\MSVC'
+if(!(Test-Path -LiteralPath $msvcRoot -PathType Container)){throw 'The registered installation has no MSVC toolset.'}
 $msvc=Get-ChildItem -LiteralPath $msvcRoot -Directory | Where-Object {
     (Test-Path -LiteralPath (Join-Path $_.FullName 'bin\Hostx64\x64\cl.exe')) -and
     (Test-Path -LiteralPath (Join-Path $_.FullName 'lib\x64'))

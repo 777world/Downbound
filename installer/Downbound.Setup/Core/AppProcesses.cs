@@ -56,6 +56,27 @@ public static class AppProcesses
                 catch (System.ComponentModel.Win32Exception) { }
             }
 
+            // The independent owner must release its database and ownership lock
+            // itself. Do not force-kill it if graceful retirement cannot be confirmed.
+            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "downbound", "background-engine-v1");
+            var lockFile = Path.Combine(root, "owner", "supervisor-owner.lock");
+            if (File.Exists(Path.Combine(root, "engine-owner-v1")) &&
+                (File.Exists(lockFile) || File.Exists(Path.Combine(root, "background-connection.json"))))
+            {
+                using var helper = Process.Start(new ProcessStartInfo
+                {
+                    FileName = Path.Combine(installDirectory, Product.ExecutableName),
+                    Arguments = "--stop-background-owner --quiet",
+                    UseShellExecute = false, CreateNoWindow = true
+                });
+                if (helper is null) return false;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                timeout.CancelAfter(TimeSpan.FromSeconds(50));
+                try { await helper.WaitForExitAsync(timeout.Token); }
+                catch (OperationCanceledException) { return false; }
+                if (helper.ExitCode != 0 || File.Exists(lockFile)) return false;
+            }
             var deadline = DateTime.UtcNow + graceful;
             while (DateTime.UtcNow < deadline && procs.Any(p => !SafeHasExited(p)))
                 await Task.Delay(250, ct);

@@ -40,11 +40,12 @@ async function checkBrowserPreparation(s, portable) {
   }
   return detected.map(({ id, installed }) => ({ id, installed }));
 }
-async function runSelfTest({ services: s, win, app, binPath, userDataPath, isolated = false }) {
+async function runSelfTest({ services: s, win, app, binPath, userDataPath, isolated = false, onCheck = async () => {} }) {
   const portable = Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
   const checks = [];
   const check = async (name, callback) => {
     const start = Date.now();
+    await onCheck({ phase: "running", name, completed: checks.length });
     try {
       const detail = await callback();
       checks.push({
@@ -61,6 +62,7 @@ async function runSelfTest({ services: s, win, app, binPath, userDataPath, isola
         error: error.stack,
       });
     }
+    await onCheck({ phase: "finished", name, passed: checks.at(-1).passed, completed: checks.length });
   };
   const folder = path.join(userDataPath, "self-test");
   await fs.mkdir(folder, { recursive: true });
@@ -238,13 +240,15 @@ async function runSelfTest({ services: s, win, app, binPath, userDataPath, isola
     );
     await check("Packaged deferred pages and bundled locale loading", async () => {
       // Test file:// module imports instead of relying on the web preview.
-      const click = label => win.webContents.executeJavaScript(
-        "Array.from(document.querySelectorAll('.sidebar button')).find(b=>b.getAttribute('aria-label')==="+JSON.stringify(label)+"||b.textContent.trim()==="+JSON.stringify(label)+").click()"
-      );
-      for (const label of ["Media studio","Themes","Settings","Browser integration","Downloads"]) {
-        await click(label);
+      const english = require("../shared/locales/en.json");
+      for (const key of ["nav.media","nav.themes","nav.settings","nav.browser","nav.all"]) {
+        const label = english[key];
+        assert.equal(typeof label,"string",key);
+        await win.webContents.executeJavaScript(
+          "(()=>{const b=[...document.querySelectorAll('.sidebar .nav-item')].find(b=>b.title==="+JSON.stringify(label)+");if(!b)throw new Error('Missing navigation control');b.click()})()"
+        );
         await until(()=>win.webContents.executeJavaScript(
-          "document.querySelector('.sidebar .nav-item[aria-current=page]')?.getAttribute('aria-label')==="+JSON.stringify(label)+" && !!document.querySelector('.page-slot:not([hidden])') && !document.querySelector('.page-slot:not([hidden]) .deferred-page,.page-slot:not([hidden]) .error-boundary') && document.querySelector('.page-slot:not([hidden])').textContent.trim().length>0"
+          "(()=>{const b=document.querySelector('.sidebar .nav-item[aria-current=page]'),p=document.querySelector('.page-slot:not([hidden])');return b?.title==="+JSON.stringify(label)+" && !!p && !p.querySelector('.deferred-page,.error-boundary') && p.textContent.trim().length>0})()"
         ),"deferred page "+label);
       }
       for (const code of ["fr","ar","en"]) {

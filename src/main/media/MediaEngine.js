@@ -11,14 +11,17 @@ const {
   recordCaptionCooldown,
 } = require("./subtitles");
 const { validateMediaOutput } = require("./media-integrity");
-const { publishFile } = require("../engine/transfer-integrity");
+const { publishFile, sameVolume } = require("../engine/transfer-integrity");
 const { trimVideo } = require("./VideoTrimmer");
 const { socialSite } = require("../../extension/social-links");
 
 function segmentStamp(seconds) {
   const milliseconds = Math.round(seconds * 1000);
   const whole = Math.floor(milliseconds / 1000);
-  const fraction = milliseconds % 1000 ? "." + String(milliseconds % 1000).padStart(3, "0") : "";
+  const fraction =
+    milliseconds % 1000
+      ? "." + String(milliseconds % 1000).padStart(3, "0")
+      : "";
   const hours = Math.floor(whole / 3600);
   const minutes = Math.floor((whole % 3600) / 60);
   const remainder = whole % 60;
@@ -28,13 +31,26 @@ function segmentStamp(seconds) {
 }
 
 // Reserve space for yt-dlp sidecars, track identifiers, and fragment suffixes.
-function mediaWorkStem(workPath, title, suffix, id, platform = process.platform) {
+function mediaWorkStem(
+  workPath,
+  title,
+  suffix,
+  id,
+  platform = process.platform,
+) {
   const name = sanitizeFilename(title).slice(0, 140);
   const tail = `${suffix} [${id}]`;
   if (platform !== "win32") return name + tail;
-  const budget = 240 - path.win32.resolve(workPath).length - 1 - tail.length - 48;
-  if (budget < 1) throw new Error("The temporary download folder is too long. Choose a shorter temporary folder.");
-  let short = name.slice(0, budget).replace(/[\uD800-\uDBFF]$/, "").replace(/[. ]+$/, "");
+  const budget =
+    240 - path.win32.resolve(workPath).length - 1 - tail.length - 48;
+  if (budget < 1)
+    throw new Error(
+      "The temporary download folder is too long. Choose a shorter temporary folder.",
+    );
+  let short = name
+    .slice(0, budget)
+    .replace(/[\uD800-\uDBFF]$/, "")
+    .replace(/[. ]+$/, "");
   return (short || "_") + tail;
 }
 
@@ -53,10 +69,56 @@ class MediaEngine extends EventEmitter {
     this.status = "queued";
     this.tracks = new Map();
     this.speed = 0;
+    this.stage = null;
+    this.stageStartedAt = 0;
+    this.stageLastActivity = 0;
+    this.mergeStartedAt = 0;
+    const mediaDuration = Number(this.media?.duration);
+    this.mergeDuration =
+      Number.isFinite(mediaDuration) && mediaDuration > 0
+        ? mediaDuration
+        : null;
+    this.mergeFinished = false;
+    this.publishProgressAt = 0;
   }
   setStatus(status, data = {}) {
     this.status = status;
-    this.emit("status", this.id, status, { speed: 0, ...data });
+    this.emit("status", this.id, status, { speed: 0, eta: null, ...data });
+  }
+  // Stage transitions are persisted once; repeated ticks during the same
+  // stage use the lighter progress channel. The started-at timestamp lets the
+  // renderer show real elapsed processing time without inventing progress.
+  stageInfo(stage, extra = {}) {
+    const now = Date.now();
+    if (this.stage !== stage) {
+      this.stage = stage;
+      this.stageStartedAt = now;
+    }
+    this.stageLastActivity = now;
+    return {
+      stage,
+      stageStartedAt: this.stageStartedAt,
+      stageElapsed: Math.max(0, (now - this.stageStartedAt) / 1000),
+      ...extra,
+    };
+  }
+  setStage(stage, extra = {}) {
+    this.setStatus("processing", {
+      stageProgress: null,
+      phase: null,
+      speed: 0,
+      eta: null,
+      ...this.stageInfo(stage, extra),
+    });
+  }
+  updateStage(extra = {}) {
+    if (!this.stage) return;
+    this.emit("progress", this.id, {
+      phase: null,
+      speed: 0,
+      eta: null,
+      ...this.stageInfo(this.stage, extra),
+    });
   }
   start() {
     if (!this.task) this.task = this.run();
@@ -79,10 +141,11 @@ class MediaEngine extends EventEmitter {
       this.setStatus(
         media.segment ? "downloading" : "connecting",
         media.segment
-          ? { phase: "Downloading source for precise trimming" }
+          ? { phase: null, stageProgress: null, ...this.stageInfo("segment") }
           : {
-              phase:
-                "Resolving media source and authorizing the selected stream",
+              phase: null,
+              stageProgress: null,
+              ...this.stageInfo("analyzing"),
               totalSize: Number(media.estimatedTotalSize) || 0,
               approximateSize: media.estimatedSizeApproximate === true,
             },
@@ -95,7 +158,12 @@ class MediaEngine extends EventEmitter {
       const segmentSuffix = media.segment
         ? `_${segmentStamp(media.segment.start)}-${segmentStamp(media.segment.end)}`
         : "";
-      const stem = mediaWorkStem(this.workPath, media.title, segmentSuffix, this.id);
+      const stem = mediaWorkStem(
+        this.workPath,
+        media.title,
+        segmentSuffix,
+        this.id,
+      );
       const outputTemplate =
         path.join(this.workPath, stem).replaceAll("%", "%%") + ".%(ext)s";
       let filePath;
@@ -125,11 +193,71 @@ class MediaEngine extends EventEmitter {
         }
       }
       if (filePath) {
-        this.setStatus("processing", { stage: "trimming", stageProgress: 0 });
+        this.setStage("trimming", { stageProgress: 0 });
       } else if (media.type === "subtitle") {
-        this.setStatus("downloading", { phase: "Downloading subtitles" });
+        this.setStatus("downloading", {
+          phase: null,
+          stageProgress: null,
+          ...this.stageInfo("subtitles"),
+        });
         filePath = await this.downloadCaption(stem, media.subtitle);
       } else {
+        const expectedTracks = media.mergeAudio && !media.audioOnly ? 2 : 1;
+        let stageHint = media.segment ? "segment" : null;
+        const roleFromFile = (value) => {
+          if (["video", "audio", "media"].includes(value?.stream))
+            return value.stream;
+          if (!media.mergeAudio) return media.audioOnly ? "audio" : "media";
+          const name = path
+            .basename(String(value?.filename || ""))
+            .toLowerCase();
+          if (!name) return null;
+          // Repeated progress records for an already-tracked file keep its
+          // original role even when the filename has no format identifier.
+          for (const track of this.tracks.values()) {
+            if (
+              track.filename &&
+              path.basename(String(track.filename)).toLowerCase() === name &&
+              track.role
+            )
+              return track.role;
+          }
+          const formatId = String(
+            value?.info_dict?.format_id || "",
+          ).toLowerCase();
+          const audioId = media.audioFormatId
+            ? String(media.audioFormatId).toLowerCase()
+            : "";
+          if (
+            audioId &&
+            (formatId === audioId || name.includes(`.f${audioId}.`))
+          )
+            return "audio";
+          if (
+            formatId === String(media.formatId).toLowerCase() ||
+            name.includes(`.f${String(media.formatId).toLowerCase()}.`)
+          )
+            return "video";
+          const ext = name.slice(name.lastIndexOf(".") + 1);
+          if (
+            ["m4a", "mp3", "opus", "ogg", "oga", "aac", "flac", "wav"].includes(
+              ext,
+            )
+          )
+            return "audio";
+          if (!["mp4", "mkv", "mov", "webm"].includes(ext)) return null;
+          // Adaptive containers can share an extension (for example VP9 video
+          // and Opus audio in WebM). yt-dlp downloads the video stream first,
+          // so a later distinct file is the audio track.
+          const known = [...this.tracks.values()];
+          if (
+            known.length > 0 &&
+            !known.some((track) => track.role === "audio") &&
+            (!media.ext || ext === String(media.ext).toLowerCase())
+          )
+            return "audio";
+          return "video";
+        };
         const downloadSource = (template, section) =>
           this.wrapper.download({
             url: this.url,
@@ -149,13 +277,76 @@ class MediaEngine extends EventEmitter {
             onFile: (value) => {
               filePath = value;
             },
+            onPostprocess: (value) => {
+              if (this.controller.signal.aborted) return;
+              const name = String(value?.postprocessor || "").toLowerCase();
+              const status = String(value?.status || "");
+              if (/merger|merge/.test(name)) {
+                if (status === "finished") {
+                  this.updateStage({ stageProgress: 100 });
+                  this.mergeFinished = true;
+                  this.setStage("finalizing", { stageProgress: null });
+                } else {
+                  this.setStage("merging", { stageProgress: null });
+                  this.mergeStartedAt = this.stageStartedAt;
+                }
+              } else if (/remux/.test(name)) {
+                this.setStage("remuxing", {
+                  stageProgress: status === "finished" ? 100 : null,
+                });
+              } else if (/movefiles|move_files/.test(name)) {
+                if (status === "started" && this.stage !== "finalizing")
+                  this.setStage("finalizing", { stageProgress: null });
+              } else if (status === "started") {
+                this.setStage("finalizing", { stageProgress: null });
+              }
+            },
+            onMergeProgress: (value) => {
+              const lateCompletion = this.mergeFinished && value?.done === true;
+              if (
+                this.controller.signal.aborted ||
+                this.status !== "processing" ||
+                (this.mergeFinished && !lateCompletion)
+              )
+                return;
+              const outTimeUs = Number(value?.outTimeUs);
+              let stageProgress = null;
+              if (this.mergeDuration > 0 && Number.isFinite(outTimeUs))
+                stageProgress = Math.min(
+                  99,
+                  Math.max(0, (outTimeUs / (this.mergeDuration * 1e6)) * 100),
+                );
+              if (value?.done) stageProgress = 100;
+              this.stageLastActivity = Date.now();
+              const mergeStartedAt = this.mergeStartedAt || this.stageStartedAt;
+              this.emit("progress", this.id, {
+                stage: "merging",
+                stageProgress,
+                stageStartedAt: mergeStartedAt,
+                stageElapsed: Math.max(0, (Date.now() - mergeStartedAt) / 1000),
+                processedSeconds: Number.isFinite(outTimeUs)
+                  ? Math.max(0, outTimeUs / 1e6)
+                  : null,
+                outputBytes: Number(value?.totalSize) || null,
+                speed: 0,
+                eta: null,
+                phase: null,
+              });
+              if (lateCompletion)
+                this.setStage("finalizing", { stageProgress: null });
+            },
             onProgress: (value) => {
               if (this.controller.signal.aborted) return;
+              const role = roleFromFile(value);
               const key =
-                value.filename || value.info_dict?.format_id || "stream";
+                role ||
+                value.filename ||
+                value.info_dict?.format_id ||
+                "stream";
               const previous = this.tracks.get(key);
               const received = Number(value.downloaded_bytes) || 0;
               const receivedAt = Date.now();
+              const finished = value.status === "finished";
               const reportedSpeed = Number(value.speed) || 0;
               const trackSpeed =
                 value.status === "downloading" && reportedSpeed > 0
@@ -163,21 +354,32 @@ class MediaEngine extends EventEmitter {
                     ? previous.speed * 0.72 + reportedSpeed * 0.28
                     : reportedSpeed
                   : 0;
+              const bytes = Math.max(previous?.bytes || 0, received);
+              const exactTotal = Number(value.total_bytes) || 0;
+              const estimatedTotal = Number(value.total_bytes_estimate) || 0;
+              // Never latch an early estimate: a finished stream reports its
+              // final size, and a later exact total replaces the estimate.
+              const total = finished
+                ? Math.max(bytes, exactTotal)
+                : exactTotal > 0
+                  ? exactTotal
+                  : estimatedTotal > 0
+                    ? estimatedTotal
+                    : previous?.total || 0;
               this.tracks.set(key, {
                 // yt-dlp can restart a fragment after a retry. Keep displayed
                 // transferred bytes monotonic; the final published size
                 // replaces this estimate when the download completes.
-                bytes: Math.max(previous?.bytes || 0, received),
-                total: Math.max(
-                  previous?.total || 0,
-                  Number(value.total_bytes || value.total_bytes_estimate) || 0,
-                ),
+                bytes,
+                total,
                 approximate:
                   previous?.approximate === true ||
-                  (!value.total_bytes &&
-                    Number(value.total_bytes_estimate) > 0),
+                  (!exactTotal && estimatedTotal > 0),
                 speed: trackSpeed,
                 speedAt: receivedAt,
+                finished,
+                role: role || previous?.role || null,
+                filename: value.filename || previous?.filename || null,
               });
               const tracks = [...this.tracks.values()];
               const downloadedSize = tracks.reduce(
@@ -186,15 +388,17 @@ class MediaEngine extends EventEmitter {
               );
               // A finished video track is not the whole adaptive download.
               const reportedTotalSize =
-                tracks.length >= (media.mergeAudio ? 2 : 1) &&
+                tracks.length >= expectedTracks &&
                 tracks.every((track) => track.total > 0)
                   ? tracks.reduce((sum, track) => sum + track.total, 0)
                   : 0;
               const totalSize =
                 reportedTotalSize || Number(media.estimatedTotalSize) || 0;
-              const approximateSize = reportedTotalSize
-                ? tracks.some((track) => track.approximate)
-                : media.estimatedSizeApproximate === true;
+              const approximateSize =
+                totalSize > 0 &&
+                (reportedTotalSize
+                  ? tracks.some((track) => track.approximate)
+                  : media.estimatedSizeApproximate === true);
               const now = Date.now();
               const sampledSpeed = tracks.reduce(
                 (sum, track) =>
@@ -208,28 +412,30 @@ class MediaEngine extends EventEmitter {
                     ? this.speed * 0.7 + sampledSpeed * 0.3
                     : sampledSpeed
                   : 0;
-              if (
-                value.status === "downloading" &&
-                this.status !== "downloading"
-              )
-                this.setStatus("downloading");
-              const finalizing =
-                value.status === "finished" &&
-                tracks.length >= (media.mergeAudio ? 2 : 1);
-              if (finalizing)
-                this.setStatus("processing", {
-                  phase: "Finalizing media",
-                  stage: media.mergeAudio ? "merging" : "saving",
+              const completedTracks = tracks.filter(
+                (track) => track.finished,
+              ).length;
+              let stage;
+              if (media.mergeAudio && !media.audioOnly) {
+                if (completedTracks >= expectedTracks) stage = "preparing";
+                else if (role === "audio" || this.stage === "audio")
+                  stage = "audio";
+                else stage = "video";
+              } else stage = media.audioOnly ? "audio" : "media";
+              if (stageHint) stage = stageHint;
+              if (this.status !== "downloading" || this.stage !== stage)
+                this.setStatus("downloading", {
+                  phase: null,
                   stageProgress: null,
+                  ...this.stageInfo(stage),
+                  downloadedSize,
+                  totalSize,
+                  approximateSize,
                 });
               this.emit("progress", this.id, {
                 downloadedSize,
                 totalSize,
-                approximateSize:
-                  totalSize > 0 &&
-                  (reportedTotalSize
-                    ? tracks.some((track) => track.approximate)
-                    : media.estimatedSizeApproximate === true),
+                approximateSize,
                 speed: this.speed,
                 eta:
                   this.speed > 0 &&
@@ -237,15 +443,13 @@ class MediaEngine extends EventEmitter {
                   Number.isFinite(totalSize - downloadedSize)
                     ? (totalSize - downloadedSize) / this.speed
                     : null,
-                phase: finalizing
-                  ? "Finalizing media"
-                  : section
-                    ? "Downloading selected video interval"
-                    : media.segment
-                      ? "Downloading source for precise trimming"
-                      : media.mergeAudio && tracks.length < 2
-                        ? "Downloading video; audio follows"
-                        : "Downloading media",
+                stage,
+                stageStartedAt: this.stageStartedAt,
+                stageElapsed: Math.max(
+                  0,
+                  (Date.now() - this.stageStartedAt) / 1000,
+                ),
+                phase: null,
               });
             },
           });
@@ -254,8 +458,11 @@ class MediaEngine extends EventEmitter {
             ".%(ext)s",
             ".interval.%(ext)s",
           );
+          stageHint = "segment";
           this.setStatus("downloading", {
-            phase: "Downloading selected video interval",
+            phase: null,
+            stageProgress: null,
+            ...this.stageInfo("segment"),
           });
           try {
             await downloadSource(sectionTemplate, media.segment);
@@ -281,12 +488,18 @@ class MediaEngine extends EventEmitter {
             this.controller.signal.throwIfAborted();
             filePath = undefined;
             this.tracks.clear();
+            stageHint = "segment";
             this.setStatus("downloading", {
-              phase: "Downloading source for precise trimming",
+              phase: null,
+              stageProgress: null,
+              ...this.stageInfo("segment"),
             });
           }
         }
-        if (!downloadedSection) await downloadSource(outputTemplate);
+        if (!downloadedSection) {
+          stageHint = media.segment ? "segment" : null;
+          await downloadSource(outputTemplate);
+        }
       }
       this.controller.signal.throwIfAborted();
       if (!filePath)
@@ -314,18 +527,10 @@ class MediaEngine extends EventEmitter {
           );
           await fs.rename(cacheFile + ".tmp", cacheFile);
         }
-        this.setStatus("processing", {
-          phase: "Processing video segment",
-          stage: "trimming",
-          stageProgress: 0,
-          eta: null,
-        });
+        this.setStage("trimming", { stageProgress: 0 });
         let subtitleSource;
         if (media.segmentSubtitle) {
-          this.setStatus("processing", {
-            stage: "subtitles",
-            stageProgress: null,
-          });
+          this.setStage("subtitles", { stageProgress: null });
           try {
             subtitleSource = await this.downloadCaption(
               stem + ".captions",
@@ -338,7 +543,7 @@ class MediaEngine extends EventEmitter {
               "The clip was saved without the requested subtitle track.";
             captionRetryAt = error.retryAt || null;
           }
-          this.setStatus("processing", { stage: "trimming", stageProgress: 0 });
+          this.setStage("trimming", { stageProgress: 0 });
         }
         filePath = await this.trimOutput({
           subtitleSource,
@@ -351,10 +556,7 @@ class MediaEngine extends EventEmitter {
           binPath: this.wrapper.binPath,
           signal: this.controller.signal,
           onProgress: (seconds) =>
-            this.emit("progress", this.id, {
-              speed: 0,
-              eta: null,
-              stage: "trimming",
+            this.updateStage({
               stageProgress: Math.min(
                 99,
                 Math.max(
@@ -362,13 +564,8 @@ class MediaEngine extends EventEmitter {
                   (seconds / (media.segment.end - media.segment.start)) * 100,
                 ),
               ),
-              phase:
-                "Encoding segment: " +
-                Math.min(
-                  seconds,
-                  media.segment.end - media.segment.start,
-                ).toFixed(1) +
-                " seconds",
+              processedSeconds: Math.max(0, seconds),
+              totalSeconds: media.segment.end - media.segment.start,
             }),
         });
         this.controller.signal.throwIfAborted();
@@ -377,10 +574,7 @@ class MediaEngine extends EventEmitter {
       if (!stat.isFile() || stat.size === 0 || /\.(part|ytdl)$/.test(filePath))
         throw new Error("The media output is missing or incomplete.");
       if (media.type !== "subtitle") {
-        this.setStatus("processing", {
-          stage: "verifying",
-          stageProgress: null,
-        });
+        this.setStage("verifying", { stageProgress: null });
         const verified = await this.validateOutput(filePath, {
           binPath: this.wrapper.binPath,
           signal: this.controller.signal,
@@ -389,8 +583,18 @@ class MediaEngine extends EventEmitter {
           ...(media.recordingSeconds ? { requireVideoAudio: true } : {}),
         });
         if (media.recordingSeconds) {
-          if (!verified?.hasVideo || !verified?.hasAudio || !Number.isFinite(verified.duration) || verified.duration > media.recordingSeconds + 2) throw Error("The saved recording exceeded its selected duration or lacks verified video and audio.");
-          if (verified.duration < media.recordingSeconds - 2) warning = "The stream ended before the requested recording duration; the verified shorter recording was saved.";
+          if (
+            !verified?.hasVideo ||
+            !verified?.hasAudio ||
+            !Number.isFinite(verified.duration) ||
+            verified.duration > media.recordingSeconds + 2
+          )
+            throw Error(
+              "The saved recording exceeded its selected duration or lacks verified video and audio.",
+            );
+          if (verified.duration < media.recordingSeconds - 2)
+            warning =
+              "The stream ended before the requested recording duration; the verified shorter recording was saved.";
         }
       }
       this.controller.signal.throwIfAborted();
@@ -405,15 +609,15 @@ class MediaEngine extends EventEmitter {
       if (this.reserveTarget)
         Object.assign(this, await this.reserveTarget({ filename: cleanName }));
       const target = path.join(this.savePath, this.filename);
-      this.setStatus("processing", {
-        stage: "saving",
-        stageProgress: null,
-        phase: "Saving output",
-      });
+      this.setStage("saving", { stageProgress: 0 });
       await this.publish(filePath, target);
       await this.cleanup().catch(() => {});
       const published = await fs.stat(target);
-      this.setStatus("completed", { stage: "completed", stageProgress: 100 });
+      this.setStatus("completed", {
+        ...this.stageInfo("completed"),
+        stageProgress: 100,
+        phase: null,
+      });
       this.emit("complete", this.id, {
         filePath: target,
         filename: this.filename,
@@ -438,10 +642,16 @@ class MediaEngine extends EventEmitter {
   }
   async downloadCaption(stem, subtitle) {
     const sources = subtitle.sources || {};
-    const wanted = ["srt", "txt"].includes(subtitle.format) ? subtitle.format : "vtt";
-    const preferred = wanted === "txt"
-      ? (subtitle.sourceFormats?.includes("vtt") || !subtitle.sourceFormats?.includes("srt") ? "vtt" : "srt")
-      : wanted;
+    const wanted = ["srt", "txt"].includes(subtitle.format)
+      ? subtitle.format
+      : "vtt";
+    const preferred =
+      wanted === "txt"
+        ? subtitle.sourceFormats?.includes("vtt") ||
+          !subtitle.sourceFormats?.includes("srt")
+          ? "vtt"
+          : "srt"
+        : wanted;
     const source = [preferred, "vtt", "srt"].find((ext) => sources[ext]);
     const urls = [this.url, sources[source]];
     const signal = this.controller.signal;
@@ -506,13 +716,26 @@ class MediaEngine extends EventEmitter {
       let size = 0;
       while (size < buffer.length) {
         signal.throwIfAborted();
-        const { bytesRead } = await handle.read(buffer, size, buffer.length - size, null);
+        const { bytesRead } = await handle.read(
+          buffer,
+          size,
+          buffer.length - size,
+          null,
+        );
         if (!bytesRead) break;
         size += bytesRead;
       }
-      if (size > MAX_CAPTION_BYTES) throw new Error("The caption file is unexpectedly large.");
-      const transcript = convertCaptions(buffer.subarray(0, size).toString("utf8"), preferred, "txt");
-      if (!transcript) throw new Error("The caption track did not contain any transcript text.");
+      if (size > MAX_CAPTION_BYTES)
+        throw new Error("The caption file is unexpectedly large.");
+      const transcript = convertCaptions(
+        buffer.subarray(0, size).toString("utf8"),
+        preferred,
+        "txt",
+      );
+      if (!transcript)
+        throw new Error(
+          "The caption track did not contain any transcript text.",
+        );
       signal.throwIfAborted();
       await fs.writeFile(target, transcript, "utf8");
       return target;
@@ -522,13 +745,40 @@ class MediaEngine extends EventEmitter {
   }
   async publish(source, target) {
     await fs.mkdir(this.savePath, { recursive: true });
-    const handle = await fs.open(source, "r+");
-    try {
-      await handle.sync();
-    } finally {
-      await handle.close();
+    // A same-volume publish becomes a hard link, so the verified source is
+    // flushed first to keep the linked name durable. A cross-volume publish
+    // copies the file and flushes the exclusive output handle itself; an extra
+    // full-file flush of the source would only delay that copy.
+    if (await sameVolume(source, target)) {
+      const handle = await fs.open(source, "r+");
+      try {
+        await handle.sync();
+      } finally {
+        await handle.close();
+      }
     }
-    await publishFile(source, target, this.id);
+    const onProgress = (copied, size) => {
+      if (
+        this.status !== "processing" ||
+        this.stage !== "saving" ||
+        !(size > 0)
+      )
+        return;
+      const now = Date.now();
+      if (copied < size && now - (this.publishProgressAt || 0) < 200) return;
+      this.publishProgressAt = now;
+      this.stageLastActivity = now;
+      this.emit("progress", this.id, {
+        stage: "saving",
+        stageProgress: Math.min(99, Math.max(0, (copied / size) * 100)),
+        stageStartedAt: this.stageStartedAt,
+        stageElapsed: Math.max(0, (now - this.stageStartedAt) / 1000),
+        speed: 0,
+        eta: null,
+        phase: null,
+      });
+    };
+    await publishFile(source, target, this.id, { onProgress });
     await fs.rm(source, { force: true });
   }
   async cleanup() {

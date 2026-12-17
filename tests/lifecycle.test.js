@@ -50,7 +50,8 @@ test(
     const makeHost = () => {
       const input = new PassThrough(),
         output = new PassThrough(),
-        messages = [];
+        messages = [],
+        exits = [];
       let bytes = Buffer.alloc(0);
       output.on("data", (chunk) => {
         bytes = Buffer.concat([bytes, chunk]);
@@ -69,10 +70,10 @@ test(
         },
         input,
         output,
-        exit: () => {},
+        exit: (code) => exits.push(code),
       });
       t.after(() => host.close());
-      return { host, input, messages };
+      return { host, input, messages, exits };
     };
     const connected = makeHost();
     const hello = Buffer.from(
@@ -107,8 +108,10 @@ test(
     const replacementHost = makeHost();
     await waitFor(() =>
       replacementHost.messages.some(
-        (message) => message.type === "transport-error",
-      ),
+        (message) => message.type === "desktop-exited" && message.success === false,
+      ) && replacementHost.exits.includes(0),
+      4000,
+      "marked desktop returns terminal notification and exits",
     );
     await delay(1700);
     assert.equal(

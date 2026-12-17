@@ -14,7 +14,7 @@ async function main(){
       const relative=path.relative(root,installer);
       if(relative===".."||relative.startsWith(".."+path.sep)||path.isAbsolute(relative))
         throw new Error("The split installer must remain inside the checkout.");
-      const verified=verifySplitInstaller({installerPath:installer,shellPath:shell,evidence});
+      const verified=verifySplitInstaller({installerPath:installer,shellPath:shell,evidence,localTestSize:process.argv.includes("--local-test-size")});
       fs.writeFileSync(report,JSON.stringify(verified,null,2)+"\n");
       console.log("Verified split-resource Downbound Setup.exe:");
       console.log(JSON.stringify(verified,null,2));

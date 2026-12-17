@@ -68,7 +68,9 @@ class PreviewService {
     const result = this.queue.then(() =>
       this.closed ? { url: null } : task(),
     );
-    this.queue = result.catch(() => ({ url: null }));
+    // The serialization tail needs only completion, not the last base64 PNG.
+    // Actual callers retain the result independently until their request ends.
+    this.queue = result.then(() => undefined, () => undefined);
     return result.catch(() => ({ url: null }));
   }
 

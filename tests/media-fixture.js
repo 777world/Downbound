@@ -12,7 +12,7 @@ const ffprobe = path.join(
   binPath,
   process.platform === "win32" ? "ffprobe.exe" : "ffprobe",
 );
-async function mediaFixture(t, { largeVideo = false } = {}) {
+async function mediaFixture(t, { largeVideo = false, mediaDelay = 0 } = {}) {
   const dir = await temporary(t, "downbound-media-");
   for (const file of [
     ffmpeg,
@@ -159,7 +159,9 @@ async function mediaFixture(t, { largeVideo = false } = {}) {
       }
       res.setHeader("Content-Length", end - start + 1);
       if (req.method === "HEAD") res.end();
-      else res.end(buffer.subarray(start, end + 1));
+      else if(mediaDelay>0&&/\.(mp4|m4a)$/.test(file)){
+        for(let offset=start;offset<=end&&!res.destroyed;offset+=32768){res.write(buffer.subarray(offset,Math.min(end+1,offset+32768)));await new Promise(r=>setTimeout(r,mediaDelay));}if(!res.destroyed)res.end();
+      }else res.end(buffer.subarray(start, end + 1));
       return true;
     },
   });

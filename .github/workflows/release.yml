@@ -140,6 +140,16 @@ jobs:
         run: node scripts/verify-test-prerequisites.js
       - name: Compile network guard
         run: npm run build:network-guard
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: mingw-w64-ucrt-x86_64-gcc
+      - name: Compile independent native supervisor
+        shell: msys2 {0}
+        run: |
+          export DOWNBOUND_SUPERVISOR_CXX="$(cygpath -w /ucrt64/bin/g++.exe)"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/windows/build-supervisor-native.ps1
       - name: Verify official brand DPI assets and installer artwork
         run: npm run verify:branding
       - name: Bundle extension resources required by the installer (no browser testing)
@@ -167,13 +177,37 @@ jobs:
           $targets += @(Get-ChildItem src/main/browser-integration -Filter '*.test.js' -File | ForEach-Object FullName)
           & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/browser-junit.xml @targets 2>&1 | Tee-Object test-results/windows/browser-tests.log
           exit $LASTEXITCODE
-      - name: Dependency security audit
-        run: npm audit --audit-level=moderate
+      - name: Production dependency and build-tool security audits
+        run: |
+          npm audit --omit=dev --audit-level=moderate
+          npm audit --audit-level=high
       - name: Build renderer
         run: npm run build:renderer
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "10.0.x"
+      - name: Compile native QA helpers and enable authenticated integration tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dotnet = (Get-Command dotnet.exe -ErrorAction Stop).Source
+          $root = Join-Path $PWD 'test-results/windows/native-helpers'
+          $variables = @{ QA_PIPE_DOTNET=$dotnet; QA_TRAY_DOTNET=$dotnet; QA_VAULT_DOTNET=$dotnet }
+          foreach ($kind in @('pipe','tray','vault')) {
+            $project = @(Get-ChildItem "tests/fixtures/windows-$kind" -Filter '*.csproj' -File)
+            if ($project.Count -ne 1) { throw "Missing or ambiguous QA fixture: $kind" }
+            $output = Join-Path $root $kind
+            & $dotnet build $project[0].FullName -c Release -o $output --nologo
+            if ($LASTEXITCODE -ne 0) { throw "QA fixture build failed: $kind" }
+            $dll = Join-Path $output ($project[0].BaseName + '.dll')
+            $variables['QA_' + $kind.ToUpperInvariant() + '_DLL'] = (Resolve-Path -LiteralPath $dll).Path
+          }
+          $variables.QA_NATIVE_HELPER_EXE = (Resolve-Path 'bin/Downbound.Supervisor.exe').Path
+          $variables.QA_LONG_HELPER_EXE = $variables.QA_NATIVE_HELPER_EXE
+          $variables.QA_LONG_PIPE_DLL = $variables.QA_PIPE_DLL
+          foreach ($entry in $variables.GetEnumerator()) {
+            "$($entry.Key)=$($entry.Value)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          }
       - name: Run the complete npm test suite
         shell: pwsh
         run: |
@@ -184,6 +218,22 @@ jobs:
         run: |
           node scripts/windows/build-split-installer.js 2>&1 | Tee-Object test-results/windows/build.log
           exit $LASTEXITCODE
+      - name: Verify packaged independent owner and native lifecycle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Resolve-Path 'dist/win-unpacked/Downbound.exe').Path
+          $env:QA_SUPERVISOR_BACKGROUND_EXE = $exe
+          $env:QA_SUPERVISOR_ACTIVITY_EXE = $exe
+          $env:QA_SUPERVISOR_FULL_EXE = $exe
+          $env:QA_SUPERVISOR_QUIT_EXE = $exe
+          Remove-Item Env:QA_SUPERVISOR_DEFAULT_TEST -ErrorAction SilentlyContinue
+          $targets = @('tests/packaged-background-owner.test.js','tests/packaged-browser-activation.test.js','tests/packaged-full-owner.test.js','tests/packaged-supervisor-background.test.js','tests/packaged-tray-quit.test.js')
+          & node --test --test-concurrency=1 --test-reporter=spec --test-reporter=junit --test-reporter-destination=stdout --test-reporter-destination=test-results/windows/packaged-owner-junit.xml @targets 2>&1 | Tee-Object test-results/windows/packaged-owner-tests.log
+          if ($LASTEXITCODE -ne 0) { throw 'Packaged owner tests failed.' }
+          [xml]$report = Get-Content test-results/windows/packaged-owner-junit.xml -Raw
+          $cases = @($report.SelectNodes('//testcase'))
+          if ($cases.Count -ne 6 -or $report.SelectNodes('//skipped|//failure|//error').Count -ne 0) { throw 'Expected six passing packaged-owner tests with no skips.' }
       # Signing is optional; the split launcher verifies shell, engine and decoder hashes on start.
       - name: Verify branded split setup and embedded payload manifest
         run: node scripts/windows/verify-installer-wrapper.js

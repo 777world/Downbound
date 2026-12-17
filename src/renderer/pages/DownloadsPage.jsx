@@ -1,6 +1,4 @@
 import { createPreviewCache } from "../utils/preview-cache.mjs";
-import QuickIntake from "../features/downloads/QuickIntake";
-import LibrarySummary from "../features/downloads/LibrarySummary";
 import TransferStage from "../components/TransferStage";
 import DownloadTagsDialog from "../components/DownloadTagsDialog";
 import DownloadQueuesDialog from "../components/DownloadQueuesDialog";
@@ -26,7 +24,6 @@ import {
   FaYoutube,
 } from "react-icons/fa6";
 import {
-  LuPlus,
   LuSearch,
   LuPause,
   LuPlay,
@@ -45,7 +42,6 @@ import {
   LuFilm,
   LuPackage,
   LuImage,
-  LuArrowDownToLine,
   LuCheck,
   LuClock3,
   LuCircleAlert,
@@ -56,17 +52,20 @@ import {
   LuActivity,
   LuTags,
   LuListChecks,
+  LuSlidersHorizontal,
   LuGripVertical,
 } from "react-icons/lu";
 import { api, errorMessage } from "../api";
 import {
   Button,
   IconButton,
-  PageHeader,
+  isSelectPickerOpen,
   ConfirmDialog,
   Select,
 } from "../components/ui";
 import useDownloadStore from "../stores/useDownloadStore";
+import { mergeLiveProgress } from "../stores/download-snapshot.mjs";
+import { stageLabel, stageElapsedSeconds, processingStageProgress } from "../utils/transfer-stage.mjs";
 import useDownloadQueueStore from "../stores/useDownloadQueueStore";
 import useUIStore from "../stores/useUIStore";
 import useSettingsStore from "../stores/useSettingsStore";
@@ -140,6 +139,7 @@ function SourcePlatformMark({ item }) {
     return (
       <span
         className="source-platform-mark torrent"
+        role="img"
         title="Torrent"
         aria-label="Torrent download"
       >
@@ -162,6 +162,7 @@ function SourcePlatformMark({ item }) {
         return (
           <span
             className="source-platform-mark"
+            role="img"
             title={match.name}
             aria-label={`${match.name} source`}
             style={{ "--platform-mark-color": "currentColor" }}
@@ -369,7 +370,7 @@ function DownloadRow({
     (state) => state.highlightedDownload === item.id,
   );
   const progress = useDownloadStore((state) => state.progressById[item.id]);
-  item = progress ? { ...item, ...progress } : item;
+  item = mergeLiveProgress(item, progress);
   const { t, language } = useI18n();
   const queueName = item.queueId && item.queueId !== "default"
     ? queueNamesById.get(item.queueId)?.name
@@ -410,6 +411,9 @@ function DownloadRow({
   const statusText = t(`status.${item.status}`);
   const browserRecovery = item.kind === "file" && item.status === "paused" &&
     (item.awaitingBrowserConfirmation || (item.sessionRequired && item.error));
+  const processing = item.status === "processing";
+  const stagePct = processingStageProgress(item);
+  const stageText = processing ? stageLabel(t, item) : "";
   const knownSize = item.totalSize > 0 || item.status === "completed";
   const pct =
     item.totalSize > 0
@@ -420,11 +424,18 @@ function DownloadRow({
       : item.status === "completed"
         ? 100
         : 0;
+  // Processing reports measured FFmpeg progress when available and an
+  // indeterminate track otherwise. Never reuse the finished download's
+  // percentage as the merge/verify percentage.
+  const barPct = processing ? (stagePct ?? 0) : knownSize ? pct : 0;
+  const barKnown = processing ? stagePct !== null : knownSize;
+  const showBarIndeterminate = active(item) && !barKnown;
   const act = async (action) => {
     setBusy(true);
     try {
-      const result = await api.invoke(`download:${action}`, item.id);
-      if (result === false)
+      const result = await api.invoke(action==="pause"&&api.desktop?"download:pause-undoable":`download:${action}`, item.id);
+      if(action==="pause"&&result?.token)useUIStore.getState().notify(t("status.paused"),"success",result.token);
+      if (result === false || result?.paused === false)
         useUIStore.getState().notify(t("downloads.actionUnavailable"), "error");
       else if (action === "browser-fallback")
         useUIStore.getState().notify(t("workflow.browserManaged"));
@@ -512,6 +523,12 @@ function DownloadRow({
               .notify(t("downloads.clipboardDenied"), "error"),
         ),
     },
+    {
+      label: t("experience.inspector"),
+      icon: LuInfo,
+      run: () => useUIStore.getState().setInspector(item.id),
+    },
+    ...(item.status === "completed" && ["Images","Video","Audio"].includes(item.category) ? [{ label: t("enhance.preview"), icon: LuInfo, run: () => useUIStore.getState().setQuickLook(item.id) }] : []),
     {
       label: t("downloads.action.details"),
       icon: LuInfo,
@@ -613,7 +630,6 @@ function DownloadRow({
           );
       }}
       role="listitem"
-      aria-selected={selected}
       aria-label={t("downloads.rowLabel", {
         name: item.filename,
         status: statusText,
@@ -624,6 +640,7 @@ function DownloadRow({
         if (event.currentTarget === event.target) onFocusRow(item.id);
       }}
       onKeyDown={(event) => {
+        if (event.currentTarget === event.target && event.key === " " && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey && item.status === "completed" && ["Images","Video","Audio"].includes(item.category)) { event.preventDefault(); useUIStore.getState().setQuickLook(item.id); return; }
         if (event.currentTarget !== event.target || onNavigation(event, index))
           return;
         if (event.key === "Enter" || event.key === " ") {
@@ -697,9 +714,7 @@ function DownloadRow({
                 {item.filename.match(/\.([^.]+)$/)?.[1]?.toUpperCase() ||
                   item.kind.toUpperCase()}
               </span>
-              <span>·</span>
-              <span>{bytes(item.totalSize)}</span>
-              <span>·</span>
+              <span>&middot;</span>
               <span>
                 {new Date(
                   item.completedAt || item.updatedAt || item.createdAt,
@@ -714,14 +729,14 @@ function DownloadRow({
           ) : (
             <>
               {shortHost(item.url)}
-              <span>·</span>
+              <span>&middot;</span>
               {new Date(item.createdAt).toLocaleDateString(language, {
                 month: "short",
                 day: "numeric",
               })}
               {item.kind === "media" && (
                 <>
-                  <span>·</span>
+                  <span>&middot;</span>
                   {item.media?.quality}
                 </>
               )}
@@ -760,55 +775,72 @@ function DownloadRow({
       </div>
       <div className="transfer-progress">
         <div className="transfer-numbers">
-          <span>
-            {bytes(item.downloadedSize)}
-            {knownSize ? (
-              <span className="muted">
-                {" "}
-                / {item.approximateSize ? "≈ " : ""}
-                {bytes(item.totalSize)}
+          {processing ? (
+            <>
+              <span>{stageText || t("workflow.stage.processing")}</span>
+              <span className="transfer-percent">
+                {stagePct !== null ? percent(stagePct) : "\u2014"}
               </span>
-            ) : (
-              <span className="muted"> / {t("downloads.unknown")}</span>
-            )}
-          </span>
-          <span className="transfer-percent">
-            {knownSize
-              ? `${item.approximateSize ? "≈ " : ""}${percent(pct)}`
-              : "—"}
-          </span>
+            </>
+          ) : (
+            <>
+              <span>
+                {bytes(item.downloadedSize)}
+                {knownSize ? (
+                  <span className="muted">
+                    {" "}
+                    / {item.approximateSize ? "\u2248 " : ""}
+                    {bytes(item.totalSize)}
+                  </span>
+                ) : (
+                  <span className="muted"> / {t("downloads.unknown")}</span>
+                )}
+              </span>
+              <span className="transfer-percent">
+                {knownSize
+                  ? `${item.approximateSize ? "\u2248 " : ""}${percent(pct)}`
+                  : "\u2014"}
+              </span>
+            </>
+          )}
         </div>
         <div
-          className={`progress-track ${!knownSize && active(item) ? "indeterminate" : ""}`}
+          className={`progress-track ${showBarIndeterminate ? "indeterminate" : ""}`}
           role="progressbar"
           aria-label={t("downloads.progressLabel", { name: item.filename })}
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={knownSize ? Math.floor(pct) : undefined}
+          aria-valuenow={
+            barKnown && Number.isFinite(barPct) ? Math.floor(barPct) : undefined
+          }
           aria-valuetext={
-            knownSize
-              ? `${item.approximateSize ? `${t("downloads.approximate")} ` : ""}${Math.floor(pct)}%`
-              : t("downloads.transferredUnknown", {
-                  size: bytes(item.downloadedSize),
-                })
+            processing
+              ? stagePct !== null
+                ? `${stageText} ${Math.floor(stagePct)}%`
+                : stageText
+              : knownSize
+                ? `${item.approximateSize ? `${t("downloads.approximate")} ` : ""}${Math.floor(pct)}%`
+                : t("downloads.transferredUnknown", {
+                    size: bytes(item.downloadedSize),
+                  })
           }
         >
-          <span style={{ width: `${pct}%` }} />
+          <span style={{ width: `${barPct}%` }} />
         </div>
         <TransferStage item={item} />
         <div className="transfer-caption">
           {item.status === "downloading" ? (
             <>
-              <span>
+              {!(item.kind === "torrent" && !(item.peers > 0)) && <span>
                 {item.kind === "torrent" &&
                 String(item.phase || "").startsWith("Waiting for peers")
                   ? item.phase
                   : item.speed > 0
                     ? `${bytes(item.speed)}/s`
                     : t("downloads.waitingData")}
-              </span>
+              </span>}
               {item.liveRecordingSeconds && <button type="button" className="torrent-details-link" onClick={()=>useUIStore.getState().setDetails(item.id)}>{t("media.recordingProgress",{seconds:item.recordedSeconds||0,limit:item.liveRecordingSeconds})}</button>}
-              {item.kind === "torrent" && (
+              {item.kind === "torrent" && item.peers > 0 && (
                 <button
                   type="button"
                   className="torrent-details-link"
@@ -819,27 +851,29 @@ function DownloadRow({
               )}
             </>
           ) : item.status === "processing" ? (
-            <span className="processing-summary">
-              {item.phase || t("downloads.verifying")}
-              {item.kind === "torrent" && item.stage === "seeding" && (
-                <button
-                  type="button"
-                  className="torrent-save-now"
-                  title={t("enhance.stopSharing")}
-                  onClick={() =>
-                    api
-                      .invoke("torrent:finish-seeding", item.id)
-                      .catch((error) =>
-                        useUIStore
-                          .getState()
-                          .notify(errorMessage(error), "error"),
-                      )
-                  }
-                >
-                  {t("enhance.stopSharing")}
-                </button>
-              )}
-            </span>
+            item.phase || (item.kind === "torrent" && item.stage === "seeding") ? (
+              <span className="processing-summary">
+                {item.phase}
+                {item.kind === "torrent" && item.stage === "seeding" && (
+                  <button
+                    type="button"
+                    className="torrent-save-now"
+                    title={t("enhance.stopSharing")}
+                    onClick={() =>
+                      api
+                        .invoke("torrent:finish-seeding", item.id)
+                        .catch((error) =>
+                          useUIStore
+                            .getState()
+                            .notify(errorMessage(error), "error"),
+                        )
+                    }
+                  >
+                    {t("enhance.stopSharing")}
+                  </button>
+                )}
+              </span>
+            ) : null
           ) : item.status === "retrying" ? (
             <span>
               {t("downloads.retryWaiting", { attempt: item.attempt })}
@@ -919,6 +953,9 @@ function DownloadRow({
           </IconButton>
         ) : (item.status === "completed" || torrentSaved) && item.filePath ? (
           <>
+            {item.status === "completed" && ["Images", "Video", "Audio"].includes(item.category) && (
+              <IconButton label={t("enhance.preview")} disabled={busy} onClick={() => useUIStore.getState().setQuickLook(item.id)}><LuInfo /></IconButton>
+            )}
             <IconButton label={t("downloads.action.showInFolder")} disabled={!api.desktop || busy} onClick={() => act("open-folder")}><LuFolderOpen /></IconButton>
             <IconButton label={t("downloads.action.openFile")} disabled={!api.desktop || busy} onClick={() => act("open-file")}>
               {/.(?:mp4|m4v|mov|mkv|webm|avi|wmv|mp3|m4a|wav|flac|ogg|aac|opus)$/i.test(item.filename || "") ? <LuPlay /> : <LuArrowUpRight />}
@@ -985,6 +1022,20 @@ export default function DownloadsPage({ filter, active: visible = true }) {
     }).catch(() => {});
     return () => { current = false; };
   }, []);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterPanel = useRef(null);
+  const filterTrigger = useRef(null);
+  useEffect(() => {
+    if (!visible) setFiltersOpen(false);
+  }, [visible]);
+  useEffect(() => {
+    if (!filtersOpen) return;
+    const outside = (event) => { if (!filterPanel.current?.contains(event.target)) setFiltersOpen(false); };
+    const escape = (event) => { if (event.key === "Escape" && !isSelectPickerOpen()) { event.stopPropagation(); setFiltersOpen(false); filterTrigger.current?.focus(); } };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape, true);
+    return () => { document.removeEventListener("pointerdown", outside); document.removeEventListener("keydown", escape, true); };
+  }, [filtersOpen]);
   const anchor = useRef(null);
   const pendingFocus = useRef(null);
   const virtual = useRef(null);
@@ -1049,7 +1100,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
           torrent: "downloads.emptyTorrentTitle",
         }[filter] || "downloads.emptyTitle";
   const emptyDescriptionKey =
-    search || category !== "All files" || queueFilter !== "all"
+    search || category !== "All files" || tagFilter !== "all" || queueFilter !== "all"
       ? "downloads.emptySearchDescription"
       : {
           active: "downloads.emptyActiveDescription",
@@ -1058,8 +1109,6 @@ export default function DownloadsPage({ filter, active: visible = true }) {
           failed: "downloads.emptyFailedDescription",
           torrent: "downloads.emptyTorrentDescription",
         }[filter] || "downloads.emptyDescription";
-  const showLibraryToolbar =
-    base.length > 0 || !!search || category !== "All files" || queueFilter !== "all";
   const indices = useMemo(
     () => new Map(rows.map((item, index) => [item.id, index])),
     [rows],
@@ -1195,7 +1244,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
   useEffect(() => {
     if (!visible || !selectionMode) return;
     const key = (event) => {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || isSelectPickerOpen()) return;
       if (event.key === "Escape") {
         event.preventDefault();
         exitSelection();
@@ -1232,7 +1281,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
         scope: title,
       }),
       note: t("downloads.history.filesNote"),
-      label: t("downloads.history.confirmAll"),
+      label: t(filter === "completed" ? "downloads.history.confirmCompleted" : filter === "failed" ? "downloads.history.confirmFailed" : "downloads.history.confirmAll"),
       destructive: true,
       onConfirm: async () => {
         const removed = await api.invoke("download:clear-history", {
@@ -1291,45 +1340,27 @@ export default function DownloadsPage({ filter, active: visible = true }) {
   // their rows are not reconciled on every progress tick.
   if (!visible) return <div className="page downloads-page" hidden />;
   return (
-    <div className="page downloads-page">
-      <PageHeader title={title}>
-        <Button variant="ghost" icon={LuListChecks} onClick={() => setQueuesDialogOpen(true)}>
-          {t("queues.manage")}
-        </Button>
-        {api.desktop && (
-          <Button variant="ghost" icon={LuTags} onClick={() => setTagsDialogOpen(true)}>
-            {t(selectionMode ? "downloads.tags.manageSelected" : "downloads.tags.manage", selectionMode ? { count: selected.size } : undefined)}
-          </Button>
-        )}
-        {filter === "torrent" && api.desktop && (
-          <Button
-            className="torrent-add-action"
-            variant="primary"
-            icon={LuFolderOpen}
-            onClick={async () => {
-              try {
-                const file = await api.invoke("dialog:select-torrent");
-                if (file)
-                  useUIStore.getState().setAddModal({
-                    torrent: true,
-                    torrentUrl: file,
-                    autoInspectTorrent: true,
-                  });
-              } catch (error) {
-                useUIStore.getState().notify(errorMessage(error), "error");
-              }
-            }}
-          >
-            {t("add.chooseFile")}
-          </Button>
-        )}
-      </PageHeader>
-      <div className="precision-library-layout">
-        <div className="precision-library-main">
-          {(filter === "all" || filter === "torrent") && <QuickIntake torrent={filter === "torrent"} />}
-      <div className={`library-panel ${rows.length ? "" : "is-empty"}`}>
-        {showLibraryToolbar && (
-          <div className="library-toolbar">
+    <div className={`page downloads-page${rows.length ? "" : " is-empty-workspace"}`}>
+      <h1 className="visually-hidden">{title}</h1>
+      {selectionMode && marquee.showToolbar ? (
+          <div className="selection-bar" role="status">
+            <LuSquareCheck />
+            <strong>
+              {t("downloads.selectedCount", { count: selected.size })}
+            </strong>
+            <Button variant="ghost" icon={LuListChecks} onClick={() => setQueuesDialogOpen(true)}>
+              {t("queues.moveSelected")}
+            </Button>
+            {api.desktop && <Button variant="ghost" icon={LuTags} onClick={() => setTagsDialogOpen(true)}>{t("downloads.tags.manageSelected", { count: selected.size })}</Button>}
+            <Button variant="ghost" icon={LuTrash2} onClick={removeSelected}>
+              {t("downloads.removeSelected")}
+            </Button>
+            <Button variant="ghost" icon={LuX} onClick={exitSelection}>
+              {t("downloads.cancelSelection")}
+            </Button>
+          </div>
+      ) : (
+      <div className="library-minimal-toolbar">
             <div className="search-input">
               <LuSearch />
               <input
@@ -1347,35 +1378,7 @@ export default function DownloadsPage({ filter, active: visible = true }) {
                 </IconButton>
               )}
             </div>
-            <div
-              className="category-tabs"
-              role="group"
-              aria-label={t("downloads.filterType")}
-            >
-              {[
-                ["All files", "downloads.allFiles"],
-                ["Video", "downloads.category.video"],
-                ["Audio", "downloads.category.audio"],
-                ["Archives", "downloads.category.archives"],
-                ["Documents", "downloads.category.documents"],
-                ["Applications", "downloads.category.applications"],
-                ["Images", "downloads.category.images"],
-                ["Other", "downloads.category.other"],
-              ]
-                .filter(([name]) => name === "All files" || name === category || base.some((item) => item.category === name))
-                .map(([name, key]) => (
-                  <button
-                    className={category === name ? "selected" : ""}
-                    aria-pressed={category === name}
-                    key={name}
-                    onClick={() => setCategory(name)}
-                  >
-                    {t(key)}
-                    {name === "All files" && <span>{base.length}</span>}
-                  </button>
-                ))}
-            </div>
-            <div className="library-controls">
+        <div className="library-primary-controls">
               <Select
                 value={queueFilter}
                 onChange={(event) => setQueueFilter(event.target.value)}
@@ -1388,12 +1391,11 @@ export default function DownloadsPage({ filter, active: visible = true }) {
                   </option>
                 ))}
               </Select>
-              <div className="download-tags-filter">
-                <Select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label={t("downloads.tags.filter")}>
+              <Select value={tagFilter} onChange={(event) => setTagFilter(event.target.value)} aria-label={t("downloads.tags.filter")}>
                   <option value="all">{t("downloads.tags.all")}</option>
                   {downloadTags.map((tag) => <option key={tag.id} value={tag.id}>{tag.name}</option>)}
                 </Select>
-              </div>
+
               <Select
                 value={sort}
                 onChange={(event) => setSort(event.target.value)}
@@ -1404,33 +1406,75 @@ export default function DownloadsPage({ filter, active: visible = true }) {
                 <option value="name">{t("downloads.sort.name")}</option>
                 <option value="size">{t("downloads.sort.size")}</option>
               </Select>
-              {(canPause || resumableRows.length > 0 || historicalRows.length > 0) && (
-                <div className="library-bulk" role="group" aria-label={t("downloads.bulkScopeHint", { scope: title })}>
-                  {canPause && <IconButton label={t("downloads.pauseAll")} busy={bulkBusy} onClick={() => batch("pause")}><LuPause /></IconButton>}
-                  {resumableRows.length > 0 && <IconButton label={t("downloads.resumeAll")} busy={bulkBusy} onClick={() => batch("resume")}><LuPlay /></IconButton>}
-                  {historicalRows.length > 0 && <IconButton label={t("downloads.clearHistory")} disabled={bulkBusy} onClick={clearHistoryView}><LuTrash2 /></IconButton>}
-                </div>
-              )}
+
+        </div>
+        <div className="library-filter-anchor" ref={filterPanel}>
+          <button ref={filterTrigger} type="button" className="button secondary library-filter-trigger" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(value => !value)}>
+            <LuSlidersHorizontal aria-hidden="true" />
+            <span>{t("downloads.filters")}</span>
+            {(category !== "All files") && <span className="library-filter-dot" aria-hidden="true" />}
+          </button>
+          {filtersOpen && (
+            <div className="library-filter-popover" role="group" aria-label={t("downloads.filters")}>
+              <label className="library-filter-field"><span>{t("downloads.filterType")}</span>
+                <Select value={category} onChange={event => setCategory(event.target.value)} aria-label={t("downloads.filterType")}>
+              {[
+                ["All files", "downloads.allFiles"],
+                ["Video", "downloads.category.video"],
+                ["Audio", "downloads.category.audio"],
+                ["Archives", "downloads.category.archives"],
+                ["Documents", "downloads.category.documents"],
+                ["Applications", "downloads.category.applications"],
+                ["Images", "downloads.category.images"],
+                ["Other", "downloads.category.other"],
+              ]
+                .map(([name, key]) => <option key={name} value={name}>{t(key)}</option>)}
+                </Select>
+              </label>
+              <div className="library-filter-divider" />
+              <Button variant="ghost" icon={LuListChecks} onClick={() => { setFiltersOpen(false); setQueuesDialogOpen(true); }}>{t("queues.manage")}</Button>
+              {api.desktop && <Button variant="ghost" icon={LuTags} onClick={() => { setFiltersOpen(false); setTagsDialogOpen(true); }}>{t(selectionMode ? "downloads.tags.manageSelected" : "downloads.tags.manage", selectionMode ? { count: selected.size } : undefined)}</Button>}
+        {filter === "torrent" && api.desktop && (
+          <Button
+            className="torrent-add-action"
+            variant="ghost"
+            icon={LuFolderOpen}
+            onClick={async () => {
+              setFiltersOpen(false);
+              try {
+                const file = await api.invoke("dialog:select-torrent");
+                if (file)
+                  useUIStore.getState().setAddModal({
+                    torrent: true,
+                    torrentUrl: file,
+                    autoInspectTorrent: true,
+                  });
+              } catch (error) {
+                useUIStore.getState().notify(errorMessage(error), "error");
+              }
+            }}
+          >
+            {t("add.chooseFile")}
+          </Button>
+        )}
+
+              <div className="library-filter-divider" />
+              <Button variant="ghost" icon={LuRotateCcw} onClick={() => { setCategory("All files"); setQueueFilter("all"); setTagFilter("all"); setSort("latest"); }}>{t("downloads.resetFilters")}</Button>
             </div>
+          )}
+        </div>
+        {(canPause || resumableRows.length > 0 || historicalRows.length > 0) && (
+          <div className="library-visible-actions" role="group" aria-label={t("downloads.bulkScopeHint", { scope: title })}>
+            {canPause && <IconButton label={t("downloads.pauseAll")} busy={bulkBusy} onClick={() => batch("pause")}><LuPause /></IconButton>}
+            {resumableRows.length > 0 && <IconButton label={t("downloads.resumeAll")} busy={bulkBusy} onClick={() => batch("resume")}><LuPlay /></IconButton>}
+            {historicalRows.length > 0 && <Button className="library-clear-history" variant="ghost" icon={LuTrash2} disabled={bulkBusy} onClick={clearHistoryView}>{t(filter === "completed" ? "downloads.history.confirmCompleted" : filter === "failed" ? "downloads.history.confirmFailed" : "downloads.clearHistory")}</Button>}
           </div>
         )}
-        {selectionMode && marquee.showToolbar && (
-          <div className="selection-bar" role="status">
-            <LuSquareCheck />
-            <strong>
-              {t("downloads.selectedCount", { count: selected.size })}
-            </strong>
-            <Button variant="ghost" icon={LuListChecks} onClick={() => setQueuesDialogOpen(true)}>
-              {t("queues.moveSelected")}
-            </Button>
-            <Button variant="ghost" icon={LuTrash2} onClick={removeSelected}>
-              {t("downloads.removeSelected")}
-            </Button>
-            <Button variant="ghost" icon={LuX} onClick={exitSelection}>
-              {t("downloads.cancelSelection")}
-            </Button>
-          </div>
-        )}
+      </div>
+      )}
+      <div className="precision-library-layout">
+        <div className="precision-library-main">
+      <div className={`library-panel ${rows.length ? "" : "is-empty"}`}>
         {rows.length > 0 && (
           <div className="list-heading">
             <button
@@ -1456,8 +1500,8 @@ export default function DownloadsPage({ filter, active: visible = true }) {
           </div>
         )}
         <div
-          role="list"
-          aria-label={title}
+          role={rows.length ? "list" : undefined}
+          aria-label={rows.length ? title : undefined}
           className={`download-list ${rows.length > 150 ? "virtualized" : ""}`}
           onPointerDown={marquee.start}
           onClickCapture={marquee.captureClick}
@@ -1526,7 +1570,10 @@ export default function DownloadsPage({ filter, active: visible = true }) {
                 ) : filter === "paused" ? (
                   <LuPause />
                 ) : (
-                  <LuArrowDownToLine />
+                  <svg className="empty-download-mark" viewBox="0 0 40 40" fill="none" stroke="currentColor" strokeWidth="1.55" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M7 25v7a3 3 0 0 0 3 3h20a3 3 0 0 0 3-3v-7M7 25h7l3 4h6l3-4h7" />
+                    <path d="M20 5v17m-6-6 6 6 6-6" />
+                  </svg>
                 )}
               </div>
               <h2>{t(emptyTitleKey)}</h2>
@@ -1539,28 +1586,8 @@ export default function DownloadsPage({ filter, active: visible = true }) {
                 <Button icon={LuActivity} onClick={() => useUIStore.getState().setActiveTab("active")}>
                   {t("shell.openActive")}
                 </Button>
-              ) : (filter === "all" || filter === "torrent") ? null : (
-                <div className="empty-actions">
-                  <Button
-                    icon={LuPlus}
-                    variant="primary"
-                    onClick={() =>
-                      useUIStore
-                        .getState()
-                        .setAddModal(
-                          filter === "torrent" ? { torrent: true } : {},
-                        )
-                    }
-                  >
-                    {filter === "torrent"
-                      ? t("downloads.addTorrentEmpty")
-                      : filter === "all" && downloads.length === 0
-                        ? t("downloads.addFirst")
-                        : t("downloads.newDownload")}
-                  </Button>
-                </div>
-              ))}
-              {!search && category === "All files" && !showActiveShortcut && !showPausedShortcut && (
+              ) : null)}
+              {(filter === "all" || filter === "torrent") && !search && category === "All files" && tagFilter === "all" && queueFilter === "all" && !showActiveShortcut && !showPausedShortcut && (
                 <Button
                   className="clipboard-empty-action"
                   variant="ghost"
@@ -1586,7 +1613,6 @@ export default function DownloadsPage({ filter, active: visible = true }) {
         </div>
       </div>
         </div>
-        <LibrarySummary items={filter === "torrent" ? downloads.filter((item) => item.kind === "torrent") : downloads} />
       </div>
       {filter === "torrent" && base.length > 0 && (
         <p className="page-footnote">

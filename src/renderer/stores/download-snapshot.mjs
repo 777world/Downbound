@@ -15,6 +15,39 @@ function equal(a, b, depth = 0) {
 }
 
 const ACTIVE = new Set(["connecting", "downloading", "processing"]);
+// Processing phases report stage timing instead of transfer speed or ETA.
+// Speed, ETA and the previous transfer's phase are deliberately ignored so a
+// finished download's last reading can never reappear while the output is
+// merged, verified or saved. Other live fields (stage timing, merge counters,
+// seeding peers and upload speed) stay current.
+const PROCESSING_IGNORED = new Set(["speed", "eta", "phase"]);
+
+// Merge a live progress record into a download row. A progress record from a
+// different stage or status is ignored: the row's persisted lifecycle fields
+// are authoritative, and a late progress batch cannot restore stale speed,
+// ETA, percentage or stage information.
+export function mergeLiveProgress(item, progress) {
+  if (!item || !progress) return item;
+  const status = item.status;
+  if (!ACTIVE.has(status)) return item;
+  const sameStage =
+    !progress.stage || !item.stage || progress.stage === item.stage;
+  if (!sameStage) return item;
+  const processing = status === "processing";
+  let next = null;
+  for (const key of Object.keys(progress)) {
+    if (processing && PROCESSING_IGNORED.has(key)) continue;
+    if (!next) next = { ...item };
+    // defineProperty keeps prototype-like progress keys as ordinary data.
+    Object.defineProperty(next, key, {
+      value: progress[key],
+      enumerable: true,
+      configurable: true,
+      writable: true,
+    });
+  }
+  return next || item;
+}
 
 export function reconcileDownloadSnapshot(state, incoming) {
   let changed = state.downloads.length !== incoming.length;

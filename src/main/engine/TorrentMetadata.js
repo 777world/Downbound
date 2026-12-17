@@ -43,9 +43,10 @@ function metadataResult(torrent, torrentFile, trackers = []) {
 
 async function inspectTorrent(
   source,
-  { timeoutMs = 90000, trackers = [] } = {},
+  { timeoutMs = 90000, trackers = [], signal, clientFactory } = {},
 ) {
   if (!source) throw new Error("Choose a torrent file or enter a magnet link.");
+  signal?.throwIfAborted();
   let parsed;
   if (/^magnet:/i.test(source)) {
     const { default: WebTorrent } = await import("webtorrent");
@@ -59,13 +60,14 @@ async function inspectTorrent(
         String(process.pid),
         { flag: "wx" },
       );
-      client = new WebTorrent({ maxConns: 96, utp: true });
+      client = clientFactory ? clientFactory(WebTorrent) : new WebTorrent({ maxConns: 96, utp: true });
       parsed = await new Promise((resolve, reject) => {
         let settled = false;
         const finish = (error, result) => {
           if (settled) return;
           settled = true;
           clearTimeout(timeout);
+          signal?.removeEventListener("abort", abort);
           error ? reject(error) : resolve(result);
         };
         const timeout = setTimeout(
@@ -77,25 +79,22 @@ async function inspectTorrent(
             ),
           timeoutMs,
         );
+        const abort=()=>finish(new Error("Torrent inspection cancelled."));
+        signal?.addEventListener("abort",abort,{once:true});
+        if(signal?.aborted){abort();return;}
         client.once("error", (error) => finish(error));
-        const torrent = client.add(source, {
+        let torrent;
+        try{torrent = client.add(source, {
           path: staging,
           deselect: true,
           announce: trackerUrlsFromMagnet(source).length ? [] : trackers,
-        });
+        });}catch(error){finish(error);return;}
         torrent.once("error", (error) => finish(error));
         torrent.once("metadata", () => {
-          torrent.pause();
-          finish(
-            null,
-            metadataResult(
-              torrent,
-              torrent.torrentFile,
-              trackerUrlsFromMagnet(source).length
-                ? trackerUrlsFromMagnet(source)
-                : trackers,
-            ),
-          );
+          try {
+            torrent.pause();
+            finish(null,metadataResult(torrent,torrent.torrentFile,trackerUrlsFromMagnet(source).length?trackerUrlsFromMagnet(source):trackers));
+          }catch(error){finish(error);}
         });
       });
     } finally {
@@ -106,7 +105,7 @@ async function inspectTorrent(
   }
 
   let data;
-  if (/^https?:\/\//i.test(source)) data = await readRemoteTorrent(source);
+  if (/^https?:\/\//i.test(source)) data = await readRemoteTorrent(source,{signal});
   else {
     if (!path.isAbsolute(source))
       throw new Error("Choose a local .torrent file.");

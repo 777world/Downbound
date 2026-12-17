@@ -82,6 +82,13 @@ class Database {
     );
     this.db.pragma("user_version = 4");
   }
+  releaseIdleCache() {
+    if (!this.db?.open || this.db.inTransaction) return false;
+    // SQLite releases reclaimable page-cache allocations without closing the
+    // connection, changing durability settings or touching persistent records.
+    this.db.pragma("shrink_memory");
+    return true;
+  }
   close() {
     if (this.db?.open) {
       this.db.pragma("wal_checkpoint(TRUNCATE)");
