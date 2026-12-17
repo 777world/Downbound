@@ -7,13 +7,13 @@ function inside(root,child){const relative=path.relative(root,child);return !!re
 async function verifyDirectory(folder){
  if(!localPath(folder))throw Error("Invalid local folder.");
  const real=await fs.realpath(folder),stat=await fs.lstat(folder,{bigint:true});
- if(!stat.isDirectory()||stat.isSymbolicLink()||path.relative(folder,real)!=="")throw Error("Choose a regular local folder.");
+ if(!stat.isDirectory()||stat.isSymbolicLink()||!path.isAbsolute(real))throw Error("Choose a regular local folder.");
  return {folder:real,dev:String(stat.dev),ino:String(stat.ino)};
 }
 async function verifyOutput(item){
  if(!localPath(item.savePath)||!localPath(item.filePath)||!inside(item.savePath,item.filePath))throw Error("Output unavailable.");
  const root=await verifyDirectory(item.savePath),file=await fs.realpath(item.filePath),stat=await fs.lstat(item.filePath,{bigint:true});
- if(!inside(root.folder,file)||path.relative(item.filePath,file)!==""||stat.isSymbolicLink()||!stat.isFile())throw Error("Output unavailable.");
+ if(!inside(root.folder,file)||stat.isSymbolicLink()||!stat.isFile())throw Error("Output unavailable.");
  return {file,dev:String(stat.dev),ino:String(stat.ino)};
 }
 function validRequest(op,a){
@@ -80,7 +80,7 @@ function createDesktopFileAccess({request,shell,dialog,mainWindow,refresh=async(
    if(answer.response!==1)return{opened:false};
   }
   const current=await fs.lstat(v.file,{bigint:true}).catch(()=>null);
-  if(!current?.isFile()||current.isSymbolicLink()||String(current.dev)!==v.dev||String(current.ino)!==v.ino||path.relative(v.file,await fs.realpath(v.file))!=="")throw Error("Downloaded file changed.");
+  if(!current?.isFile()||current.isSymbolicLink()||String(current.dev)!==v.dev||String(current.ino)!==v.ino)throw Error("Downloaded file changed.");
   if(reveal)shell.showItemInFolder(v.file);else if(await shell.openPath(v.file))throw Error("Could not open downloaded file.");
   return{opened:true};
  }
