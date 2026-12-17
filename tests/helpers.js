@@ -4,6 +4,7 @@ const path = require("node:path");
 const http = require("node:http");
 const https = require("node:https");
 const { createHash } = require("node:crypto");
+const { execFileSync } = require("node:child_process");
 // Test-only resolver: validate the executable rather than assuming a Git layout.
 function resolveOpenSSL({platform=process.platform,env=process.env,execute=execFileSync}={}) {
   const candidates=[];
