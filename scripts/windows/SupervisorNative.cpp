@@ -160,9 +160,12 @@ struct Probe {
  }
  bool createPipe(){
   HANDLE raw=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return false;Handle token(raw);
-  auto info=tokenInfo(token,TokenUser);LPWSTR sid=nullptr;
-  if(!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(info.data())->User.Sid,&sid))return false;
-  std::wstring sddl=L"O:"+std::wstring(sid)+L"D:P(A;;GA;;;"+std::wstring(sid)+L")";LocalFree(sid);
+  auto userInfo=tokenInfo(token,TokenUser),ownerInfo=tokenInfo(token,TokenOwner);
+  LPWSTR userSid=nullptr,ownerSid=nullptr;
+  if(!ConvertSidToStringSidW(reinterpret_cast<TOKEN_USER*>(userInfo.data())->User.Sid,&userSid))return false;
+  if(!ConvertSidToStringSidW(reinterpret_cast<TOKEN_OWNER*>(ownerInfo.data())->Owner,&ownerSid)){LocalFree(userSid);return false;}
+  std::wstring sddl=L"O:"+std::wstring(ownerSid)+L"D:P(A;;GA;;;"+std::wstring(userSid)+L")";
+  LocalFree(ownerSid);LocalFree(userSid);
   PSECURITY_DESCRIPTOR sd=nullptr;if(!ConvertStringSecurityDescriptorToSecurityDescriptorW(sddl.c_str(),SDDL_REVISION_1,&sd,nullptr))return false;
   SECURITY_ATTRIBUTES sa{sizeof(sa),sd,FALSE};std::wstring full=L"\\\\.\\pipe\\"+name;
   pipe.v=CreateNamedPipeW(full.c_str(),PIPE_ACCESS_DUPLEX|FILE_FLAG_OVERLAPPED|FILE_FLAG_FIRST_PIPE_INSTANCE,PIPE_TYPE_BYTE|PIPE_READMODE_BYTE|PIPE_WAIT|PIPE_REJECT_REMOTE_CLIENTS,1,MaxFrame+4,MaxFrame+4,0,&sa);LocalFree(sd);return pipe.ok();
