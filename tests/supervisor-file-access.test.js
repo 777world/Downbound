@@ -25,7 +25,7 @@ test("approved folder grants and actual completed download reveal, open confirma
  await assert.rejects(destinations.resolveTorrentDestination(dest),/picker/);
  const id=await desktop.jobs.add({url:f.url+"/file.bin",filename:"fixture.bin",queueId:q.id,startImmediately:true});
  await waitFor(()=>owner.services.manager.requireItem(id).status==="completed",15000);
- const file=owner.services.manager.requireItem(id).filePath;assert.equal(path.dirname(file),dest);assert.equal(checksum(await fs.readFile(file)),checksum(f.state.data));
+ const file=owner.services.manager.requireItem(id).filePath;assert.equal(path.dirname(file),await fs.realpath(dest));assert.equal(checksum(await fs.readFile(file)),checksum(f.state.data));
  const start=performance.now();assert.deepEqual(await h["download:open-folder"](id),{opened:true});assert.deepEqual(await h["download:open-file"](id),{opened:false});confirm=true;assert.deepEqual(await h["download:open-file"](id),{opened:true});const shellMs=performance.now()-start;
  assert.deepEqual(shellCalls,[["reveal",file],["open",file]]);
  assert.throws(()=>h["download:remove"]({id,deleteFile:true}),/invalid options/);
