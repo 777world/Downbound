@@ -10,6 +10,7 @@ async function startIsolatedOwner({profile,downloadPath,binPath,extensionPath,cr
  try{await fs.mkdir(profile);created=true;}catch(e){if(e.code!=="EEXIST")throw e;}
  const stat=await fs.lstat(profile);
  if(!stat.isDirectory()||stat.isSymbolicLink())throw Error("Use a real isolated supervisor directory.");
+ // Resolve Windows short-name aliases before placing reserved profile files.
  profile=await fs.realpath(profile);
  const marker=path.join(profile,MARKER),lockPath=path.join(profile,LOCK);
  if(created)await fs.writeFile(marker,CONTENT,{flag:"wx"});
