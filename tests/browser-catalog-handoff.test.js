@@ -63,5 +63,4 @@ test("real Chromium isolated explicit download and unified library",{skip:proces
   const target=path.join(root,"native.bin");await native.saveAs(target);assert.equal(await native.failure(),null);assert.equal(checksum(await fs.readFile(target)),checksum(data));assert.equal(s.manager.items.size,1);assert.equal(downloadEvents,1);assert.equal(controlGets,1);
   t.diagnostic(JSON.stringify({browser:browser.name,automationBinary:true,refreshMs,delta:delta.changes,ownerTransferMs:elapsed,bytes:data.length,ownerJobs:s.manager.items.size,ownerGets:gets,capturedNativeItems:0,capturedDownloadEvents:0,disabledNativeEvents:downloadEvents,disabledNativeGets:controlGets,hashMatch:true,promptPreference:true,headless:true}));
  }finally{await context?.close();await runtime?.close();await owner?.close();await new Promise(r=>server.close(r));}
-});
-}
+});
